@@ -63,6 +63,46 @@ export interface FloorBox {
   readonly z1: number;
 }
 
+/** A sofa: its seat, and the side its back is on. */
+export interface FloorSofa extends Omit<FloorBlock, "height"> {
+  readonly back: WallFace;
+}
+
+/** A chair: where it stands and the way whoever sits on it looks. */
+export interface FloorChair {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly facing: WallFace;
+}
+
+/** A planter with its tree: the block is `size` square, the tree `tree` metres tall. */
+export interface FloorPlanter {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly size: number;
+  readonly tree: number;
+}
+
+/** What a floor is furnished with beyond blocks: a room to sit and talk in (the office). */
+export interface FloorFurniture {
+  readonly sofa: { readonly seat: number; readonly cushion: number; readonly back: number; readonly backDepth: number };
+  readonly sofas: readonly FloorSofa[];
+  readonly chair: { readonly width: number; readonly depth: number; readonly back: number; readonly backDepth: number };
+  readonly chairs: readonly FloorChair[];
+  readonly lamp: { readonly height: number; readonly post: number };
+  readonly lamps: readonly { readonly id: string; readonly x: number; readonly z: number }[];
+  /** Shelving against the back wall, from x0 to x1, `depth` into the room. */
+  readonly shelving: { readonly x0: number; readonly x1: number; readonly depth: number; readonly height: number } | null;
+  /** A piece of ceiling hung low: `y` is its underside above the floor. */
+  readonly raft: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number; readonly y: number; readonly thickness: number } | null;
+  readonly planter: { readonly height: number };
+  readonly planters: readonly FloorPlanter[];
+  /** Lit faces of things on the furniture (a monitor): the runtime puts a picture on each. */
+  readonly screens: readonly { readonly id: string; readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number; readonly z: number; readonly face: WallFace }[];
+}
+
 export interface FloorSpec {
   readonly id: FloorId;
   /** The number on the lift's panel: 1 is the first floor above the lobby. */
@@ -84,6 +124,8 @@ export interface FloorSpec {
   readonly bigScreen: WallField | null;
   /** Where the person who receives you stands (the office). */
   readonly host: { readonly x: number; readonly z: number } | null;
+  /** Sofas, chairs, lamps, shelving, a raft, planters: empty on a floor that has none. */
+  readonly furniture: FloorFurniture;
   /**
    * Whether the floor of the room mirrors what stands on it (a second drawing of the room, on
    * the qualities that have one). Two rooms do: the one with the big screen, and the one with
@@ -107,6 +149,38 @@ interface RawFloor {
   bigScreen?: WallField;
   host?: { x: number; z: number };
   mirror?: boolean;
+  sofa?: FloorFurniture["sofa"];
+  sofas?: { id: string; x0: number; x1: number; z0: number; z1: number; back: string }[];
+  chair?: FloorFurniture["chair"];
+  chairs?: { id: string; x: number; z: number; facing: string }[];
+  lamp?: FloorFurniture["lamp"];
+  lamps?: { id: string; x: number; z: number }[];
+  shelving?: NonNullable<FloorFurniture["shelving"]>;
+  raft?: NonNullable<FloorFurniture["raft"]>;
+  planter?: FloorFurniture["planter"];
+  planters?: FloorPlanter[];
+  props?: { id: string; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; screen?: { face: string } }[];
+}
+
+function furnitureOf(floor: RawFloor): FloorFurniture {
+  const screens = (floor.props ?? []).flatMap((prop) => {
+    if (!prop.screen) return [];
+    const face = prop.screen.face as WallFace;
+    return [{ id: prop.id, x0: prop.x0, x1: prop.x1, y0: prop.y0, y1: prop.y1, z: face === "+z" ? prop.z1 : prop.z0, face }];
+  });
+  return {
+    sofa: floor.sofa ?? { seat: 0, cushion: 0, back: 0, backDepth: 0 },
+    sofas: (floor.sofas ?? []) as FloorSofa[],
+    chair: floor.chair ?? { width: 0, depth: 0, back: 0, backDepth: 0 },
+    chairs: (floor.chairs ?? []) as FloorChair[],
+    lamp: floor.lamp ?? { height: 0, post: 0 },
+    lamps: floor.lamps ?? [],
+    shelving: floor.shelving ?? null,
+    raft: floor.raft ?? null,
+    planter: floor.planter ?? { height: 0 },
+    planters: floor.planters ?? [],
+    screens,
+  };
 }
 
 const layout = rawFloors as unknown as {
@@ -135,8 +209,31 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => ({
   mural: floor.mural ?? null,
   bigScreen: floor.bigScreen ?? null,
   host: floor.host ?? null,
+  furniture: furnitureOf(floor),
   mirror: floor.mirror ?? false,
 }));
+
+/** The footprint of a chair on the floor: its seat and the back behind it. */
+export function chairFootprint(chair: FloorChair, size: FloorFurniture["chair"]): { x0: number; x1: number; z0: number; z1: number } {
+  const [nx, nz] = faceVector(chair.facing);
+  const across = size.width / 2;
+  const along = size.depth / 2;
+  // Along the way it faces: the seat, and behind the sitter the back.
+  const x = nx === 0 ? [chair.x - across, chair.x + across] : [chair.x - along - (nx > 0 ? size.backDepth : 0), chair.x + along + (nx < 0 ? size.backDepth : 0)];
+  const z = nz === 0 ? [chair.z - across, chair.z + across] : [chair.z - along - (nz > 0 ? size.backDepth : 0), chair.z + along + (nz < 0 ? size.backDepth : 0)];
+  return { x0: x[0]!, x1: x[1]!, z0: z[0]!, z1: z[1]! };
+}
+
+/** A sofa with its back: what a body walks round. */
+export function sofaFootprint(sofa: FloorSofa, backDepth: number): { x0: number; x1: number; z0: number; z1: number } {
+  const [nx, nz] = faceVector(sofa.back);
+  return {
+    x0: sofa.x0 - (nx < 0 ? backDepth : 0),
+    x1: sofa.x1 + (nx > 0 ? backDepth : 0),
+    z0: sofa.z0 - (nz < 0 ? backDepth : 0),
+    z1: sofa.z1 + (nz > 0 ? backDepth : 0),
+  };
+}
 
 export const floorById = (id: FloorId): FloorSpec => FLOORS.find((floor) => floor.id === id)!;
 

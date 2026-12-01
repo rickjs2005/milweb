@@ -166,23 +166,23 @@
     "office": {
       "level": 108,
       "model": {
-        "url": "/models/environments/floor-office.glb?v=27a56b60b7",
-        "bytes": 31516,
-        "triangles": 838,
+        "url": "/models/environments/floor-office.glb?v=89d45edcac",
+        "bytes": 65468,
+        "triangles": 2510,
         "primitives": 12
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-office-lightmap.exr?v=8e2f563b25",
-          "bytes": 750614,
+          "url": "/models/environments/floor-office-lightmap.exr?v=391c9dabb1",
+          "bytes": 1066435,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-office-lightmap-half.exr?v=0e8d11ec30",
-          "bytes": 282629,
+          "url": "/models/environments/floor-office-lightmap-half.exr?v=9ef58f4c19",
+          "bytes": 397020,
           "size": 512
         },
-        "texelsPerMetre": 33.07,
+        "texelsPerMetre": 28.01,
         "samples": 192
       }
     }

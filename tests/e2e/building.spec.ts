@@ -328,6 +328,29 @@ test.describe("inside the building", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the office is furnished: its meeting table stops a body, and the way to the desk stays open", async ({ page }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    await page.getByTestId("menu-toggle").click();
+    await page.getByTestId("go-office").click();
+    await expect(hud(page)).toHaveAttribute("data-place", "office", { timeout: 60_000 });
+    await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+    expect((await walkTo(page, { x: 10, z: LIFT.z[0] })).reached).toBe(true);
+    // Straight at the middle of the table by the glass: the body never gets there.
+    const stopped = await walkTo(page, { x: 4.5, z: -3.4 }, { timeout: 15_000 });
+    expect(stopped.reached).toBe(false);
+    // The table is x 1.8 to 7.2 and z -4.05 to -2.7 (floors.json), and a body is 0.32 m to each
+    // side of its middle: wherever it was stopped, round the table or at its chairs, it is not in it.
+    const { x, z } = stopped.at;
+    expect(x > 1.8 - 0.25 && x < 7.2 + 0.25 && z > -4.05 - 0.25 && z < -2.7 + 0.25, JSON.stringify(stopped.at)).toBe(false);
+    expect(stopped.at.y).toBeCloseTo(FLOOR_Y.office, 1);
+    // Back to the aisle, and on to the desk between the table and the sofas: nothing in the way.
+    expect((await walkTo(page, { x: 8.4, z: LIFT.z[0] })).reached).toBe(true);
+    expect((await walkTo(page, { x: -7.6, z: -5.8 }, { run: true })).reached).toBe(true);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "contact");
+    expect(errors).toEqual([]);
+  });
+
   test("a floor that mirrors the room keeps its picture through every change of quality", async ({ page }) => {
     test.slow();
     const errors = trackErrors(page);

@@ -141,8 +141,16 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   4. **Lab** — six experiments on three pylons that stand off the room's axis, on two rails of
      the one colour in the floor; the ceiling's four lines burn brighter over each screen.
   5. **Office** — the tallest room, a wall of glass over the city (and the city again in the
-     floor), Rick's desk (a lamp over it, a chair pushed back), a wool rug with two sofas, books
-     on the cabinet, and how to reach him: WhatsApp, e-mail, LinkedIn, GitHub.
+     floor), furnished as a room to sit and talk in. By the glass, Rick's desk (a lamp over it,
+     a chair pushed back, a screen with work on it) and, nearer the lifts, a meeting table for
+     six under its own lamp, on a wool rug. In the middle, two sofas with pale cushions and a
+     low table on a second rug, under a raft of ceiling hung low over them, lit round its back
+     and by two lines beneath. Along the back wall, shelving from the floor to the height of
+     that raft: bays of niches lit from above, most with books, some with a stack or an object
+     and a third of them empty, and a line of light on top that washes the wall. A tree in a
+     planter in each corner, two of them framing the floor's name; a bench by the lifts. And
+     how to reach him: WhatsApp, e-mail, LinkedIn, GitHub. The strip of floor in front of the
+     lifts and the way from them to the desk are kept clear.
   A screen shows the project's picture and name; the key opens its panel (the problem, what
   was delivered, the technology, links). The wall opposite the lifts carries the floor's
   number and name, written where the two doorways frame it (on the lab and the office, which
@@ -237,6 +245,7 @@ src/
       exterior/             asset loading, materials + shader patch, reflection probe, mirror
                             pass, automatic door, the runtime that ties them together
       facade/               what the façade has beyond the baked stone: the wing's glass, the trees
+                            (the same trees stand in the lobby's planters and in the office's)
       lobby/                the greeter at the desk, the memorial's words
       lifts/                the doors, the strip of stops over them and the cabins' directory
       floors/               loader, FloorRuntime (a room and what hangs in it), FloorManager
@@ -531,10 +540,11 @@ pictures are cached for a day:
 | Media | 15 KB | 558 / 212 KB | 37 KB (6 posters); a film streams when asked for, 0.6 to 3.7 MB | 240 · 8 |
 | Sketch room | 18 KB | 666 / 247 KB | 115 KB (6) | 256 · 10 |
 | Lab | 16 KB | 582 / 220 KB | 107 KB (6) | 248 · 9 |
-| Office | 31 KB | 733 / 276 KB | — | 838 · 12 |
+| Office | 64 KB | 1,041 / 388 KB | — | 2,510 · 12 (its four trees are one more call, as the plaza's are) |
 
-From asking for a floor in the menu to standing on it: 1.9 to 2.2 s for every floor, the
-Office (which also brings the city back on stage) included, on a local server.
+From asking for a floor in the menu to standing on it: 1.9 to 2.3 s for every floor, the
+Office (which also brings the city back on stage, and since it was furnished has the heaviest
+light of the five) included, on a local server.
 
 **Frame rate** — 1440 × 810 at pixel ratio 1, five seconds per reading
 (`node .audit/perf.mjs --base=http://localhost:3211`):
@@ -567,9 +577,11 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 308 unit tests, six of them the character's body in the real physics engine on
-the building's real colliders and seven the three people's real files (head, wave, the
-receptionist noticing a visitor); end to end, 61 on the desktop project against the production
+**Tests** — 318 unit tests, six of them the character's body in the real physics engine on
+the building's real colliders, seven the three people's real files (head, wave, the
+receptionist noticing a visitor) and ten the office's furniture (solid, nothing standing in
+anything else, the ways from the lifts to the desk open, the trees clear of walls, glass,
+ceiling and raft); end to end, 62 on the desktop project against the production
 build (one more skips itself by design; against the dev server one fewer runs, the content
 security policy being a production header) and 5 on the phone project, all passing. On the walk from
 the plaza into the lobby the page never held the browser for 50 ms in a build, and the policy
@@ -641,8 +653,10 @@ Known and not done:
   backwards and sideways, but none at a walk, and a run slowed to a walk reads as slow motion.)
 - The rooms behind the wing's glass are drawn, not built: on the ground floor they stand in
   front of the west half of the real lobby, which the plaza therefore never sees.
-- Furniture is slabs and blocks — the lobby's sofas are a block, a cushion and a back — and
-  nobody can sit on it; the trees are faceted lumps; the city is boxes with windows
+- Furniture is slabs and blocks — a sofa is a block, a cushion and a back, a chair a plate,
+  a stem and two pads, a book a box — and nobody can sit on it; the screen on the office's
+  desk shows lines of code as bars, not anybody's code; the trees are faceted lumps, and the
+  office's four do not move (the plaza's and the lobby's lean with the air); the city is boxes with windows
   drawn on them. Seen from where a visitor stands it holds; it would not stand a close camera.
 - The media floor plays the short, looping cut of each film; the full cuts are on the light
   site.

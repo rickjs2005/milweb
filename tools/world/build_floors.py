@@ -200,8 +200,7 @@ def design_floor(L, F, spec):
     # -- a rug: a field of pale, matt wool under whatever stands on it. Its own surface: seen
     #    low across a polished floor, that floor mirrors the lit wall and a rug of the ceiling's
     #    plaster reads darker than the stone round it. -------------------------------------------
-    rug = spec.get("rug")
-    if rug:
+    for rug in ([spec["rug"]] if spec.get("rug") else []) + spec.get("rugs", []):
         surface("rug", 0.9).rect("+y", Y + 0.012, rug["x0"], rug["x1"], rug["z0"], rug["z1"])
 
     # -- furniture: benches that float on a line of light, tables that are a slab on two legs --
@@ -239,38 +238,214 @@ def design_floor(L, F, spec):
                 light("light_ground", block.get("glowStrength", 10)).box(
                     x0 + 0.08, x1 - 0.08, Y, Y + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y"
                 )
+            # Something left on a low table to read: two pale sheets, one across the other's
+            # corner, and at the far corner two books lying flat.
+            if block.get("sheets"):
+                btop = Y + height
+                surface("plaster", 1.0).rect("+y", btop + LIFT, x0 + 0.3, x0 + 0.72, z0 + 0.3, z0 + 0.6)
+                surface("plaster", 1.0).rect("+y", btop + 2 * LIFT, x0 + 0.54, x0 + 0.96, z0 + 0.42, z0 + 0.72)
+                surface("plaster", 0.5).box(x1 - 0.69, x1 - 0.36, btop, btop + 0.045, z1 - 0.62, z1 - 0.38, skip="-y")
+                surface("steel", 0.5).box(x1 - 0.67, x1 - 0.38, btop + 0.045, btop + 0.085, z1 - 0.61, z1 - 0.39, skip="-y")
 
-    # -- plain boxes: what is furniture by its shape alone (a chair in three of them) ---------
+    # -- plain boxes: what is furniture by its shape alone -------------------------------------
     for item in spec.get("boxes", []):
         surface(item["material"], 0.8).box(
             item["x0"], item["x1"], Y + item["y0"], Y + item["y1"], item["z0"], item["z1"], skip="-y" if item["y0"] == 0 else ""
         )
 
-    # -- books on a cabinet: a run of spines, two pale to one dark so that they read against the
-    #    dark stone, with three lying flat at one end of each run --------------------------------
-    shelf = spec.get("books")
-    if shelf:
-        pick = random.Random(7)
-        by0, bz0, bz1 = Y + shelf["y"], shelf["z0"], shelf["z0"] + shelf["depth"]
+    # -- books: a run of spines, two pale to one dark so that they read against dark stone, with
+    #    three lying flat at one end of the run where the run has an end to spare -----------------
+    def book_run(pick, g0, g1, by0, bz0, bz1, flat):
         flat_len, flat_tall, gap = 0.32, 0.05, 0.004
-        for group, centre in enumerate(shelf["centres"]):
-            g0, g1 = centre - shelf["length"] / 2, centre + shelf["length"] / 2
-            flat_first = group % 2 == 1
-            f0 = g0 if flat_first else g1 - flat_len
+        x, end = g0, g1
+        if flat:
+            f0 = g0 if flat == "first" else g1 - flat_len
             for level in range(3):
                 surface("steel" if level == 1 else "plaster", 0.5).box(
                     f0 + 0.01 * level, f0 + flat_len - 0.012 * level, by0 + flat_tall * level, by0 + flat_tall * (level + 1) - 0.002,
                     bz0, bz1, skip="-z" if level else "-y -z",
                 )
-            x, end, index = (g0 + flat_len + 0.03, g1, 0) if flat_first else (g0, g1 - flat_len - 0.03, 0)
-            while True:
-                spine = pick.uniform(0.04, 0.08)
-                if x + spine > end:
-                    break
-                tall = pick.uniform(0.28, 0.34)
-                surface("steel" if index % 3 == 2 else "plaster", 0.5).box(x, x + spine, by0, by0 + tall, bz0, bz1, skip="-y -z")
-                x += spine + gap
-                index += 1
+            x, end = (g0 + flat_len + 0.03, g1) if flat == "first" else (g0, g1 - flat_len - 0.03)
+        index = 0
+        while True:
+            spine = pick.uniform(0.045, 0.085)
+            if x + spine > end:
+                break
+            tall = pick.uniform(0.28, 0.34)
+            surface("steel" if index % 3 == 2 else "plaster", 0.5).box(x, x + spine, by0, by0 + tall, bz0, bz1, skip="-y -z")
+            x += spine + gap
+            index += 1
+
+    shelf = spec.get("books")
+    if shelf:
+        pick = random.Random(7)
+        by0, bz0, bz1 = Y + shelf["y"], shelf["z0"], shelf["z0"] + shelf["depth"]
+        for group, centre in enumerate(shelf["centres"]):
+            g0, g1 = centre - shelf["length"] / 2, centre + shelf["length"] / 2
+            book_run(pick, g0, g1, by0, bz0, bz1, "first" if group % 2 == 1 else "last")
+
+    # -- shelving against the back wall: a closed cabinet, and over it bays of open niches whose
+    #    back is the pale wall itself, each lit from under the board above it. What a niche holds
+    #    is written in the layout, tier by tier from the top: most hold a run of books, some a
+    #    stack or an object, and a third of them nothing — a shelf is furnished by what is left
+    #    out. A line of light on its top washes the wall above it up to the ceiling. -------------
+    SH = spec.get("shelving")
+    if SH:
+        sx0, sx1, sz1 = SH["x0"], SH["x1"], back + SH["depth"]
+        base_top, shelf_top = Y + SH["base"], Y + SH["height"]
+        bay = (sx1 - sx0) / SH["bays"]
+        tier = (SH["height"] - SH["base"]) / SH["tiers"]
+        upright, board = SH["upright"], SH["shelf"]
+        frame = surface("blackstone", 0.8)
+        frame.box(sx0, sx1, Y, base_top, back, sz1, skip="-y -z")
+        for index in range(SH["bays"] + 1):
+            ux0 = min(max(sx0 + index * bay - upright / 2, sx0), sx1 - upright)
+            frame.box(ux0, ux0 + upright, base_top, shelf_top - board, back, sz1, skip="-y +y -z")
+        for level in range(1, SH["tiers"] + 1):
+            frame.box(sx0, sx1, base_top + level * tier - board, base_top + level * tier, back, sz1, skip="-z")
+        niche_light = light("light_line", SH["niche"])
+        pick = random.Random(11)
+        for row, line in enumerate(SH["holds"]):
+            level = SH["tiers"] - 1 - row
+            stands = base_top + level * tier
+            under = base_top + (level + 1) * tier - board
+            for index, what in enumerate(line):
+                n0 = sx0 + index * bay + upright / 2
+                n1 = n0 + bay - upright
+                niche_light.rect("-y", under - LIFT, n0 + 0.12, n1 - 0.12, sz1 - 0.14, sz1 - 0.11)
+                h0, h1 = n0 + 0.07, n1 - 0.07
+                bz0, bz1 = back + 0.05, back + 0.29
+                left = (index + level) % 2 == 0
+                if what == "B":
+                    length = pick.uniform(0.78, 1.12)
+                    g0, g1 = (h0, h0 + length) if left else (h1 - length, h1)
+                    flat = pick.choice([None, "last" if left else "first"])
+                    book_run(pick, g0, g1, stands, bz0, bz1, flat)
+                elif what == "S":
+                    # Books lying flat, five high, and beside them something tall and pale.
+                    s0 = (h0 + 0.24) if left else (h1 - 0.6)
+                    for lying in range(5):
+                        surface("steel" if lying % 2 else "plaster", 0.5).box(
+                            s0 + 0.008 * lying, s0 + 0.36 - 0.01 * lying, stands + 0.052 * lying, stands + 0.052 * (lying + 1) - 0.002,
+                            bz0, bz1, skip="-z" if lying else "-y -z",
+                        )
+                    v0 = (s0 + 0.62) if left else (s0 - 0.38)
+                    surface("plaster", 0.5).box(v0, v0 + 0.13, stands, stands + 0.42, bz0 + 0.05, bz0 + 0.18, skip="-y")
+                elif what == "O":
+                    # One object and its companion: a pale box, and a low dark one beside it.
+                    o0 = (h0 + 0.3) if left else (h1 - 0.74)
+                    surface("plaster", 0.5).box(o0, o0 + 0.44, stands, stands + 0.3, bz0, bz0 + 0.27, skip="-y -z")
+                    d0 = (o0 + 0.6) if left else (o0 - 0.5)
+                    surface("steel", 0.5).box(d0, d0 + 0.32, stands, stands + 0.09, bz0, bz0 + 0.22, skip="-y -z")
+        light("light_cove", SH["cove"]).rect("+y", shelf_top + LIFT, sx0 + 0.3, sx1 - 0.3, back + 0.12, back + 0.3)
+
+    # -- sofas: a block of dark stone floating on a line of light, a cushion of pale wool that is
+    #    its whole seat, a back on the side the layout names and a cushion all along it ----------
+    SO = spec.get("sofa")
+    for sofa in spec.get("sofas", []):
+        x0, x1, z0, z1 = sofa["x0"], sofa["x1"], sofa["z0"], sofa["z1"]
+        seat, depth = Y + SO["seat"], SO["backDepth"]
+        surface("blackstone", 1.0).box(x0, x1, Y + 0.08, seat, z0, z1, skip="-y +y")
+        light("light_ground", 5).box(x0 + 0.08, x1 - 0.08, Y, Y + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y")
+        surface("rug", 1.0).box(x0, x1, seat, seat + SO["cushion"], z0, z1, skip="-y")
+        side = sofa["back"]
+        sign = 1 if side[0] == "+" else -1
+        rest0, rest1 = seat + SO["cushion"], Y + SO["back"] - 0.03
+        if side[1] == "x":
+            b0, b1 = (x1, x1 + depth) if sign > 0 else (x0 - depth, x0)
+            surface("blackstone", 1.0).box(b0, b1, Y + 0.08, Y + SO["back"], z0, z1, skip="-y")
+            p0, p1 = (x1 - 0.13, x1) if sign > 0 else (x0, x0 + 0.13)
+            surface("rug", 0.9).box(p0, p1, rest0, rest1, z0 + 0.03, z1 - 0.03, skip="-y +x" if sign > 0 else "-y -x")
+        else:
+            b0, b1 = (z1, z1 + depth) if sign > 0 else (z0 - depth, z0)
+            surface("blackstone", 1.0).box(x0, x1, Y + 0.08, Y + SO["back"], b0, b1, skip="-y")
+            p0, p1 = (z1 - 0.13, z1) if sign > 0 else (z0, z0 + 0.13)
+            surface("rug", 0.9).box(x0 + 0.03, x1 - 0.03, rest0, rest1, p0, p1, skip="-y +z" if sign > 0 else "-y -z")
+
+    # -- chairs: a plate on the floor and a stem of steel, a pad of pale wool to sit on, and a
+    #    second pad for the back, held clear of the seat on a blade behind it: the gap is what
+    #    makes it a chair and not a block. `facing` is the way the sitter looks. ------------------
+    CH = spec.get("chair")
+    for chair in spec.get("chairs", []):
+        cx, cz, facing = chair["x"], chair["z"], chair["facing"]
+        sign = 1 if facing[0] == "+" else -1
+        hw, hd, hb = CH["width"] / 2, CH["depth"] / 2, CH["base"] / 2
+        seat = Y + CH["seat"]
+        pad = seat - CH["pad"]
+        along_z = facing[1] == "z"
+        x0, x1, z0, z1 = (cx - hw, cx + hw, cz - hd, cz + hd) if along_z else (cx - hd, cx + hd, cz - hw, cz + hw)
+        surface("steel", 0.5).box(cx - hb, cx + hb, Y, Y + 0.03, cz - hb, cz + hb, skip="-y")
+        surface("steel", 0.5).box(cx - 0.04, cx + 0.04, Y + 0.03, pad, cz - 0.04, cz + 0.04, skip="-y +y")
+        surface("rug", 0.8).box(x0, x1, pad, seat, z0, z1)
+        rest0, rest1, blade = Y + CH["rest"], Y + CH["back"], 0.015
+        if along_z:
+            b0, b1 = (z0 - CH["backDepth"], z0) if sign > 0 else (z1, z1 + CH["backDepth"])
+            k0, k1 = (b0, b0 + blade) if sign > 0 else (b1 - blade, b1)
+            p0, p1 = (b0 + blade, b1) if sign > 0 else (b0, b1 - blade)
+            surface("steel", 0.5).box(cx - 0.04, cx + 0.04, pad, rest1 - 0.04, k0, k1)
+            surface("rug", 0.8).box(x0 + 0.02, x1 - 0.02, rest0, rest1, p0, p1)
+        else:
+            b0, b1 = (x0 - CH["backDepth"], x0) if sign > 0 else (x1, x1 + CH["backDepth"])
+            k0, k1 = (b0, b0 + blade) if sign > 0 else (b1 - blade, b1)
+            p0, p1 = (b0 + blade, b1) if sign > 0 else (b0, b1 - blade)
+            surface("steel", 0.5).box(k0, k1, pad, rest1 - 0.04, cz - 0.04, cz + 0.04)
+            surface("rug", 0.8).box(p0, p1, rest0, rest1, z0 + 0.02, z1 - 0.02)
+
+    # -- floor lamps: a post of steel with a line of light down the side the layout names -------
+    LP = spec.get("lamp")
+    for lamp in spec.get("lamps", []):
+        x, z, half, face = lamp["x"], lamp["z"], LP["post"] / 2, lamp["toward"]
+        sign = 1 if face[0] == "+" else -1
+        surface("steel", 0.6).box(x - half, x + half, Y, Y + LP["height"], z - half, z + half, skip="-y")
+        across = z if face[1] == "x" else x
+        light("light_line", LP["strength"]).rect(
+            face, (x if face[1] == "x" else z) + sign * (half + LIFT), across - 0.012, across + 0.012, Y + 0.45, Y + LP["height"] - 0.06
+        )
+
+    # -- planters: a block of dark stone and, set into its top on the side of the room's middle,
+    #    the lamp that lights its tree from below. The tree is the runtime's (facade/Trees.ts). --
+    PL = spec.get("planter")
+    for planter in spec.get("planters", []):
+        x, z, half, ptop = planter["x"], planter["z"], planter["size"] / 2, Y + PL["height"]
+        surface("blackstone", 1.0).box(x - half, x + half, Y, ptop, z - half, z + half, skip="-y")
+        lz = z + (1 if z < (back + front) / 2 else -1) * (half - 0.14)
+        light("light_ground", PL["lamp"]).rect("+y", ptop + LIFT, x - 0.15, x + 0.15, lz - 0.04, lz + 0.04)
+
+    # -- props: small things that stand on furniture. A screen is a prop with one lit face. -----
+    for prop in spec.get("props", []):
+        surface(prop["material"], 0.5).box(
+            prop["x0"], prop["x1"], Y + prop["y0"], Y + prop["y1"], prop["z0"], prop["z1"], skip="-y"
+        )
+        screen = prop.get("screen")
+        if screen:
+            sign = 1 if screen["face"][0] == "+" else -1
+            at = (prop["z1"] if sign > 0 else prop["z0"]) + sign * LIFT
+            light("light_interior", screen["strength"]).rect(
+                screen["face"], at, prop["x0"] + 0.02, prop["x1"] - 0.02, Y + prop["y0"] + 0.03, Y + prop["y1"] - 0.02
+            )
+
+    # -- a raft: a piece of ceiling hung low over what it gathers (the office's sofas). Light on
+    #    its back, all round, so the ceiling over it glows and the slab floats; two lines under
+    #    it, for whoever sits there. ---------------------------------------------------------------
+    raft = spec.get("raft")
+    if raft:
+        rx0, rx1, rz0, rz1 = raft["x0"], raft["x1"], raft["z0"], raft["z1"]
+        ry0 = Y + raft["y"]
+        ry1 = ry0 + raft["thickness"]
+        surface("plaster", 0.7).box(rx0, rx1, ry0, ry1, rz0, rz1)
+        inset, band = 0.12, 0.08
+        cove = light("light_cove", raft["cove"])
+        cove.rect("+y", ry1 + LIFT, rx0 + inset, rx1 - inset, rz0 + inset, rz0 + inset + band)
+        cove.rect("+y", ry1 + LIFT, rx0 + inset, rx1 - inset, rz1 - inset - band, rz1 - inset)
+        cove.rect("+y", ry1 + LIFT, rx0 + inset, rx0 + inset + band, rz0 + inset + band, rz1 - inset - band)
+        cove.rect("+y", ry1 + LIFT, rx1 - inset - band, rx1 - inset, rz0 + inset + band, rz1 - inset - band)
+        for z in raft["lines"]:
+            light("light_interior", raft["down"]).rect("-y", ry0 - LIFT, rx0 + 0.9, rx1 - 0.9, z - 0.03, z + 0.03)
+        hangers = Piece("metal")
+        for px in (rx0 + raft["rods"], rx1 - raft["rods"]):
+            for pz in (rz0 + raft["rods"], rz1 - raft["rods"]):
+                hangers.box(px - 0.008, px + 0.008, ry1, top, pz - 0.008, pz + 0.008, skip="-y +y")
+        frames.append(hangers)
 
     # -- luminaires with a body: a bar hung low over a table brings the ceiling down to it -----
     for lamp in spec.get("luminaires", []):
@@ -325,12 +500,23 @@ def design_floor(L, F, spec):
         # bright says what the room is: a gallery, a workroom gathered round its table, an
         # office dark enough for the city in its window.
         for z in (-6.3, -10.8):
-            light("light_interior", spec.get("general", 34)).rect("-y", top - LIFT, w + 3.6, e - 5.4, z - 0.04, z + 0.04)
+            spans = [(w + 3.6, e - 5.4)]
+            # A line that runs over a raft is light nobody sees: it stops short of it.
+            if raft and raft["z0"] < z < raft["z1"]:
+                spans = [
+                    cut
+                    for s0, s1 in spans
+                    for cut in ((s0, min(s1, raft["x0"] - 0.3)), (max(s0, raft["x1"] + 0.3), s1))
+                    if cut[1] - cut[0] > 0.9
+                ]
+            for s0, s1 in spans:
+                light("light_interior", spec.get("general", 34)).rect("-y", top - LIFT, s0, s1, z - 0.04, z + 0.04)
 
     if spec["id"] == "office":
-        # Lines of light up the back wall, over the long cabinet.
-        for x in (-9.0, -5.4, -1.8, 1.8):
-            light("light_line", spec.get("wallLines", 18)).rect("+z", back + LIFT, x - 0.03, x + 0.03, Y + 1.26, top - 0.45)
+        # Lines of light up the back wall, where the layout asks for them.
+        if spec.get("wallLines"):
+            for x in (-9.0, -5.4, -1.8, 1.8):
+                light("light_line", spec["wallLines"]).rect("+z", back + LIFT, x - 0.03, x + 0.03, Y + 1.26, top - 0.45)
         # A line in the floor along the glass: the edge of the building.
         light("light_ground", 7).rect("+y", Y + LIFT, w + 0.9, e - 0.9, front - 0.36, front - 0.30)
 

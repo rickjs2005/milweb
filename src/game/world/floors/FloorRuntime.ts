@@ -17,6 +17,7 @@ import { CLIPS, isGallery, worksOf, type Clip, type Work } from "@/data/portfoli
 import type { ExteriorAssets } from "@/game/world/exterior/assets";
 import { GLASS, isLightRole, isSurface, METAL } from "@/game/world/exterior/contract";
 import { createExteriorMaterials, type ExteriorMaterials } from "@/game/world/exterior/materials";
+import { floorTreeSpots, Trees } from "@/game/world/facade/Trees";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
 import { faceVector, ROOM, SCREEN, type ExhibitSpot, type FloorId, type FloorSpec } from "@/game/world/places";
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadPicture } from "./assets";
+import manifest from "./manifest.json";
 
 /** The words a floor's walls carry, in the visitor's language (dictionary: `floors`, `walls`). */
 export interface FloorWords {
@@ -184,6 +186,40 @@ function idleTexture(words: FloorWords, fonts: Fonts) {
     track(ctx, 9);
     ctx.textAlign = "center";
     ctx.fillText(words.idle.toUpperCase(), width / 2, height / 2 + 110);
+  });
+}
+
+/**
+ * What is on a screen somebody works at: lines of code, as bars. No words — it is a screen
+ * seen across a desk, and whose code it is is nobody's business.
+ */
+function workTexture() {
+  return paintedTexture(640, 360, (ctx, width, height) => {
+    ctx.fillStyle = "#0d0c0b";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#1a1816";
+    ctx.fillRect(0, 0, width, 26);
+    ctx.fillRect(0, 26, 92, height - 26);
+    // Each row: how far it is indented, then the lengths of its words. The same every time.
+    const rows: readonly (readonly number[])[] = [
+      [0, 46, 88, 30], [1, 64, 40], [1, 30, 96, 52], [2, 72, 34, 60], [2, 44, 110], [1, 18], [0, 12], [],
+      [0, 58, 70], [1, 36, 84, 28, 44], [2, 90, 38], [2, 26, 62, 48], [1, 18], [0, 12],
+    ];
+    const inks = [INK.ash, INK.smoke, INK.paper, INK.smoke] as const;
+    rows.forEach((row, index) => {
+      const y = 44 + index * 21;
+      ctx.fillStyle = "#2a2724";
+      ctx.fillRect(104, y, 14, 7);
+      let x = 132 + (row[0] ?? 0) * 26;
+      row.slice(1).forEach((length, word) => {
+        // One word in a few is the one colour: a name being defined.
+        ctx.fillStyle = (index * 3 + word) % 7 === 0 ? INK.signal : inks[(index + word) % inks.length]!;
+        ctx.fillRect(x, y, length, 7);
+        x += length + 10;
+      });
+    });
+    ctx.fillStyle = "#2a2724";
+    for (let line = 0; line < 9; line += 1) ctx.fillRect(12, 46 + line * 22, 40 + ((line * 37) % 30), 6);
   });
 }
 
@@ -361,6 +397,25 @@ export class FloorRuntime {
       stand(caption, spot, spec.y + SCREEN.centre - SCREEN.height / 2 - CAPTION.drop, SCREEN.proud + STAND_OFF);
       this.keep(caption, () => disposeWallText(caption));
     });
+
+    // The room's trees, in the planters the bake left for them: what is green in a room of stone.
+    const spots = floorTreeSpots(spec);
+    if (spots.length > 0) {
+      const trees = new Trees(manifest.lightColor.light_cove as [number, number, number], spots);
+      trees.mesh.name = `Trees:${spec.id}`;
+      this.root.add(trees.mesh);
+      this.owned.push(() => trees.dispose());
+    }
+
+    // A screen on the furniture (the monitor on the desk) shows work, not a white lamp. The
+    // picture covers the whole face, a hair in front of the lamp the bake lit the desk with:
+    // seen from the side, nothing of that lamp shows round it.
+    for (const screen of spec.furniture.screens) {
+      const picture = wallText(workTexture(), screen.x1 - screen.x0 - 0.01, screen.y1 - screen.y0 - 0.01);
+      picture.name = `Work:${screen.id}`;
+      stand(picture, { x: (screen.x0 + screen.x1) / 2, z: screen.z, face: screen.face }, spec.y + (screen.y0 + screen.y1) / 2, 0.008);
+      this.keep(picture, () => disposeWallText(picture));
+    }
 
     if (spec.bigScreen) {
       const idle = idleTexture(words, fonts);

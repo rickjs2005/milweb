@@ -1,5 +1,5 @@
 import { HQ, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
-import { FLOORS, ROOM } from "@/game/world/places";
+import { chairFootprint, FLOORS, ROOM, sofaFootprint } from "@/game/world/places";
 
 /**
  * solid   stops bodies and blocks the camera's line of sight
@@ -270,6 +270,31 @@ export function floorColliders(): BoxCollider[] {
       const hw = pylon.width / 2;
       const ht = pylon.thickness / 2;
       colliders.push(box(`${id}-${pylon.id}`, "solid", pylon.x - hw, pylon.x + hw, y, y + pylon.height, pylon.z - ht, pylon.z + ht));
+    }
+    // What the room is furnished with: each sofa with its back, each chair with its, the floor
+    // lamps (a post is thin; its collider is a hand wider), the planters, the shelving. The
+    // raft hangs over everybody's head: it stops only the camera.
+    const { sofa, sofas, chair, chairs, lamp, lamps, shelving, raft, planter, planters } = floor.furniture;
+    for (const item of sofas) {
+      const foot = sofaFootprint(item, sofa.backDepth);
+      colliders.push(box(`${id}-${item.id}`, "solid", foot.x0, foot.x1, y, y + sofa.back, foot.z0, foot.z1));
+    }
+    for (const item of chairs) {
+      const foot = chairFootprint(item, chair);
+      colliders.push(box(`${id}-${item.id}`, "solid", foot.x0, foot.x1, y, y + chair.back, foot.z0, foot.z1));
+    }
+    for (const item of lamps) {
+      colliders.push(box(`${id}-${item.id}`, "solid", item.x - 0.1, item.x + 0.1, y, y + lamp.height, item.z - 0.1, item.z + 0.1));
+    }
+    for (const item of planters) {
+      const half = item.size / 2;
+      colliders.push(box(`${id}-${item.id}`, "solid", item.x - half, item.x + half, y, y + planter.height, item.z - half, item.z + half));
+    }
+    if (shelving) {
+      colliders.push(box(`${id}-shelving`, "solid", shelving.x0, shelving.x1, y, y + shelving.height, back, back + shelving.depth));
+    }
+    if (raft) {
+      colliders.push(box(`${id}-raft`, "solid", raft.x0, raft.x1, y + raft.y, y + raft.y + raft.thickness, raft.z0, raft.z1));
     }
   }
   return colliders;

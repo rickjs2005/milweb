@@ -14,6 +14,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CITY_HAZE_DENSITY } from "@/game/world/city/district";
 import { HAZE } from "@/game/world/city/CityDistrict";
 import { HQ } from "@/game/world/layout";
+import { ROOM, type FloorSpec } from "@/game/world/places";
 
 /** Where each tree of the allée stands (the top of its planter) and where its up-light is. */
 export interface TreeSpot {
@@ -70,6 +71,29 @@ export function treeSpots(): TreeSpot[] {
   return spots;
 }
 
+/**
+ * The trees a floor has in its planters (the office): each lit by the lamp set into its
+ * planter's top, on the side of the room's middle (see build_floors.py).
+ */
+export function floorTreeSpots(floor: FloorSpec): TreeSpot[] {
+  const { planter, planters } = floor.furniture;
+  const middle = (ROOM.back + ROOM.front) / 2;
+  return planters.map((pot, index) => {
+    const top = floor.y + planter.height;
+    const seed = (Math.sin((index + 1) * 39.3468 + pot.x * 1.7 + floor.level) * 43758.5453) % 1;
+    const toward = pot.z < middle ? 1 : -1;
+    return {
+      x: pot.x,
+      y: top,
+      z: pot.z,
+      lamp: [pot.x, top, pot.z + toward * (pot.size / 2 - 0.14)],
+      seed: Math.abs(seed),
+      height: pot.tree,
+      indoors: true,
+    };
+  });
+}
+
 /** A repeatable 0..1 from three numbers: the same tree every time the page loads. */
 const noise = (x: number, y: number, z: number) => {
   const value = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
@@ -88,6 +112,18 @@ const LUMPS: readonly (readonly [x: number, y: number, z: number, radius: number
 ];
 /** Height of the tree as modelled, before the layout's height scales it. */
 const MODEL_HEIGHT = 6.9;
+
+/**
+ * How far a tree of the given height can reach from its trunk, and how high, at its largest
+ * (the seed makes it up to 12 % more): what a room needs to know to stand one near a wall.
+ */
+export function treeReach(height: number): { readonly radius: number; readonly top: number } {
+  const scale = (height / MODEL_HEIGHT) * (0.9 + 0.22);
+  // A lump's points are pushed out by up to 18 % of its radius (see treeGeometry).
+  const radius = Math.max(...LUMPS.map(([x, , z, r]) => Math.hypot(x, z) + r * 1.18));
+  const top = Math.max(...LUMPS.map(([, y, , r]) => y + r * 1.18 * 0.84));
+  return { radius: radius * scale, top: top * scale };
+}
 
 /** One tree: `aLeaf` is 0 on the trunk and 1 on the crown. Flat-shaded, a few hundred triangles. */
 function treeGeometry(): BufferGeometry {
@@ -178,15 +214,14 @@ void main() {
 `;
 
 /**
- * The allée: one instanced mesh, one draw call, lit in the vertex shader. Like the city across
+ * The allée — or, given other spots, the trees of a room: one instanced mesh, one draw call, lit in the vertex shader. Like the city across
  * the street it ignores the scene's fog and lights — a tree at night is its own lamp.
  */
 export class Trees {
   readonly mesh: InstancedMesh;
   private readonly time = { value: 0 };
 
-  constructor(lampColour: readonly [number, number, number]) {
-    const spots = treeSpots();
+  constructor(lampColour: readonly [number, number, number], spots: readonly TreeSpot[] = treeSpots()) {
     const geometry = treeGeometry();
     const material = new ShaderMaterial({
       name: "trees",
