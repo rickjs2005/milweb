@@ -24,19 +24,49 @@ export interface TreeSpot {
   readonly lamp: readonly [number, number, number];
   /** 0..1, different for every tree: its turn, its size, its sway. */
   readonly seed: number;
+  /** How tall it stands, in metres, before its seed makes it a little more or less. */
+  readonly height: number;
+  /** True for a tree that stands in the lobby: the room lights it, not the night. */
+  readonly indoors: boolean;
 }
 
-/** Sixteen trees, eight to a side, straight from the layout the planters were built from. */
+/**
+ * Sixteen trees along the plaza, eight to a side, and the lobby's four in their planters:
+ * straight from the layout the planters were built from.
+ */
 export function treeSpots(): TreeSpot[] {
-  const { trees } = HQ;
+  const { trees, podium, reception } = HQ;
   const spots: TreeSpot[] = [];
   for (const side of [-1, 1] as const) {
     trees.z.forEach((z, index) => {
       const x = side * trees.x;
       const seed = (Math.sin((index + 1) * 12.9898 + side * 78.233) * 43758.5453) % 1;
-      spots.push({ x, y: trees.planterHeight, z, lamp: [x - side * 0.54, trees.planterHeight, z], seed: Math.abs(seed) });
+      spots.push({
+        x,
+        y: trees.planterHeight,
+        z,
+        lamp: [x - side * 0.54, trees.planterHeight, z],
+        seed: Math.abs(seed),
+        height: trees.height,
+        indoors: false,
+      });
     });
   }
+  const { planter, planters } = reception.decor;
+  planters.forEach((pot, index) => {
+    const top = podium.height + planter.height;
+    const seed = (Math.sin((index + 1) * 39.3468 + pot.x * 1.7) * 43758.5453) % 1;
+    // Its lamp is set into the planter's top, on the room's side (see build_exterior.py).
+    spots.push({
+      x: pot.x,
+      y: top,
+      z: pot.z,
+      lamp: [pot.x, top, pot.z - pot.size / 2 + 0.14],
+      seed: Math.abs(seed),
+      height: pot.tree,
+      indoors: true,
+    });
+  });
   return spots;
 }
 
@@ -98,6 +128,7 @@ function treeGeometry(): BufferGeometry {
 const VERTEX = /* glsl */ `
 attribute float aLeaf;
 attribute vec4 aLamp; // where this tree's up-light is, and the tree's seed
+attribute float aRoom; // 1 for a tree that stands indoors
 uniform float uTime;
 uniform vec3 uLampColour;
 varying vec3 vColour;
@@ -126,7 +157,9 @@ void main() {
 	vec3 bark = vec3( 0.030, 0.024, 0.019 );
 	vec3 leaf = vec3( 0.017, 0.026, 0.015 ) * ( 0.8 + 0.4 * fract( aLamp.w * 7.3 + position.y * 0.37 ) );
 	vec3 albedo = mix( bark, leaf, aLeaf );
-	vColour = albedo * ( uLampColour * lit * 7.0 + vec3( 0.030, 0.034, 0.044 ) * sky );
+	// Indoors the room is the sky: its light comes from the ceiling and off the pale walls.
+	vec3 around = mix( vec3( 0.030, 0.034, 0.044 ) * sky, uLampColour * ( 0.38 + 0.55 * sky ), aRoom );
+	vColour = albedo * ( uLampColour * lit * 7.0 + around );
 
 	gl_Position = projectionMatrix * viewMatrix * world;
 }
@@ -165,19 +198,22 @@ export class Trees {
     this.mesh = new InstancedMesh(geometry, material, spots.length);
     this.mesh.name = "Trees";
     const lamps = new Float32Array(spots.length * 4);
+    const rooms = new Float32Array(spots.length);
     const matrix = new Matrix4();
     const turn = new Quaternion();
     const up = new Vector3(0, 1, 0);
     spots.forEach((spot, index) => {
-      const scale = (HQ.trees.height / MODEL_HEIGHT) * (0.9 + 0.22 * spot.seed);
+      const scale = (spot.height / MODEL_HEIGHT) * (0.9 + 0.22 * spot.seed);
       turn.setFromAxisAngle(up, spot.seed * Math.PI * 2);
       matrix.compose(new Vector3(spot.x, spot.y, spot.z), turn, new Vector3(scale, scale, scale));
       this.mesh.setMatrixAt(index, matrix);
       lamps.set([spot.lamp[0], spot.lamp[1], spot.lamp[2], spot.seed], index * 4);
+      rooms[index] = spot.indoors ? 1 : 0;
     });
     geometry.setAttribute("aLamp", new InstancedBufferAttribute(lamps, 4));
+    geometry.setAttribute("aRoom", new InstancedBufferAttribute(rooms, 1));
     this.mesh.instanceMatrix.needsUpdate = true;
-    // Sixteen trees along a 40 m line: one bounding sphere for all of them would be the plaza's.
+    // Trees along a 40 m line and in the lobby: one bounding sphere for all would be the plaza's.
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
   }

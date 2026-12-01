@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
+import type { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
 import { CAST_MODELS, characterById } from "@/data/characters";
 import { AssetLoadError, createByteProgress } from "@/game/assets/download";
 import { audio } from "@/game/audio/AudioEngine";
@@ -31,6 +31,7 @@ import { LiftDoors } from "./lifts/LiftDoors";
 import { LiftSigns, type LiftStop } from "./lifts/LiftSigns";
 import { Greeter } from "./lobby/Greeter";
 import { createMemorial, disposeMemorial } from "./lobby/Memorial";
+import { createSentences, disposeSentences } from "./lobby/sentences";
 import { FLOORS, type FloorId } from "./places";
 import { PlaceStage } from "./PlaceStage";
 import { fontsReady, siteFonts } from "./text";
@@ -51,6 +52,8 @@ interface Stage {
   floors: FloorManager;
   greeter: Greeter;
   memorial: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  /** The three other sentences on the lobby's walls. */
+  sentences: Group;
 }
 
 interface WorldRootProps {
@@ -143,6 +146,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
           }),
           greeter: new Greeter(models),
           memorial: createMemorial(DICTIONARIES[locale].memorial, fonts),
+          sentences: createSentences(DICTIONARIES[locale].sentences, fonts),
         };
         setStage(built);
       })
@@ -165,6 +169,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
       built?.lifts.dispose();
       built?.signs.dispose();
       if (built) disposeMemorial(built.memorial);
+      if (built) disposeSentences(built.sentences);
       built?.exterior.dispose();
       built?.mirror.dispose();
       exteriorAssets?.dispose();
@@ -210,6 +215,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
         {stage && <ExteriorEnvironment runtime={stage.exterior} profile={profile} onReady={pictureReady} />}
         {stage && <primitive object={stage.greeter.root} />}
         {stage && <primitive object={stage.memorial} />}
+        {stage && <primitive object={stage.sentences} />}
       </group>
       <CharacterLights />
       <CameraRig />

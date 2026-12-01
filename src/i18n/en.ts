@@ -219,6 +219,30 @@ export const en: Dictionary = {
     source: "Interview with Robert X. Cringely, 1995",
     note: "Said in 1995, in an interview Robert X. Cringely recorded for the TV series “Triumph of the Nerds”, released in full years later as “Steve Jobs: The Lost Interview”.",
   },
+  sentences: {
+    turing: {
+      quote: "We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+      original: null,
+      author: "Alan Turing",
+      source: "“Computing Machinery and Intelligence”, 1950",
+      note: "The closing sentence of “Computing Machinery and Intelligence”, published in the journal Mind in October 1950: the paper that proposed the imitation game, now called the Turing test.",
+    },
+    ng: {
+      quote:
+        "Just as electricity transformed almost everything 100 years ago, today I actually have a hard time thinking of an industry that I don’t think AI will transform in the next several years.",
+      original: null,
+      author: "Andrew Ng",
+      source: "Stanford Graduate School of Business, 2017",
+      note: "Said in a talk to the Stanford Graduate School of Business community and published by the school on 11 March 2017, in “Andrew Ng: Why AI Is the New Electricity”.",
+    },
+    huang: {
+      quote: "You’re not going to lose your job to an AI, but you’re going to lose your job to someone who uses AI.",
+      original: null,
+      author: "Jensen Huang",
+      source: "Milken Institute Global Conference, 2025",
+      note: "Said by Jensen Huang, founder and CEO of Nvidia, at the Milken Institute Global Conference on 6 May 2025.",
+    },
+  },
   reception: {
     title: "Reception",
     greeting: (name, visitor) =>

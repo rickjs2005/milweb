@@ -49,7 +49,7 @@ ALBEDO = {
     "terrace": (0.050, 0.048, 0.046),
     "steel": (0.075, 0.077, 0.082),
     "plaster": (0.22, 0.212, 0.20),
-    "rug": (0.36, 0.345, 0.32),  # a wool rug (the office): paler than the floor it lies on shines
+    "rug": (0.36, 0.345, 0.32),  # wool, in the office and in the lobby's lounge: paler than the floor it lies on shines
     "asphalt": (0.030, 0.030, 0.030),
     "water": (0.012, 0.014, 0.017),  # the two pools: nearly black, so they are all reflection
 }
@@ -469,6 +469,79 @@ def design(L):
     light("light_line", 30, INTERIOR).rect(
         "+z", desk["frontZ"] + LIFT, -desk["halfWidth"] + 0.1, desk["halfWidth"] - 0.1, H + 0.02, H + 0.05
     )
+
+    # -- the lobby is a place to wait in: a lounge by the glass, trees in planters, a bench, a
+    #    lamp over the desk. All from `reception.decor`, which the colliders and the trees of
+    #    the runtime read too. Everything dark floats on a line of light, as the plaza's benches
+    #    do; what one sits on is pale wool. ---------------------------------------------------
+    D = re.get("decor")
+    if D:
+        rug = D["rug"]
+        surface("rug", 0.9).rect("+y", H + 0.012, rug["x0"], rug["x1"], rug["z0"], rug["z1"])
+
+        SO = D["sofa"]
+        for sofa in D["sofas"]:
+            x0, x1, z0, z1 = sofa["x0"], sofa["x1"], sofa["z0"], sofa["z1"]
+            seat = H + SO["seat"]
+            surface("blackstone", 1.0).box(x0, x1, H + 0.08, seat, z0, z1, skip="-y +y")
+            light("light_ground", 5).box(x0 + 0.08, x1 - 0.08, H, H + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y")
+            # The cushion is the seat's whole top: nothing of the stone shows round it.
+            surface("rug", 1.0).box(x0, x1, seat, seat + SO["cushion"], z0, z1, skip="-y")
+            b0, b1 = (z1, z1 + SO["backDepth"]) if sofa["back"] > 0 else (z0 - SO["backDepth"], z0)
+            surface("blackstone", 1.0).box(x0, x1, H + 0.08, H + SO["back"], b0, b1, skip="-y")
+
+        table = D["table"]
+        tx0, tx1, tz0, tz1, ttop = table["x0"], table["x1"], table["z0"], table["z1"], H + table["height"]
+        surface("blackstone", 1.0).box(tx0, tx1, H + 0.08, ttop, tz0, tz1, skip="-y")
+        light("light_ground", 5).box(tx0 + 0.08, tx1 - 0.08, H, H + 0.08, tz0 + 0.08, tz1 - 0.08, skip="+y -y")
+        # Something left on it to read: two pale sheets, one across the other's corner.
+        surface("plaster", 1.0).rect("+y", ttop + LIFT, tx0 + 0.27, tx0 + 0.9, tz0 + 0.18, tz1 - 0.24)
+        surface("plaster", 1.0).rect("+y", ttop + 2 * LIFT, tx0 + 0.63, tx0 + 1.17, tz0 + 0.3, tz1 - 0.15)
+
+        bench = D["bench"]
+        surface("blackstone", 1.0).box(
+            bench["x0"], bench["x1"], H + 0.08, H + bench["height"], bench["z0"], bench["z1"], skip="-y"
+        )
+        light("light_ground", 10).box(
+            bench["x0"] + 0.08, bench["x1"] - 0.08, H, H + 0.08, bench["z0"] + 0.08, bench["z1"] - 0.08, skip="+y -y"
+        )
+
+        # Floor lamps: a post of steel with a line of light down the side that looks at the sofa.
+        LP = D["lamp"]
+        for lamp in D["lamps"]:
+            x, z, half = lamp["x"], lamp["z"], LP["post"] / 2
+            surface("steel", 0.6).box(x - half, x + half, H, H + LP["height"], z - half, z + half, skip="-y")
+            toward = 1 if lamp["toward"] > 0 else -1
+            light("light_line", 26).rect(
+                "+x" if toward > 0 else "-x", x + toward * (half + LIFT), z - 0.012, z + 0.012, H + 0.45, H + LP["height"] - 0.06
+            )
+
+        # Planters: a block of dark stone and, set into its top on the room's side, the lamp
+        # that lights its tree from below. The tree itself is the runtime's (facade/Trees.ts).
+        for planter in D["planters"]:
+            x, z, half, ptop = planter["x"], planter["z"], planter["size"] / 2, H + D["planter"]["height"]
+            surface("blackstone", 1.0).box(x - half, x + half, H, ptop, z - half, z + half, skip="-y")
+            light("light_ground", 8).rect("+y", ptop + LIFT, x - 0.15, x + 0.15, z - half + 0.1, z - half + 0.18)
+
+        # Over the desk, a bar of light hung from the ceiling: it brings the tall room down to
+        # the height of the person one talks to.
+        PD = D["pendant"]
+        py0, py1 = H + PD["y"], H + PD["y"] + 0.06
+        surface("steel", 0.8).box(PD["x0"], PD["x1"], py0, py1, PD["z"] - 0.05, PD["z"] + 0.05)
+        light("light_line", 60).rect("-y", py0 - LIFT, PD["x0"] + 0.09, PD["x1"] - 0.09, PD["z"] - 0.02, PD["z"] + 0.02)
+        rods = Piece("metal")
+        for rx in PD["rods"]:
+            rods.box(rx - 0.01, rx + 0.01, py1, ceiling, PD["z"] - 0.01, PD["z"] + 0.01, skip="-y +y")
+        frames.append(rods)
+
+        # On the desk, two screens that face whoever works there: from the room, their backs.
+        desk_top = H + desk["height"]
+        for screen in D["screens"]:
+            sz = desk["backZ"] + 0.24
+            surface("steel", 0.6).box(screen["x0"], screen["x1"], desk_top, desk_top + 0.34, sz, sz + 0.03, skip="-y")
+            light("light_interior", 6).rect(
+                "-z", sz - LIFT, screen["x0"] + 0.03, screen["x1"] - 0.03, desk_top + 0.04, desk_top + 0.31
+            )
 
     # -- plaza furniture ----------------------------------------------------------------
     bench = L["benches"]

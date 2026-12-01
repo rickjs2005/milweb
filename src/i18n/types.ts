@@ -2,6 +2,7 @@ import type { CharacterId } from "@/data/characters";
 import type { ShotId } from "@/game/camera/shots";
 import type { InteractionKind } from "@/game/interaction/interactables";
 import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
+import type { SentenceId } from "@/game/world/lobby/sentences";
 import type { FloorId } from "@/game/world/places";
 import type { ZoneId } from "@/game/world/zones";
 import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
@@ -212,6 +213,12 @@ export interface Dictionary {
     source: string;
     note: string;
   };
+
+  /**
+   * The other sentences on the lobby's walls, each as the memorial's is: real, with where and
+   * when it was said, and — where `quote` is a translation — what was actually said.
+   */
+  sentences: Record<SentenceId, { quote: string; original: string | null; author: string; source: string; note: string }>;
 
   /**
    * The desk in the lobby. Nobody's name is translated. `visitor` is what the visitor asked to

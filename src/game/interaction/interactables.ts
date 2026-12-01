@@ -1,5 +1,6 @@
 import { CLIPS, isGallery, worksOf } from "@/data/portfolio";
 import { HQ, type Vec3 } from "@/game/world/layout";
+import { SENTENCE_PLACES, SENTENCES } from "@/game/world/lobby/sentences";
 import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, type PlaceId } from "@/game/world/places";
 
 /**
@@ -9,7 +10,8 @@ import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, type PlaceId
  *
  *   lift        inside a cabin: choose a floor
  *   reception   at the desk: who is here, what is on each floor
- *   memorial    in front of the wall with the words: read them, and where they come from
+ *   memorial    in front of a wall with a sentence on it: read it, and where it comes from
+ *               (the slab with the memorial's, and the three on the lobby's other walls)
  *   exhibit     in front of a screen: the piece of work it shows
  *   clip        in front of a poster of the media floor: play that film on the big screen
  *   contact     at the desk of the office: talk to Rick
@@ -26,7 +28,7 @@ export interface Interactable {
   readonly radius: number;
   /** The cabin of a lift; the place of an exhibit or a clip in its floor's list. */
   readonly index: number;
-  /** The piece an exhibit shows, or the film a clip plays. */
+  /** The piece an exhibit shows, the film a clip plays, or which sentence a wall carries. */
   readonly slug?: string;
 }
 
@@ -60,6 +62,10 @@ function build(): Interactable[] {
     position: [-reception.halfWidth + memorial.thickness + 4.5, H, (memorial.nearZ + memorial.farZ) / 2],
     radius: 3.8,
     index: 0,
+  });
+  SENTENCES.forEach((id, index) => {
+    const { stand, reach } = SENTENCE_PLACES[id];
+    list.push({ id: `memorial:${id}`, place: "ground", kind: "memorial", position: stand, radius: reach, index: index + 1, slug: id });
   });
 
   for (const floor of FLOORS) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { doorLeafCollider, exteriorColliders, GROUNDS, overlapsBody, type BoxCollider } from "@/game/physics/colliders";
 import { HQ, STAIRS_BOTTOM_Z } from "@/game/world/layout";
+import { GREETER_SPOT } from "@/game/world/lobby/Greeter";
 import { zoneAt } from "@/game/world/zones";
 
 const RADIUS = 0.32;
@@ -11,6 +12,68 @@ const byId = (id: string) => colliders.find((collider) => collider.id === id)!;
 /** Everything a body standing at (x, feetY, z) would be inside of. */
 const hits = (x: number, feetY: number, z: number, list: readonly BoxCollider[] = colliders) =>
   list.filter((collider) => overlapsBody(collider, x, feetY, z, RADIUS, HEIGHT)).map((collider) => collider.id);
+
+describe("the lobby's furniture", () => {
+  const H = HQ.podium.height;
+  const { decor } = HQ.reception;
+
+  it("is solid: sofas, table, bench, lamps and planters stop a body", () => {
+    for (const sofa of decor.sofas) {
+      expect(hits((sofa.x0 + sofa.x1) / 2, H, (sofa.z0 + sofa.z1) / 2)).toContain(sofa.id);
+    }
+    expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (decor.table.z0 + decor.table.z1) / 2)).toContain("lounge-table");
+    expect(hits((decor.bench.x0 + decor.bench.x1) / 2, H, (decor.bench.z0 + decor.bench.z1) / 2)).toContain("lobby-bench");
+    for (const lamp of decor.lamps) expect(hits(lamp.x, H, lamp.z)).toContain(lamp.id);
+    for (const planter of decor.planters) expect(hits(planter.x, H, planter.z)).toContain(planter.id);
+  });
+
+  it("keeps the place behind the desk for the receptionist: nobody walks through her", () => {
+    const { desk, backZ } = HQ.reception;
+    for (const x of [-2, 0, 2]) {
+      expect(hits(x, H, GREETER_SPOT[2])).toContain("desk-post");
+      expect(hits(x, H, (desk.backZ + backZ) / 2)).toContain("desk-post");
+    }
+    // Beside the desk the floor is open as far as the back wall, where two sentences are read.
+    expect(hits(desk.halfWidth + 0.6, H, GREETER_SPOT[2])).toEqual([]);
+    expect(hits(-desk.halfWidth - 0.6, H, GREETER_SPOT[2])).toEqual([]);
+    expect(byId("desk-post").kind).toBe("bounds");
+  });
+
+  it("leaves a way between the two sofas, on both sides of the table", () => {
+    const [window, room] = decor.sofas;
+    const between = (window!.z0 + room!.z1) / 2;
+    // Along the lounge's length, beside the table, and in from either end.
+    expect(hits(decor.table.x0 - 0.6, H, between)).toEqual([]);
+    expect(hits(decor.table.x1 + 0.6, H, between)).toEqual([]);
+    expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (window!.z0 + decor.table.z1) / 2)).toEqual([]);
+    expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (room!.z1 + decor.table.z0) / 2)).toEqual([]);
+  });
+
+  it("stands on the lobby's floor, clear of the axis, of the lifts and of the memorial", () => {
+    const { reception, lifts, memorial } = HQ;
+    const solids = [...decor.sofas, decor.table, decor.bench];
+    for (const item of solids) {
+      // Nothing between the doors and the desk: the floor's two lines mark that way.
+      expect(Math.min(Math.abs(item.x0), Math.abs(item.x1))).toBeGreaterThan(reception.floorLines.x + 0.9);
+      expect(Math.max(Math.abs(item.x0), Math.abs(item.x1))).toBeLessThan(reception.halfWidth - 0.9);
+      expect(item.z1).toBeLessThan(-0.9);
+    }
+    for (const planter of decor.planters) {
+      expect(Math.abs(planter.x) - planter.size / 2).toBeGreaterThan(reception.floorLines.x + 0.3);
+      // A tree's crown is about a third of its height to each side: it stays off the glass and the walls.
+      const crown = planter.tree * 0.36;
+      expect(planter.z + crown, planter.id).toBeLessThan(0);
+      expect(Math.abs(planter.x) + crown, planter.id).toBeLessThan(reception.halfWidth);
+    }
+    // The way to each lift, and the place one reads the memorial from, are open floor.
+    for (const z of lifts.centersZ) {
+      expect(hits(lifts.wallX - 2.2, H, z)).toEqual([]);
+      expect(hits(lifts.wallX - 0.6, H, z)).toEqual([]);
+    }
+    expect(hits(-reception.halfWidth + memorial.thickness + 4.5, H, (memorial.nearZ + memorial.farZ) / 2)).toEqual([]);
+    expect(hits(0, H, reception.desk.frontZ + 1.1)).toEqual([]);
+  });
+});
 
 describe("exterior colliders", () => {
   it("have unique ids and positive sizes", () => {

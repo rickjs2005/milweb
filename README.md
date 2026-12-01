@@ -108,7 +108,19 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   the desk says what is on each floor. On the left the memorial: a slab with a
   sentence about learning to program, its original and its source. On the right the lifts, in
   a band of dark stone as tall as the memorial: the two dark masses face each other at one
-  height and give the room its measure. Each carries a cove of light on its top, and the panel
+  height and give the room its measure. The room is furnished to be waited in: by the glass,
+  in front of the memorial, a lounge — a wool rug, two sofas with pale cushions, a low table,
+  two floor lamps; four trees in planters of dark stone, two in the front corners and two
+  flanking the vestibule; a bench on the lifts' side; over the desk a bar of light hung from
+  the ceiling, and on it two screens. Nothing stands between the doors and the desk.
+- **Four sentences on the lobby's walls**, real and sourced, in the order they were said:
+  Alan Turing, 1950 (the closing line of "Computing Machinery and Intelligence"); Steve Jobs,
+  1995 (the memorial); Andrew Ng, 2017 ("just as electricity transformed almost everything
+  100 years ago…"); Jensen Huang, 2025 ("…you're going to lose your job to someone who uses
+  AI"). Turing's and Ng's are on the back wall, either side of the monogram; Huang's is on the
+  band over the lifts, facing the memorial. Each is painted in the visitor's language, and
+  standing in front of it offers its panel: who said it, where, when, and — under a
+  translation — the words as they were said. Each carries a cove of light on its top, and the panel
   a third, higher: from the plaza the lobby is three horizontal lines. The two lines of the
   plaza's axis carry on through the glass, in the floor, as far as the desk. The doors are as
   tall as the vestibule, two leaves of glass that meet without a stile: nothing lies across
@@ -382,7 +394,7 @@ Documented in `src/game/world/exterior/contract.ts` and enforced by the packers,
 | `Door_L`, `Door_R` | the entrance's sliding leaves, origin at the leaf's bottom centre, closed |
 
 Material names: `concrete`, `blackstone`, `paving`, `terrace`, `steel`, `plaster`, `asphalt`,
-`water` (lightmapped, all of them in the building), `rug` (lightmapped, a floor's room only); `light_cove`, `light_interior`, `light_line`, `light_ground`,
+`water`, `rug` (lightmapped; the building has them all, a floor's room some of them); `light_cove`, `light_interior`, `light_line`, `light_ground`,
 `light_window`; `metal`; `glass`. The file's own PBR values are ignored.
 
 ### Palette
@@ -505,9 +517,9 @@ actually picks on this machine), on 30 Nov 2026, against the production build se
 
 | | |
 | --- | --- |
-| Total | 4,374 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
-| JavaScript | 1,367 KB in 16 requests — 812 KB of it the physics chunk |
-| 3D assets | 2,409 KB lightmap, 139 KB, 147 KB and 139 KB for the three people, 22 KB building; all `immutable`, each asked for once |
+| Total | 4,456 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
+| JavaScript | 1,370 KB in 16 requests — 812 KB of it the physics chunk |
+| 3D assets | 2,484 KB lightmap, 139 KB, 147 KB and 139 KB for the three people, 25 KB building; all `immutable`, each asked for once |
 | Fonts, CSS, HTML | 120 KB, 8 KB, 22 KB (the HTML carries the whole building as text) |
 
 **What a ride downloads** — once per floor; the room and its light are `immutable`, the
@@ -543,8 +555,8 @@ its own it holds 60 standing and 57 sprinting; measured last, after the other tw
 own probe and the rooms behind the wing's glass switched off it reads 58 sprinting and 60 in
 the lobby; with them, 57 and 58. *Automatic* gives this GPU Medium.
 
-The building is 20 draw calls
-and 2,222 triangles, the city 3 draw calls and 10,200 triangles, the trees one draw call; a
+The building is 21 draw calls
+and 2,462 triangles, the city 3 draw calls and 10,200 triangles, the trees one draw call; a
 person adds two draw calls and about 6,000 triangles; a screen on a wall is two (the picture
 and its caption).
 
@@ -555,11 +567,11 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 302 unit tests, six of them the character's body in the real physics engine on
+**Tests** — 308 unit tests, six of them the character's body in the real physics engine on
 the building's real colliders and seven the three people's real files (head, wave, the
-receptionist noticing a visitor); end to end, 60 on the desktop project against the production
-build (one more skips itself by design; against the dev server 59, the content security
-policy being a production header) and 5 on the phone project, all passing. On the walk from
+receptionist noticing a visitor); end to end, 61 on the desktop project against the production
+build (one more skips itself by design; against the dev server one fewer runs, the content
+security policy being a production header) and 5 on the phone project, all passing. On the walk from
 the plaza into the lobby the page never held the browser for 50 ms in a build, and the policy
 was not broken once. On the dev server that walk is noisier: under 165 ms run on its own, and
 once 473 ms at the end of a long sequence of suites.
@@ -629,7 +641,8 @@ Known and not done:
   backwards and sideways, but none at a walk, and a run slowed to a walk reads as slow motion.)
 - The rooms behind the wing's glass are drawn, not built: on the ground floor they stand in
   front of the west half of the real lobby, which the plaza therefore never sees.
-- Furniture is slabs and blocks; the trees are faceted lumps; the city is boxes with windows
+- Furniture is slabs and blocks — the lobby's sofas are a block, a cushion and a back — and
+  nobody can sit on it; the trees are faceted lumps; the city is boxes with windows
   drawn on them. Seen from where a visitor stands it holds; it would not stand a close camera.
 - The media floor plays the short, looping cut of each film; the full cuts are on the light
   site.

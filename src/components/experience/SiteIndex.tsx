@@ -17,7 +17,7 @@ const two = (value: number) => String(value).padStart(2, "0");
  */
 export function SiteIndex({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale];
-  const { exhibit, contact, floors, lift, memorial, index } = words;
+  const { exhibit, contact, floors, lift, memorial, sentences, index } = words;
   const light = `${SITE.classicUrl}${PREFIX[locale]}`;
   const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(""))}`;
 
@@ -74,13 +74,20 @@ export function SiteIndex({ locale }: { locale: Locale }) {
           <span className="font-mono text-signal">{lift.groundMark}</span> {lift.ground}
         </h3>
         <p className="mt-2">{lift.groundLine}</p>
-        <figure className="mt-5 border-l border-signal-deep pl-4">
-          <blockquote className="text-paper">{memorial.quote}</blockquote>
-          {memorial.original && <p className="mt-2 text-sm">{memorial.original}</p>}
-          <figcaption className="mt-2 text-sm">
-            {memorial.author} · {memorial.source}
-          </figcaption>
-        </figure>
+        {/* The sentences on the lobby's walls, in the order they were said. */}
+        {[sentences.turing, memorial, sentences.ng, sentences.huang].map((sentence) => (
+          <figure key={sentence.author} className="mt-5 border-l border-signal-deep pl-4" data-sentence={sentence.author}>
+            <blockquote className="text-paper">{sentence.quote}</blockquote>
+            {sentence.original && (
+              <p className="mt-2 text-sm" lang="en">
+                {sentence.original}
+              </p>
+            )}
+            <figcaption className="mt-2 text-sm">
+              {sentence.author} · {sentence.source}
+            </figcaption>
+          </figure>
+        ))}
       </section>
 
       {FLOORS.map((floor) => (

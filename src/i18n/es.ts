@@ -220,6 +220,31 @@ export const es: Dictionary = {
     source: "Entrevista con Robert X. Cringely, 1995",
     note: "Dicha en 1995, en una entrevista grabada por Robert X. Cringely para la serie de TV “Triumph of the Nerds” y publicada completa, años después, como “Steve Jobs: The Lost Interview”. Traducción libre; el original está justo debajo.",
   },
+  sentences: {
+    turing: {
+      quote: "Solo alcanzamos a ver un poco más adelante, pero ahí ya vemos mucho por hacer.",
+      original: "We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+      author: "Alan Turing",
+      source: "“Computing Machinery and Intelligence”, 1950",
+      note: "Es la frase que cierra el artículo “Computing Machinery and Intelligence”, publicado en la revista Mind en octubre de 1950: el texto que propuso el juego de imitación, hoy llamado test de Turing. Traducción libre; el original está justo debajo.",
+    },
+    ng: {
+      quote:
+        "Así como la electricidad lo transformó casi todo hace 100 años, hoy me cuesta pensar en un sector que la IA no vaya a transformar en los próximos años.",
+      original:
+        "Just as electricity transformed almost everything 100 years ago, today I actually have a hard time thinking of an industry that I don’t think AI will transform in the next several years.",
+      author: "Andrew Ng",
+      source: "Stanford Graduate School of Business, 2017",
+      note: "Dicha en una charla ante la comunidad de la Stanford Graduate School of Business y publicada por la escuela el 11 de marzo de 2017, en el texto “Andrew Ng: Why AI Is the New Electricity”. Traducción libre; el original está justo debajo.",
+    },
+    huang: {
+      quote: "No vas a perder tu trabajo por una IA; lo vas a perder ante alguien que usa IA.",
+      original: "You’re not going to lose your job to an AI, but you’re going to lose your job to someone who uses AI.",
+      author: "Jensen Huang",
+      source: "Milken Institute Global Conference, 2025",
+      note: "Dicha por Jensen Huang, fundador y CEO de Nvidia, en la Global Conference del Milken Institute, el 6 de mayo de 2025. Traducción libre; el original está justo debajo.",
+    },
+  },
   reception: {
     title: "Recepción",
     greeting: (name, visitor) =>

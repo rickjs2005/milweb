@@ -3,6 +3,7 @@
 import { RECEPTIONIST } from "@/data/characters";
 import { isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import type { Interactable } from "@/game/interaction/interactables";
+import { isSentenceId } from "@/game/world/lobby/sentences";
 import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { PREFIX } from "@/i18n/config";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
@@ -26,7 +27,7 @@ export function Panels() {
     case "reception":
       return <ReceptionPanel />;
     case "memorial":
-      return <MemorialPanel />;
+      return <MemorialPanel sentence={panel.slug} />;
     case "contact":
       return <ContactPanel />;
     default:
@@ -204,24 +205,26 @@ function ReceptionPanel() {
   );
 }
 
-function MemorialPanel() {
-  const { memorial } = useDictionary();
+/** A sentence from one of the lobby's walls: the memorial's own, or one of the three others. */
+function MemorialPanel({ sentence }: { sentence?: string }) {
+  const { memorial, sentences } = useDictionary();
+  const words = isSentenceId(sentence) ? sentences[sentence] : memorial;
   return (
-    <PanelShell label={memorial.title} title={memorial.author} testId="memorial-panel">
-      <blockquote className="border-l border-signal pl-5">
-        <p className="text-lg leading-relaxed text-paper">“{memorial.quote}”</p>
-        {memorial.original && (
+    <PanelShell label={memorial.title} title={words.author} testId="memorial-panel">
+      <blockquote className="border-l border-signal pl-5" data-sentence={isSentenceId(sentence) ? sentence : "jobs"}>
+        <p className="text-lg leading-relaxed text-paper">“{words.quote}”</p>
+        {words.original && (
           <p className="mt-4 text-sm italic leading-relaxed text-ash" lang="en">
-            “{memorial.original}”
+            “{words.original}”
           </p>
         )}
         <footer className="hq-label mt-5 leading-relaxed text-signal">
           <cite className="not-italic">
-            {memorial.author} — {memorial.source}
+            {words.author} — {words.source}
           </cite>
         </footer>
       </blockquote>
-      <p className="mt-7 text-sm leading-relaxed text-ash">{memorial.note}</p>
+      <p className="mt-7 text-sm leading-relaxed text-ash">{words.note}</p>
     </PanelShell>
   );
 }

@@ -22,8 +22,8 @@ export const NODE = {
   doorRight: "Door_R",
 } as const;
 
-/** The surfaces of the building itself: HQ_Static carries every one of them. */
-export const BUILDING_SURFACES = [
+/** Every lightmapped surface there is. A floor's room has some of them. */
+export const SURFACES = [
   "concrete",
   "blackstone",
   "paving",
@@ -32,9 +32,10 @@ export const BUILDING_SURFACES = [
   "plaster",
   "asphalt",
   "water",
+  "rug",
 ] as const;
-/** Every lightmapped surface there is: the building's, and what only a floor's room has. */
-export const SURFACES = [...BUILDING_SURFACES, "rug"] as const;
+/** The surfaces of the building itself: HQ_Static carries every one of them (the rug is the lobby's lounge). */
+export const BUILDING_SURFACES = SURFACES;
 export type SurfaceName = (typeof SURFACES)[number];
 
 export const LIGHT_ROLES = ["light_cove", "light_interior", "light_line", "light_ground", "light_window"] as const;

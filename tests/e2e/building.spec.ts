@@ -24,6 +24,8 @@ const SOFTWARE =
   "This browser draws WebGL in software (about 2 fps): the game falls behind the clock. Gameplay needs a GPU.";
 
 const prompt = (page: Page) => page.getByTestId("interact-prompt");
+/** Half the width of the reception desk (hq-layout.json). */
+const DESK_HALF_WIDTH = 2.7;
 
 /** From the plaza, through the doors, to the middle of the lobby. */
 async function intoTheLobby(page: Page) {
@@ -168,6 +170,46 @@ test.describe("inside the building", () => {
     await page.keyboard.press("Enter");
     await waitForPhase(page, "select");
     await expect(page.getByTestId("visitor-name")).toHaveValue("Ana Clara");
+    expect(errors).toEqual([]);
+  });
+
+  test("three more sentences on the lobby's walls say where they come from, and nobody walks through the receptionist", async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    await intoTheLobby(page);
+    const panel = page.getByTestId("memorial-panel");
+    /** Walks up to a wall, reads what is on it, and checks who said it, when, and in what words. */
+    const read = async (at: { x: number; z: number }, id: string, author: string, year: string, said: string) => {
+      expect((await walkTo(page, at, { run: true })).reached).toBe(true);
+      await expect(prompt(page)).toHaveAttribute("data-kind", "memorial");
+      await expect(prompt(page)).toHaveAttribute("data-target", `memorial:${id}`);
+      await expect(prompt(page)).toContainText("Ler a frase");
+      await page.keyboard.press("KeyE");
+      await expect(panel.getByRole("heading", { level: 2 })).toHaveText(author);
+      await expect(panel.locator("blockquote")).toHaveAttribute("data-sentence", id);
+      await expect(panel).toContainText(year);
+      // The visitor reads a translation; what was actually said is under it.
+      await expect(panel.locator('[lang="en"]')).toContainText(said);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+    };
+
+    // Over the lifts, facing the memorial across the room.
+    await read({ x: 10.8, z: -8.55 }, "huang", "Jensen Huang", "2025", "someone who uses AI");
+    // On the back wall, to the right of the panel with the monogram.
+    await read({ x: 9.9, z: -14 }, "ng", "Andrew Ng", "2017", "Just as electricity transformed almost everything 100 years ago");
+
+    // Behind the desk is the receptionist's place: the way to the other side is round the front.
+    const behind = await walkTo(page, { x: 0, z: -14.3 });
+    expect(behind.reached).toBe(false);
+    expect(behind.at.x).toBeGreaterThan(DESK_HALF_WIDTH + 0.25);
+    expect((await walkTo(page, { x: 4.5, z: -11 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: -4.5, z: -11 }, { run: true })).reached).toBe(true);
+
+    // And to the left of the panel.
+    await read({ x: -9.9, z: -14 }, "turing", "Alan Turing", "1950", "We can only see a short distance ahead");
     expect(errors).toEqual([]);
   });
 

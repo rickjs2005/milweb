@@ -204,6 +204,31 @@ export function exteriorColliders(): BoxCollider[] {
 
   const desk = reception.desk;
   colliders.push(box("desk", "solid", -desk.halfWidth, desk.halfWidth, H, H + desk.height, desk.backZ, desk.frontZ));
+  // Behind the desk is the receptionist's place: nobody walks round it and through her. It stops
+  // bodies only, so the camera of somebody standing beside the desk is not pushed about.
+  colliders.push(
+    box("desk-post", "bounds", -desk.halfWidth, desk.halfWidth, H, H + 2.2, reception.backZ + lobbyMark.proud, desk.backZ),
+  );
+
+  // What the lobby is furnished with: each sofa with its back, the low table, the bench, the
+  // floor lamps (a post is thin; its collider is a hand wider), the planters.
+  const decor = reception.decor;
+  for (const sofa of decor.sofas) {
+    const z0 = sofa.back > 0 ? sofa.z0 : sofa.z0 - decor.sofa.backDepth;
+    const z1 = sofa.back > 0 ? sofa.z1 + decor.sofa.backDepth : sofa.z1;
+    colliders.push(box(sofa.id, "solid", sofa.x0, sofa.x1, H, H + decor.sofa.back, z0, z1));
+  }
+  colliders.push(box("lounge-table", "solid", decor.table.x0, decor.table.x1, H, H + decor.table.height, decor.table.z0, decor.table.z1));
+  colliders.push(box("lobby-bench", "solid", decor.bench.x0, decor.bench.x1, H, H + decor.bench.height, decor.bench.z0, decor.bench.z1));
+  for (const lamp of decor.lamps) {
+    colliders.push(box(lamp.id, "solid", lamp.x - 0.1, lamp.x + 0.1, H, H + decor.lamp.height, lamp.z - 0.1, lamp.z + 0.1));
+  }
+  for (const planter of decor.planters) {
+    const half = planter.size / 2;
+    colliders.push(
+      box(planter.id, "solid", planter.x - half, planter.x + half, H, H + decor.planter.height, planter.z - half, planter.z + half),
+    );
+  }
 
   // Edge of the grounds: the fog is not a place to get lost in.
   const { halfWidth, nearZ, farZ } = GROUNDS;

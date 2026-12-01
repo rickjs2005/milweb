@@ -7,6 +7,7 @@ import { exteriorColliders, floorColliders, liftDoorCollider, overlapsBody } fro
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
 import floorManifest from "@/game/world/floors/manifest.json";
 import { HQ } from "@/game/world/layout";
+import { SENTENCE_PLACES, SENTENCES, type SentenceId } from "@/game/world/lobby/sentences";
 import {
   cabinAt,
   cabinSpot,
@@ -207,7 +208,7 @@ describe("things within reach", () => {
     }
   });
 
-  it("offer a lift in every cabin of every stop, the desk and the memorial on the ground", () => {
+  it("offer a lift in every cabin of every stop, the desk and the four sentences on the ground", () => {
     for (const place of PLACES) {
       expect(interactablesAt(place).filter((item) => item.kind === "lift")).toHaveLength(CABINS);
     }
@@ -215,7 +216,14 @@ describe("things within reach", () => {
       interactablesAt("ground")
         .map((item) => item.kind)
         .sort(),
-    ).toEqual(["lift", "lift", "memorial", "reception"]);
+    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception"]);
+    // The memorial's own, and one for each sentence on the other walls.
+    expect(
+      interactablesAt("ground")
+        .filter((item) => item.kind === "memorial")
+        .map((item) => item.slug ?? "jobs")
+        .sort(),
+    ).toEqual(["huang", "jobs", "ng", "turing"]);
     expect(interactablesAt("office").some((item) => item.kind === "contact")).toBe(true);
     expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(CLIPS.length);
     for (const floor of ["projects", "sketches", "lab"] as const) {
@@ -316,6 +324,72 @@ describe("the words of the floors", () => {
     }
     expect(DICTIONARIES.pt.memorial.original).toBe(DICTIONARIES.en.memorial.quote);
     expect(DICTIONARIES.es.memorial.original).toBe(DICTIONARIES.en.memorial.quote);
+  });
+
+  it("carries three more sentences, each real: who said it, where, when, and what was actually said", () => {
+    const years: Record<SentenceId, string> = { turing: "1950", ng: "2017", huang: "2025" };
+    for (const locale of LOCALES) {
+      const { sentences } = DICTIONARIES[locale];
+      for (const id of SENTENCES) {
+        const words = sentences[id];
+        expect(words.quote.length, `${locale} ${id}`).toBeGreaterThan(40);
+        expect(words.source, `${locale} ${id}`).toContain(years[id]);
+        expect(words.note.length, `${locale} ${id}`).toBeGreaterThan(60);
+        // Only a translation carries the original, and the original is the English sentence.
+        expect(words.original === null, `${locale} ${id}`).toBe(locale === "en");
+        if (words.original) expect(words.original).toBe(DICTIONARIES.en.sentences[id].quote);
+        // A name is the same in every language.
+        expect(words.author).toBe(DICTIONARIES.en.sentences[id].author);
+      }
+    }
+    expect(SENTENCES.map((id) => DICTIONARIES.en.sentences[id].author)).toEqual(["Alan Turing", "Andrew Ng", "Jensen Huang"]);
+    // As published: the closing line of Turing's paper, Stanford's text of Ng's talk, Huang at Milken.
+    expect(DICTIONARIES.en.sentences.turing.quote).toBe(
+      "We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+    );
+    expect(DICTIONARIES.en.sentences.ng.quote).toMatch(/^Just as electricity transformed almost everything 100 years ago, .* in the next several years\.$/);
+    expect(DICTIONARIES.en.sentences.huang.quote).toMatch(/lose your job to someone who uses AI\.$/);
+  });
+
+  it("writes them on walls of the lobby, where somebody can stand in front of them", () => {
+    const { podium, reception, lobbyMark, lifts, memorial } = HQ;
+    const H = podium.height;
+    const lobby = exteriorColliders();
+    for (const id of SENTENCES) {
+      const place = SENTENCE_PLACES[id];
+      const [x, y, z] = place.centre;
+      // Inside the room, clear of its floor and of its ceiling.
+      expect(y - place.height / 2, id).toBeGreaterThan(H + 1.9);
+      expect(y + place.height / 2, id).toBeLessThan(reception.ceiling - 0.5);
+      // One stands on the lobby's floor to read it, in nothing solid, and within reach of it.
+      const [sx, sy, sz] = place.stand;
+      expect(sy).toBe(H);
+      expect(zoneAt(sx, sz, sy), id).toBe("reception");
+      const { radius, height } = CHARACTER_CAPSULE;
+      expect(lobby.filter((collider) => overlapsBody(collider, sx, sy, sz, radius, height)).map((collider) => collider.id), id).toEqual([]);
+      expect(withinReach("ground", sx, sz)?.slug, id).toBe(id);
+      if (place.turn === 0) {
+        // On the back wall, beside the panel with the monogram and not behind it.
+        expect(z).toBeCloseTo(reception.backZ, 1);
+        expect(Math.abs(x) - place.width / 2, id).toBeGreaterThan(lobbyMark.halfWidth + 0.3);
+        expect(Math.abs(x) + place.width / 2, id).toBeLessThan(reception.halfWidth - 0.3);
+        expect(place.on).toBe("pale");
+      } else {
+        // On the band of dark stone over the lifts: above the doors and the strip over them,
+        // under the band's top, and no longer than the band.
+        expect(x).toBeCloseTo(lifts.wallX - 0.09, 1);
+        expect(y - place.height / 2).toBeGreaterThan(H + lifts.doorHeight + 0.8);
+        expect(y + place.height / 2).toBeLessThan(reception.liftCladTop - 0.1);
+        expect(place.width).toBeLessThan(lifts.cladNearZ - lifts.cladFarZ - 0.6);
+        expect(place.on).toBe("dark");
+      }
+    }
+    // The two dark masses face each other, each with its sentence: the band's is at the memorial's height.
+    expect(SENTENCE_PLACES.huang.centre[1] + SENTENCE_PLACES.huang.height / 2).toBeLessThan(memorial.top);
+    // Standing at the desk, in a cabin's doorway or in front of the memorial, it is those that are offered.
+    expect(withinReach("ground", 0, reception.desk.frontZ + 1.1)?.kind).toBe("reception");
+    expect(withinReach("ground", -reception.halfWidth + 4.86, -8.55)?.id).toBe("memorial");
+    for (const z of lifts.centersZ) expect(withinReach("ground", lifts.wallX - 2.2, z)).toBeNull();
   });
 
   it("has the receptionist say her name, and the visitor's when they gave one, in the three languages", () => {

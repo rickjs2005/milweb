@@ -220,6 +220,31 @@ export const pt: Dictionary = {
     source: "Entrevista a Robert X. Cringely, 1995",
     note: "Dita em 1995, numa entrevista gravada por Robert X. Cringely para a série de TV “Triumph of the Nerds” e lançada inteira, anos depois, como “Steve Jobs: The Lost Interview”. Tradução livre; o original vem logo abaixo.",
   },
+  sentences: {
+    turing: {
+      quote: "Só conseguimos ver um pouco adiante, mas já vemos ali muita coisa que precisa ser feita.",
+      original: "We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+      author: "Alan Turing",
+      source: "“Computing Machinery and Intelligence”, 1950",
+      note: "É a frase que encerra o artigo “Computing Machinery and Intelligence”, publicado na revista Mind em outubro de 1950: o texto que propôs o jogo da imitação, hoje chamado teste de Turing. Tradução livre; o original vem logo abaixo.",
+    },
+    ng: {
+      quote:
+        "Assim como a eletricidade transformou quase tudo há 100 anos, hoje tenho dificuldade em pensar num setor que a IA não vá transformar nos próximos anos.",
+      original:
+        "Just as electricity transformed almost everything 100 years ago, today I actually have a hard time thinking of an industry that I don’t think AI will transform in the next several years.",
+      author: "Andrew Ng",
+      source: "Stanford Graduate School of Business, 2017",
+      note: "Dita numa palestra à comunidade da Stanford Graduate School of Business e publicada pela escola em 11 de março de 2017, no texto “Andrew Ng: Why AI Is the New Electricity”. Tradução livre; o original vem logo abaixo.",
+    },
+    huang: {
+      quote: "Você não vai perder o emprego para uma IA; vai perder para alguém que usa IA.",
+      original: "You’re not going to lose your job to an AI, but you’re going to lose your job to someone who uses AI.",
+      author: "Jensen Huang",
+      source: "Milken Institute Global Conference, 2025",
+      note: "Dita por Jensen Huang, fundador e CEO da Nvidia, na Global Conference do Milken Institute, em 6 de maio de 2025. Tradução livre; o original vem logo abaixo.",
+    },
+  },
   reception: {
     title: "Recepção",
     greeting: (name, visitor) =>
