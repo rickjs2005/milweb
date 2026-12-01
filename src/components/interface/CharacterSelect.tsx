@@ -6,6 +6,7 @@ import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
 import { SoundToggle } from "@/components/interface/SoundToggle";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { CHARACTERS, type CharacterId } from "@/data/characters";
+import { VISITOR_NAME_MAX } from "@/data/visitor";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
 import { CHARACTER_ASSETS } from "@/game/characters/contract";
 import { useDictionary } from "@/i18n/LocaleProvider";
@@ -30,6 +31,8 @@ function CharacterSelectPanel() {
   const words = dictionary.select;
   const character = useSettings((state) => state.character);
   const setCharacter = useSettings((state) => state.setCharacter);
+  const visitorName = useSettings((state) => state.visitorName);
+  const setVisitorName = useSettings((state) => state.setVisitorName);
   const [leaving, setLeaving] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
 
@@ -150,6 +153,41 @@ function CharacterSelectPanel() {
             );
           })}
         </div>
+
+        {/* What to be called: the receptionist says it, and the office's message starts with it.
+            Optional, and kept in this browser only. Enter walks in, as on the button. */}
+        <form
+          className="mt-5 sm:mt-7"
+          onSubmit={(event) => {
+            event.preventDefault();
+            leave(() => useExperience.getState().startPlaying());
+          }}
+        >
+          <label className="hq-label block text-paper" htmlFor="hq-visitor-name">
+            {words.name.label}
+          </label>
+          <input
+            id="hq-visitor-name"
+            type="text"
+            name="given-name"
+            value={visitorName}
+            onChange={(event) => setVisitorName(event.target.value)}
+            placeholder={words.name.placeholder}
+            maxLength={VISITOR_NAME_MAX}
+            autoComplete="given-name"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            disabled={leaving}
+            aria-describedby="hq-visitor-name-hint"
+            className="mt-2.5 block h-11 w-full max-w-[17rem] border-b border-line-strong bg-transparent font-display text-lg font-semibold tracking-tight text-paper placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-smoke focus:border-signal focus:outline-none"
+            data-testid="visitor-name"
+          />
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-smoke" id="hq-visitor-name-hint">
+            {words.name.hint}
+          </p>
+        </form>
 
         <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 sm:mt-8">
           <button

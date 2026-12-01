@@ -45,3 +45,17 @@ export const characterById = (id: CharacterId): CharacterDefinition =>
 
 /** The models the roster needs loaded, each once. */
 export const ROSTER_MODELS: readonly CharacterModelId[] = [...new Set(CHARACTERS.map((character) => character.model))];
+
+/**
+ * Who is behind the desk in the lobby: always the same person, whoever walks in. She is not on
+ * the roster — nobody plays her — and her name, like theirs, is the same in every language.
+ */
+export const RECEPTIONIST = {
+  id: "samili",
+  name: "Samili",
+  model: "dress-woman",
+  height: 1.66,
+} as const satisfies CharacterDefinition;
+
+/** Every model the building needs loaded before it opens: the roster's, and the receptionist's. */
+export const CAST_MODELS: readonly CharacterModelId[] = [...new Set([...ROSTER_MODELS, RECEPTIONIST.model])];

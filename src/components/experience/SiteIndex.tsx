@@ -19,7 +19,7 @@ export function SiteIndex({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale];
   const { exhibit, contact, floors, lift, memorial, index } = words;
   const light = `${SITE.classicUrl}${PREFIX[locale]}`;
-  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message)}`;
+  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(""))}`;
 
   const piece = (work: Work) => (
     <li key={work.slug} className="border-b border-line py-6">

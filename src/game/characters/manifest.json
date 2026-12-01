@@ -60,6 +60,36 @@
           "duration": 2.0833
         }
       }
+    },
+    "dress-woman": {
+      "url": "/models/characters/dress-woman.glb?v=60e34a4eca",
+      "bytes": 227740,
+      "triangles": 6108,
+      "provisional": false,
+      "credit": "Woman in a dress from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8361,
+      "feetY": 0.0012,
+      "radius": 0.2604,
+      "clips": {
+        "idle": {
+          "duration": 2.0833
+        },
+        "interact": {
+          "duration": 1.5833
+        },
+        "run": {
+          "duration": 1,
+          "speed": 2.5496
+        },
+        "walk": {
+          "duration": 1.6667,
+          "speed": 1.0813
+        },
+        "greet": {
+          "duration": 2.0833
+        }
+      }
     }
   }
 }

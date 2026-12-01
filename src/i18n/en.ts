@@ -47,6 +47,11 @@ export const en: Dictionary = {
     tour: "Views of the building",
     provisional:
       "Provisional cast: stand-in models, not final art. The studio’s own characters replace them later.",
+    name: {
+      label: "What should we call you?",
+      placeholder: "Your name",
+      hint: "Optional. It stays in this browser: it is what the reception will call you.",
+    },
   },
   characters: {
     rafa: { line: "Light T-shirt, dark jeans, orange trainers." },
@@ -74,6 +79,7 @@ export const en: Dictionary = {
     change: "Change character",
     controls: "Controls",
     floors: "Go straight to a floor",
+    visitor: (name, character) => `${name}, as ${character}`,
   },
   controls: {
     actions: {
@@ -215,7 +221,9 @@ export const en: Dictionary = {
   },
   reception: {
     title: "Reception",
-    greeting: (name) => `Welcome to MilWeb. I'm ${name}. Each floor keeps a part of Rick's work.`,
+    greeting: (name, visitor) =>
+      `${visitor ? `Welcome to MilWeb, ${visitor}.` : "Welcome to MilWeb."} I'm ${name}. Each floor keeps a part of Rick's work.`,
+    hello: (name, visitor) => `${visitor ? `Hello, ${visitor}!` : "Hello!"} I'm ${name}. Come up to the desk and I'll show you the building.`,
     directory: "What is on each floor",
     way: "The lifts are on your right as you come in. Inside the cabin, just choose a floor.",
   },
@@ -233,7 +241,8 @@ export const en: Dictionary = {
     title: "Talk to Rick",
     lead: "Say what your business needs. The answer comes from Rick himself, with a written proposal.",
     whatsapp: "Chat on WhatsApp",
-    message: "Hi Rick! I came from the MilWeb headquarters and would like to talk about a project.",
+    message: (visitor) =>
+      `Hi Rick! ${visitor ? `My name is ${visitor}. ` : ""}I came from the MilWeb headquarters and would like to talk about a project.`,
     email: "Write an e-mail",
     linkedin: "LinkedIn",
     github: "GitHub",

@@ -56,6 +56,16 @@ export function closeUpOpacity(distance: number): number {
   return MathUtils.smoothstep(distance, 0.9, 1.6);
 }
 
+/**
+ * How much wider the view opens for a body moving at `speed`, in degrees of field of view at
+ * 16:9: nothing at a walk, all of `most` at a run. The ground then goes by faster at the edges
+ * of the picture, which is most of what reads as speed.
+ */
+export const RUN_WIDENING = 3.5;
+export function widening(speed: number, walkSpeed: number, runSpeed: number, most = RUN_WIDENING): number {
+  return most * MathUtils.smoothstep(speed, walkSpeed * 1.15, runSpeed * 0.95);
+}
+
 const FOLLOW_DAMPING = 12;
 const HEIGHT_DAMPING = 7;
 const PULL_IN_DAMPING = 28;

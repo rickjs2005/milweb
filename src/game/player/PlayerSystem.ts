@@ -1,6 +1,6 @@
 import { Group } from "three";
 import type { CharacterDefinition } from "@/data/characters";
-import { closeUpOpacity } from "@/game/camera/follow";
+import { closeUpOpacity, REST_PITCH } from "@/game/camera/follow";
 import type { CharacterModel } from "@/game/characters/assets";
 import { CharacterAvatar } from "@/game/characters/CharacterAvatar";
 import type { CharacterModelId } from "@/game/characters/contract";
@@ -10,7 +10,12 @@ import type { Vec3 } from "@/game/world/layout";
 import { clearPresence, setPresence } from "@/game/world/presence";
 import { zoneAt, type ZoneId } from "@/game/world/zones";
 import { playerLink } from "./link";
-import { PLAYER_MOTOR, PlayerMotor, type Displacement } from "./motor";
+import { PLAYER_MOTOR, PlayerMotor, shortestAngle, type Displacement } from "./motor";
+
+/** Of the view's tilt up or down from where it rests, the part the character's head follows. */
+const HEAD_FOLLOWS_TILT = 0.7;
+/** A gesture is for somebody standing: walking off faster than this (m/s) drops it. */
+const GESTURE_HOLDS_BELOW = 0.6;
 
 /** What the player needs from whoever resolves collisions. */
 export interface CharacterBody {
@@ -115,6 +120,14 @@ export class PlayerSystem {
     this.zoneListener(controlled ? zoneAt(position[0], position[2], position[1]) : null);
   }
 
+  /**
+   * The character reaches out a hand: it has just used what was within reach. It is only a
+   * gesture — what happens is decided by whoever called this.
+   */
+  reach(): void {
+    if (this.controlled) this.avatar.gesture("interact");
+  }
+
   /** Makes the character stand still (or lets it go again) without taking it off stage. */
   suspend(suspended: boolean): void {
     if (this.suspended === suspended) return;
@@ -154,6 +167,19 @@ export class PlayerSystem {
     avatar.update(delta, motor.speed, motor.grounded ? 0 : (this.body?.groundDistance() ?? 0), motor.backward);
     // Only the follow camera gets close enough to matter; composed shots keep their distance.
     if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance));
+
+    // The head looks where the view looks, a little ahead of the body: round to it while the
+    // body is still turning or is walking sideways, and up or down with the view's tilt. A
+    // character that is nobody's to move, or that is being read to by a panel, looks ahead.
+    if (this.controlled && !this.suspended) {
+      avatar.setLook(
+        shortestAngle(motor.heading, playerLink.cameraYaw + Math.PI),
+        (playerLink.cameraPitch - REST_PITCH) * HEAD_FOLLOWS_TILT,
+      );
+    } else {
+      avatar.setLook(0, 0);
+    }
+    if (avatar.gesturing && motor.speed > GESTURE_HOLDS_BELOW) avatar.dropGesture();
 
     this.root.getWorldPosition(playerLink.position);
     playerLink.heading = motor.heading;

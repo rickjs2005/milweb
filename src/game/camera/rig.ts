@@ -1,9 +1,10 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import { playerInput } from "@/game/input/InputState";
 import { playerLink } from "@/game/player/link";
+import { PLAYER_MOTOR } from "@/game/player/motor";
 import { clearPresence, setPresence } from "@/game/world/presence";
 import { CinematicDirector, type DirectorOptions } from "./director";
-import { FollowCamera } from "./follow";
+import { FollowCamera, widening } from "./follow";
 import { verticalFov } from "./framing";
 import type { Shot } from "./shots";
 
@@ -12,6 +13,8 @@ const PARALLAX = { x: 0.03, y: 0.016 };
 const LEAN_DAMPING = 2.2;
 /** Vertical field of view of the third-person camera at 16:9. */
 const FOLLOW_FOV = 46;
+/** How quickly the view opens for a run and closes again (1 / seconds): felt, not watched. */
+const WIDENING_DAMPING = 3;
 
 type Mode = "cinematic" | "follow";
 
@@ -29,6 +32,8 @@ export class CameraRigController {
   private cameraIsPresence = false;
   /** The follow camera still has to be put behind the character (on its next frame). */
   private snapPending = false;
+  /** Degrees the view is open beyond FOLLOW_FOV right now, for a run. */
+  private wide = 0;
 
   private readonly lean = { x: 0, y: 0 };
   private readonly right = new Vector3();
@@ -65,8 +70,9 @@ export class CameraRigController {
    * snap happens on the next frame: by then the character has been put where play begins,
    * whichever of the two heard about the change first.
    */
-  enterFollow(): void {
+  enterFollow(reducedMotion = false): void {
     this.mode = "follow";
+    this.reducedMotion = reducedMotion;
     this.cameraIsPresence = false;
     clearPresence("camera");
     this.director.stop();
@@ -98,7 +104,10 @@ export class CameraRigController {
 
       camera.position.copy(this.pose.position);
       camera.lookAt(this.pose.target);
-      fov = FOLLOW_FOV;
+      // A run opens the view a little; somebody who asked for less motion keeps one view.
+      const open = this.reducedMotion ? 0 : widening(playerLink.speed, PLAYER_MOTOR.walkSpeed, PLAYER_MOTOR.runSpeed);
+      this.wide = MathUtils.damp(this.wide, open, WIDENING_DAMPING, delta);
+      fov = FOLLOW_FOV + this.wide;
     } else {
       this.director.setAspect(aspect);
       const { position, target } = this.director.pose;

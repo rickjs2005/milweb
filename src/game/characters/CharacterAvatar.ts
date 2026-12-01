@@ -1,20 +1,40 @@
 import {
   DataTexture,
+  Euler,
   Group,
   LinearFilter,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  Quaternion,
   RGBAFormat,
   UnsignedByteType,
   type Material,
+  type Object3D,
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CharacterDefinition } from "@/data/characters";
 import type { CharacterModel } from "./assets";
 import { CharacterAnimator } from "./CharacterAnimator";
-import { FIGURE_MATERIAL, type LocomotionClip } from "./contract";
+import { FIGURE_MATERIAL, type GestureClip, type LocomotionClip } from "./contract";
+
+/**
+ * How far a head can be asked to turn from where the body faces, and to tip (radians): about
+ * what a neck does before the shoulders have to follow.
+ */
+export const HEAD_REACH = { yaw: 1.2, up: 0.45, down: 0.5 } as const;
+/** Of a look, the part the neck takes; the head takes the rest. A head alone turns like a doll's. */
+const NECK_SHARE = 0.4;
+/** How quickly the head gets where it is looking (1 / seconds): a glance, not a snap. */
+const LOOK_RATE = 7;
+
+const LOOK_BONES = { neck: "Neck", head: "Head" } as const;
+const TURN = new Quaternion();
+const FRAME = new Quaternion();
+const PARENT = new Quaternion();
+const EULER = new Euler();
 
 /** Soft round shadow, shared by every avatar: 1 at the centre, 0 at the rim. */
 let blobTexture: DataTexture | null = null;
@@ -50,6 +70,10 @@ export class CharacterAvatar {
   private readonly material: MeshStandardMaterial;
   private readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly animator: CharacterAnimator;
+  /** The two bones a look turns, with the pose each rests in; missing in a file without them. */
+  private readonly neck: { bone: Object3D; rest: Quaternion } | null;
+  private readonly head: { bone: Object3D; rest: Quaternion } | null;
+  private readonly look = { yaw: 0, pitch: 0, wantedYaw: 0, wantedPitch: 0 };
 
   constructor(model: CharacterModel, definition: CharacterDefinition) {
     this.root.name = `Avatar:${definition.id}`;
@@ -109,6 +133,64 @@ export class CharacterAvatar {
     this.animator = new CharacterAnimator(instance, model.clips, model.asset, scale);
     const footprint = Math.max(0.9, model.asset.radius * scale * 2.6);
     this.shadow.scale.set(footprint, footprint, 1);
+
+    const bone = (name: string) => {
+      const found = instance.getObjectByName(name);
+      return found ? { bone: found, rest: found.quaternion.clone() } : null;
+    };
+    this.neck = bone(LOOK_BONES.neck);
+    this.head = bone(LOOK_BONES.head);
+  }
+
+  /** True when this character's file has a neck and a head to look with. */
+  get canLook(): boolean {
+    return this.neck !== null && this.head !== null;
+  }
+
+  /**
+   * Asks the head to look `yaw` round from where the body faces (to the character's left is
+   * positive) and `pitch` down from level (up is negative). It is kept within what a neck can
+   * do, and gets there over a moment, not at once.
+   */
+  setLook(yaw: number, pitch: number): void {
+    this.look.wantedYaw = MathUtils.clamp(yaw, -HEAD_REACH.yaw, HEAD_REACH.yaw);
+    this.look.wantedPitch = MathUtils.clamp(pitch, -HEAD_REACH.up, HEAD_REACH.down);
+  }
+
+  /** Where the head is looking right now (radians), on its way to what was asked. */
+  get lookNow(): { yaw: number; pitch: number } {
+    return { yaw: this.look.yaw, pitch: this.look.pitch };
+  }
+
+  /** Makes a gesture once (a wave, a reach of the hand). False when the file does not carry it. */
+  gesture(name: GestureClip): boolean {
+    return this.animator.play(name);
+  }
+
+  /** The gesture being made, or null. */
+  get gesturing(): GestureClip | null {
+    return this.animator.gesture;
+  }
+
+  /** Lets go of a gesture: the body has something else to do. */
+  dropGesture(): void {
+    this.animator.stopGesture(false);
+  }
+
+  /**
+   * Turns one bone by an angle given in the BODY's frame — round its upright, then about its
+   * side-to-side axis — whatever way the bone's own axes point. The turn is a rotation of the
+   * world, D = B T B⁻¹ (B the body's orientation); a bone whose parent is at P takes it as
+   * P⁻¹ D P in front of its own.
+   */
+  private turn(part: { bone: Object3D } | null, yaw: number, pitch: number): void {
+    const parent = part?.bone.parent;
+    if (!part || !parent) return;
+    parent.getWorldQuaternion(PARENT);
+    this.body.getWorldQuaternion(FRAME);
+    TURN.setFromEuler(EULER.set(pitch, yaw, 0, "YXZ"));
+    TURN.premultiply(FRAME).multiply(FRAME.invert());
+    part.bone.quaternion.premultiply(PARENT).premultiply(TURN).premultiply(PARENT.invert());
   }
 
   /** Direction the body faces: 0 is +z. */
@@ -138,7 +220,21 @@ export class CharacterAvatar {
    * @param backward the body is stepping backwards: its cycle plays in reverse
    */
   update(delta: number, speed: number, heightAboveGround = 0, backward = false): void {
+    // The look is added to the pose of the frame, never to last frame's: a bone no clip moves
+    // would otherwise keep turning. So the two bones start each frame from rest.
+    if (this.neck) this.neck.bone.quaternion.copy(this.neck.rest);
+    if (this.head) this.head.bone.quaternion.copy(this.head.rest);
     this.animator.update(delta, speed, backward);
+
+    const { look } = this;
+    const closer = 1 - Math.exp(-LOOK_RATE * delta);
+    look.yaw += (look.wantedYaw - look.yaw) * closer;
+    look.pitch += (look.wantedPitch - look.pitch) * closer;
+    if (Math.abs(look.yaw) > 1e-4 || Math.abs(look.pitch) > 1e-4) {
+      // The neck first: the head hangs on it, and is turned from where the neck has put it.
+      this.turn(this.neck, look.yaw * NECK_SHARE, look.pitch * NECK_SHARE);
+      this.turn(this.head, look.yaw * (1 - NECK_SHARE), look.pitch * (1 - NECK_SHARE));
+    }
     const lift = Math.min(1, Math.max(0, heightAboveGround) / 1.5);
     this.shadow.position.y = 0.012 - heightAboveGround;
     this.shadow.material.opacity = 0.62 * (1 - lift * 0.7);

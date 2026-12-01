@@ -76,7 +76,10 @@ test.describe("inside the building", () => {
     // A panel needs a cursor: the scene lends the mouse for as long as the panel is open.
     if (mouseHeld) await expect(pointerHint(page)).toHaveAttribute("data-pointer", "free");
     await expect(desk).toHaveAttribute("aria-modal", "true");
-    await expect(page.getByTestId("reception-greeting")).toContainText("Nina");
+    // Whoever walks in, the receptionist is Samili; nobody said what to call this visitor.
+    await expect(desk.getByRole("heading", { level: 2 })).toHaveText("Samili");
+    await expect(page.getByTestId("reception-greeting")).toContainText("Meu nome é Samili");
+    await expect(page.getByTestId("reception-greeting")).toContainText("Boas-vindas à MilWeb.");
     await expect(desk.getByRole("listitem")).toHaveCount(5);
     await expect(desk).toContainText("Escritório");
 
@@ -108,6 +111,63 @@ test.describe("inside the building", () => {
     await expect(memorial.locator('[lang="en"]')).toContainText("teaches you how to think");
     await page.getByTestId("panel-close").click();
     await expect(memorial).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("the receptionist waves and calls the visitor by the name they gave", async ({ page }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    // Back to the selection, to say what to be called (the name is typed where one chooses who walks in).
+    await page.getByTestId("menu-toggle").click();
+    await expect(page.getByTestId("menu-visitor")).toHaveText("Rafa");
+    await page.getByTestId("change-character").click();
+    await waitForPhase(page, "select", 30_000);
+    const field = page.getByTestId("visitor-name");
+    await expect(field).toHaveValue("");
+    // A name is short, and what is not part of one does not get in.
+    await field.fill("A".repeat(40));
+    await expect(field).toHaveValue("A".repeat(24));
+    await field.fill("<Ana> 🎉 Clara");
+    await expect(field).toHaveValue("Ana Clara");
+    // Enter in the field walks in, as the button does.
+    await field.press("Enter");
+    await waitForPhase(page, "playing", 30_000);
+    await expect(hud(page)).toHaveAttribute("data-zone", "plaza");
+    await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+    // The keys were the field's while it was being typed in: nobody has moved or muted anything.
+    expect((await player(page)).z).toBeCloseTo(30, 1);
+
+    await page.getByTestId("menu-toggle").click();
+    await expect(page.getByTestId("menu-visitor")).toHaveText("Ana Clara, como Rafa");
+    await page.keyboard.press("Escape");
+
+    // Across the plaza she says nothing: the hello is for somebody who has come in.
+    const hello = page.getByTestId("greeter-hello");
+    await expect(hello).toHaveCount(0);
+    expect((await walkTo(page, { x: 0, z: 3 }, { run: true })).reached).toBe(true);
+    await expect(hello).toHaveCount(0);
+    expect((await walkTo(page, { x: 0, z: -7.5 }, { run: true })).reached).toBe(true);
+    await expect(hello).toBeVisible();
+    await expect(hello).toContainText("Samili");
+    await expect(hello).toContainText("Olá, Ana Clara!");
+
+    // At the desk she says it again, in full; and the hello is not said over the panel.
+    expect((await walkTo(page, { x: 0, z: -11.2 })).reached).toBe(true);
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("reception-greeting")).toContainText("Boas-vindas à MilWeb, Ana Clara. Meu nome é Samili.");
+    await expect(hello).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // Said once: it goes after a few seconds, and standing at the desk does not bring it back.
+    await expect(hello).toHaveCount(0, { timeout: 12_000 });
+    await page.waitForTimeout(1_500);
+    await expect(hello).toHaveCount(0);
+
+    // The name is kept in this browser, and only there: it is in the field on the next visit.
+    await page.reload();
+    await waitForPhase(page, "ready");
+    await page.keyboard.press("Enter");
+    await waitForPhase(page, "select");
+    await expect(page.getByTestId("visitor-name")).toHaveValue("Ana Clara");
     expect(errors).toEqual([]);
   });
 

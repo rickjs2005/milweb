@@ -152,6 +152,18 @@
   }
 }
 
+/* A line that has just been said: it comes up from a little below. */
+@keyframes hq-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* The name of a floor, for a moment after the lift doors open on it. */
 @keyframes hq-arrive {
   0% {

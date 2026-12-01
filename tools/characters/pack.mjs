@@ -34,6 +34,7 @@ const PAPER = [0.46, 0.45, 0.42];
 const INK = [0.022, 0.023, 0.026];
 const SIGNAL = [0.86, 0.11, 0.0]; // the interface's orange, a little under full strength: it is leather, not a lamp
 const SOLE = [0.5, 0.49, 0.46];
+const DARK_HAIR = [0.035, 0.022, 0.014];
 /** Leaves a material the colour its author gave it. */
 const KEEP = null;
 
@@ -82,6 +83,23 @@ const CHARACTERS = [
       Hair_Blond: KEEP,
       Hair_Brown: KEEP,
       Brown: KEEP,
+    },
+    feet: MODULAR_FEET,
+  },
+  // Not a visitor: the receptionist. A dress the colour of the site's paper, so that she stands
+  // out against the dark stone behind the desk, and the one colour as a belt.
+  {
+    id: "dress-woman",
+    source: "source/quaternius-dress-woman/Dress.glb",
+    credit: "Woman in a dress from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      LimeGreen: PAPER, // dress
+      Gold: SIGNAL, // belt
+      Red: DARK_HAIR, // hair, done up, and the shoes
+      Skin: KEEP,
+      Brown: KEEP, // eyes and eyebrows
     },
     feet: MODULAR_FEET,
   },

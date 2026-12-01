@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { DEFAULT_CHARACTER, isCharacterId, type CharacterId } from "@/data/characters";
+import { cleanVisitorName, typedVisitorName } from "@/data/visitor";
 import { QUALITY_PREFERENCES, type QualityPreference, type QualityTier } from "@/game/quality/profiles";
 
 interface SettingsState {
@@ -8,6 +9,11 @@ interface SettingsState {
   quality: QualityPreference;
   /** Who the visitor chose to be; persisted. */
   character: CharacterId;
+  /**
+   * What the visitor asked to be called, or "" for nobody in particular; persisted, in this
+   * browser only. Always clean (see data/visitor.ts).
+   */
+  visitorName: string;
   /** Whether the building may make a sound; persisted. On until the visitor says otherwise. */
   sound: boolean;
   /** What is actually running after detection and automatic step-downs; not persisted. */
@@ -17,6 +23,8 @@ interface SettingsState {
 
   setQuality: (quality: QualityPreference) => void;
   setCharacter: (character: CharacterId) => void;
+  /** Takes what is being typed: cleaned and cut as it goes. */
+  setVisitorName: (name: string) => void;
   setSound: (sound: boolean) => void;
   setActiveTier: (tier: QualityTier) => void;
   setTierOverride: (tier: QualityTier | null) => void;
@@ -29,12 +37,14 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       quality: "auto",
       character: DEFAULT_CHARACTER,
+      visitorName: "",
       sound: true,
       activeTier: null,
       tierOverride: null,
 
       setQuality: (quality) => set({ quality, tierOverride: null }),
       setCharacter: (character) => set({ character }),
+      setVisitorName: (name) => set({ visitorName: typedVisitorName(name) }),
       setSound: (sound) => set({ sound }),
       setActiveTier: (activeTier) => set({ activeTier }),
       setTierOverride: (tierOverride) => set({ tierOverride }),
@@ -43,7 +53,12 @@ export const useSettings = create<SettingsState>()(
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ quality: state.quality, character: state.character, sound: state.sound }),
+      partialize: (state) => ({
+        quality: state.quality,
+        character: state.character,
+        visitorName: cleanVisitorName(state.visitorName),
+        sound: state.sound,
+      }),
       // Stored values come from an older build or from someone's dev tools: trust nothing.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SettingsState>;
@@ -53,6 +68,7 @@ export const useSettings = create<SettingsState>()(
             ? (saved.quality as QualityPreference)
             : current.quality,
           character: isCharacterId(saved.character) ? saved.character : current.character,
+          visitorName: cleanVisitorName(saved.visitorName),
           sound: typeof saved.sound === "boolean" ? saved.sound : current.sound,
         };
       },

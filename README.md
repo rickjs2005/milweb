@@ -102,8 +102,10 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   front of the headquarters, with lit windows, street lamps and traffic. It is scenery, and it
   is fictional: no address is claimed.
 - **The lobby**: one tall room behind the glass. Straight ahead the desk, in front of a panel
-  of dark stone with the monogram; whoever of the two people the visitor did not choose to be
-  is behind it, and says what is on each floor. On the left the memorial: a slab with a
+  of dark stone with the monogram; behind it the receptionist, Samili, whoever walks in. She
+  looks at the visitor from the moment they come through the doors, waves once when they are
+  near enough to be spoken to, says hello — by the name they gave, if they gave one — and at
+  the desk says what is on each floor. On the left the memorial: a slab with a
   sentence about learning to program, its original and its source. On the right the lifts, in
   a band of dark stone as tall as the memorial: the two dark masses face each other at one
   height and give the room its measure. Each carries a cove of light on its top, and the panel
@@ -147,17 +149,23 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   A screen reader and a search engine read it; a keyboard that walks into it sees it; without
   JavaScript it is the page; without WebGL the fallback shows it under its message.
 - **Character selection** on the steps of the building: two people, Rafa and Nina, swapped on
-  the spot as the choice changes.
+  the spot as the choice changes, and a field for what the visitor wants to be called. The name
+  is optional and never leaves the browser: the receptionist says it, the menu shows it, and
+  the message the visitor may choose to send from the office starts with it.
 - **A playable character**: walks and runs relative to the camera, climbs the stairs, is
   stopped by stone, glass, water and furniture, cannot leave the grounds. Doors open for it.
   It turns with the view, as in a first-person game seen from behind: standing, it faces where
   the camera looks, so turning the view turns the character; asked to go back, it steps
   backwards without turning its back on what it faces; a step to the side turns the body that
   way (there are no side-stepping cycles to play) and it comes back to the view when it stops.
+  Its head looks where the view looks, a little ahead of the body — round to it while the body
+  is still turning, up and down with the view's tilt — and it reaches out a hand when it uses
+  what is within reach.
 - **Third-person camera**: one click and the scene holds the mouse — moving it turns the view,
   no button down, until Esc — or orbit by dragging with the right button; zoom with the wheel.
   A panel borrows the cursor while it is open and the scene takes the mouse back when it
-  closes. The camera has a body of its own in
+  closes. At a run the view opens by a few degrees (not for a visitor who asked for less
+  motion). The camera has a body of its own in
   the physics world: it stops at solid things, looks straight through glass, and when a wall
   leaves it no room the character thins out rather than showing the inside of a head.
 - **Five camera views** of the building that play as a tour and can be stepped through.
@@ -405,14 +413,35 @@ but it is box modelling: no bevels, furniture as slabs and blocks, trees as face
 
 ## Characters
 
-The visitor is one of two people: **Rafa** and **Nina** (`src/data/characters.ts`). Both are
-ready-made low-poly models by [Quaternius](https://quaternius.com), from the Ultimate Modular
-Men and Ultimate Modular Women packs — public domain (CC0 1.0). They share one skeleton and one
-list of clips. The sources are kept unmodified in `tools/characters/source/`, each with a note
-on where it came from. Whoever the visitor is not stands behind the reception desk.
+The visitor is one of two people: **Rafa** and **Nina** (`src/data/characters.ts`). Behind the
+reception desk there is always a third, who is nobody the visitor can be: **Samili**. All three
+are ready-made low-poly models by [Quaternius](https://quaternius.com), from the Ultimate
+Modular Men and Ultimate Modular Women packs — public domain (CC0 1.0). They share one skeleton
+and one list of clips. The sources are kept unmodified in `tools/characters/source/`, each with
+a note on where it came from.
 
 They are library characters, not characters designed for MilWeb. What is MilWeb's is how they
-are dressed: the packer recolours their clothes to the palette.
+are dressed: the packer recolours their clothes to the palette — and Samili's dress to the
+site's paper, with the one colour as a belt, so that she stands out against the dark stone.
+
+Each file carries five of its source's clips: standing, walking, running, a wave and a reach of
+the hand. The last two are gestures: `CharacterAnimator.play` makes one once, over whatever
+cycle is running, at many times the cycle's weight — the mixer averages by weight, so the arm
+follows the gesture and the legs go on with the cycle, and no cycle's weight is touched.
+`CharacterAvatar.setLook` turns the head: the angle is given in the body's frame and shared
+between neck and head (a head alone turns like a doll's), reaches its target over a moment, and
+is added to the pose of the frame after the mixer has run. `tests/unit/cast.test.ts` checks
+both on the real files: left is left whichever way the figure stands, and a hand goes up.
+
+The receptionist (`game/world/lobby/Greeter.ts`) uses both: her attention grows from the doors
+in, her shoulders take a third of the way round to the visitor and her neck and head the rest,
+and crossing 8.5 m from her, coming in, earns one wave and one hello. A walk to the lifts is
+the same visit; out to the plaza and back is another.
+
+What the visitor asked to be called (`src/data/visitor.ts`) is typed by a stranger and comes
+back out of localStorage, so it is cleaned both ways: letters of any alphabet, digits, spaces
+and the marks a name carries, 24 characters at most. It is rendered as text, never as markup,
+and is sent nowhere.
 
 `npm run characters:pack` (`tools/characters/pack.mjs`) keeps only the clips the game names,
 bakes colour into the vertices and folds every part into one mesh (a whole person is one draw
@@ -424,6 +453,7 @@ in `src/game/characters/contract.ts`.
 | --- | --- | --- |
 | `casual-man` (Rafa, 1.78 m) | 5,776 | 222 KB |
 | `casual-woman` (Nina, 1.68 m) | 6,424 | 230 KB |
+| `dress-woman` (Samili, 1.66 m) | 6,108 | 222 KB |
 
 ## How the player works
 
@@ -475,9 +505,9 @@ actually picks on this machine), on 30 Nov 2026, against the production build se
 
 | | |
 | --- | --- |
-| Total | 4,233 KB (about 2.8 MB on Low, which takes the half-size lightmap) |
-| JavaScript | 1,365 KB in 16 requests — 812 KB of it the physics chunk |
-| 3D assets | 2,409 KB lightmap, 139 KB and 147 KB for the two people, 22 KB building; all `immutable`, each asked for once |
+| Total | 4,374 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
+| JavaScript | 1,367 KB in 16 requests — 812 KB of it the physics chunk |
+| 3D assets | 2,409 KB lightmap, 139 KB, 147 KB and 139 KB for the three people, 22 KB building; all `immutable`, each asked for once |
 | Fonts, CSS, HTML | 120 KB, 8 KB, 22 KB (the HTML carries the whole building as text) |
 
 **What a ride downloads** — once per floor; the room and its light are `immutable`, the
@@ -525,9 +555,10 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 282 unit tests, six of them the character's body in the real physics engine on
-the building's real colliders; end to end, 59 on the desktop project against the production
-build (one more skips itself by design; against the dev server 58, the content security
+**Tests** — 302 unit tests, six of them the character's body in the real physics engine on
+the building's real colliders and seven the three people's real files (head, wave, the
+receptionist noticing a visitor); end to end, 60 on the desktop project against the production
+build (one more skips itself by design; against the dev server 59, the content security
 policy being a production header) and 5 on the phone project, all passing. On the walk from
 the plaza into the lobby the page never held the browser for 50 ms in a build, and the policy
 was not broken once. On the dev server that walk is noisier: under 165 ms run on its own, and
@@ -581,18 +612,21 @@ Known and not done:
   older (iPhone 6s, 7, first SE) will not compile the physics engine: they do not know
   `'wasm-unsafe-eval'`. They then get the error screen with its way to the light site — the
   scene's error boundary turns the failed start into it — and not a stalled page.
-- The two people are ready-made public-domain models, recoloured: their faces and proportions
-  say "game asset library". `tools/characters/source/robot-expressive/` is unused.
+- The three people are ready-made public-domain models, recoloured: their faces and
+  proportions say "game asset library". `tools/characters/source/robot-expressive/` is unused.
+  The receptionist's hello is written on the screen, not spoken: nobody in the building has a
+  voice.
 - The floors are far above a building 28 m tall: nothing outside says so, and only the office
   has a window. Inside a cabin the camera has no room, so the character thins out.
 - The lobby's own reflections are for its stone, its steel, the lifts' doors, its glass and
-  the metal of its frames. The two people still reflect the plaza wherever they stand (they
+  the metal of its frames. The three people still reflect the plaza wherever they stand (they
   are matt, and it hardly shows).
 - A click on the scene takes the mouse, so the interface is out of reach until Esc: that is
   how every first-person game works, and the line at the foot of the screen says so, but it is
   one more thing to learn. Esc itself belongs to the browser: the page cannot offer another key
   for it. Stepping backwards plays the walking cycle in reverse, and a step to the side turns
-  the body: the two people have no cycles of their own for either.
+  the body: the packed files carry no cycle for either. (Their source pack has running cycles
+  backwards and sideways, but none at a walk, and a run slowed to a walk reads as slow motion.)
 - The rooms behind the wing's glass are drawn, not built: on the ground floor they stand in
   front of the west half of the real lobby, which the plaza therefore never sees.
 - Furniture is slabs and blocks; the trees are faceted lumps; the city is boxes with windows

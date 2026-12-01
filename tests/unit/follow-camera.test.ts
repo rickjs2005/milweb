@@ -1,6 +1,16 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { ARRIVAL_PITCH, closeUpOpacity, FOLLOW_CAMERA, FollowCamera, REST_PITCH, type ObstructionQuery } from "@/game/camera/follow";
+import {
+  ARRIVAL_PITCH,
+  closeUpOpacity,
+  FOLLOW_CAMERA,
+  FollowCamera,
+  REST_PITCH,
+  RUN_WIDENING,
+  widening,
+  type ObstructionQuery,
+} from "@/game/camera/follow";
+import { PLAYER_MOTOR } from "@/game/player/motor";
 import { HQ } from "@/game/world/layout";
 import { floorById, ROOM } from "@/game/world/places";
 
@@ -172,5 +182,21 @@ describe("FollowCamera", () => {
     expect(calls[0]!.origin.y).toBeCloseTo(FOLLOW_CAMERA.pivotHeight, 3);
     const along = out.position.clone().sub(out.target).normalize();
     expect(along.dot(calls[0]!.direction)).toBeCloseTo(1, 5);
+  });
+});
+
+describe("the view while running", () => {
+  const { walkSpeed, runSpeed } = PLAYER_MOTOR;
+
+  it("is the same standing and walking, and opens a little at a run", () => {
+    expect(widening(0, walkSpeed, runSpeed)).toBe(0);
+    expect(widening(walkSpeed, walkSpeed, runSpeed)).toBe(0);
+    expect(widening(runSpeed, walkSpeed, runSpeed)).toBe(RUN_WIDENING);
+    const between = widening((walkSpeed + runSpeed) / 2, walkSpeed, runSpeed);
+    expect(between).toBeGreaterThan(0);
+    expect(between).toBeLessThan(RUN_WIDENING);
+    // A few degrees: enough to be felt at the edges of the picture, not enough to bend it.
+    expect(RUN_WIDENING).toBeGreaterThan(2);
+    expect(RUN_WIDENING).toBeLessThan(6);
   });
 });

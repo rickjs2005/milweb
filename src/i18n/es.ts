@@ -47,6 +47,11 @@ export const es: Dictionary = {
     tour: "Vistas del edificio",
     provisional:
       "Elenco provisional: modelos sustitutos, todavía no es el arte final. Los personajes propios del estudio llegan después.",
+    name: {
+      label: "¿Cómo quieres que te llamemos?",
+      placeholder: "Tu nombre",
+      hint: "Opcional. Se queda en este navegador: así te llamará la recepción.",
+    },
   },
   characters: {
     rafa: { line: "Camiseta clara, jeans oscuros, tenis naranjas." },
@@ -74,6 +79,7 @@ export const es: Dictionary = {
     change: "Cambiar de personaje",
     controls: "Controles",
     floors: "Ir directo a un piso",
+    visitor: (name, character) => `${name}, como ${character}`,
   },
   controls: {
     actions: {
@@ -216,7 +222,9 @@ export const es: Dictionary = {
   },
   reception: {
     title: "Recepción",
-    greeting: (name) => `Te damos la bienvenida a MilWeb. Me llamo ${name}. Cada piso guarda una parte del trabajo de Rick.`,
+    greeting: (name, visitor) =>
+      `${visitor ? `Te damos la bienvenida a MilWeb, ${visitor}.` : "Te damos la bienvenida a MilWeb."} Me llamo ${name}. Cada piso guarda una parte del trabajo de Rick.`,
+    hello: (name, visitor) => `${visitor ? `¡Hola, ${visitor}!` : "¡Hola!"} Soy ${name}. Acércate al mostrador y te enseño el edificio.`,
     directory: "Qué hay en cada piso",
     way: "Los ascensores están a la derecha de quien entra. Dentro de la cabina, solo hay que elegir el piso.",
   },
@@ -234,7 +242,8 @@ export const es: Dictionary = {
     title: "Habla con Rick",
     lead: "Cuenta lo que tu negocio necesita. La respuesta viene del propio Rick, con una propuesta por escrito.",
     whatsapp: "Conversar por WhatsApp",
-    message: "¡Hola, Rick! Vengo de la sede de MilWeb y quiero conversar sobre un proyecto.",
+    message: (visitor) =>
+      `¡Hola, Rick! ${visitor ? `Me llamo ${visitor}. ` : ""}Vengo de la sede de MilWeb y quiero conversar sobre un proyecto.`,
     email: "Escribir un correo",
     linkedin: "LinkedIn",
     github: "GitHub",

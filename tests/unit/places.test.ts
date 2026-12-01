@@ -7,7 +7,6 @@ import { exteriorColliders, floorColliders, liftDoorCollider, overlapsBody } fro
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
 import floorManifest from "@/game/world/floors/manifest.json";
 import { HQ } from "@/game/world/layout";
-import { greeterFor } from "@/game/world/lobby/Greeter";
 import {
   cabinAt,
   cabinSpot,
@@ -319,8 +318,20 @@ describe("the words of the floors", () => {
     expect(DICTIONARIES.es.memorial.original).toBe(DICTIONARIES.en.memorial.quote);
   });
 
-  it("puts the person the visitor is not at the desk", () => {
-    expect(greeterFor("rafa").id).toBe("nina");
-    expect(greeterFor("nina").id).toBe("rafa");
+  it("has the receptionist say her name, and the visitor's when they gave one, in the three languages", () => {
+    for (const locale of LOCALES) {
+      const { reception, contact } = DICTIONARIES[locale];
+      for (const say of [reception.greeting, reception.hello]) {
+        expect(say("Samili", "")).toContain("Samili");
+        expect(say("Samili", "")).not.toMatch(/undefined|,\s*[.!]|\s{2}/);
+        expect(say("Samili", "Ana")).toContain("Ana");
+        expect(say("Samili", "Ana")).toContain("Samili");
+        // The name is an addition to the sentence, not another sentence.
+        expect(say("Samili", "Ana").length).toBeGreaterThan(say("Samili", "").length);
+      }
+      expect(contact.message("")).toContain("Rick");
+      expect(contact.message("")).not.toMatch(/undefined|\s{2}/);
+      expect(contact.message("Ana")).toContain("Ana");
+    }
   });
 });

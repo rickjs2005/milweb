@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
-import { characterById, ROSTER_MODELS } from "@/data/characters";
+import { CAST_MODELS, characterById } from "@/data/characters";
 import { AssetLoadError, createByteProgress } from "@/game/assets/download";
 import { audio } from "@/game/audio/AudioEngine";
 import { SoundDirector } from "@/game/audio/SoundDirector";
@@ -99,9 +99,10 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
     let built: Stage | null = null;
 
     // Downloads take the bar to 86%; the physics engine, decoding and the GPU warm-up share the rest.
-    // Everyone on the roster is fetched up front: the selection swaps them on the spot.
+    // Everyone on the roster is fetched up front: the selection swaps them on the spot. So is
+    // the receptionist: she is seen through the glass from the plaza.
     const sizes: Record<string, number> = { ...exteriorBytes(lightmapSize) };
-    for (const id of ROSTER_MODELS) sizes[`character:${id}`] = characterBytes(id);
+    for (const id of CAST_MODELS) sizes[`character:${id}`] = characterBytes(id);
     const bytes = createByteProgress(sizes, (received, total) =>
       report((received / total) * 0.86, activity.download(received, total)),
     );
@@ -109,7 +110,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
     const fonts = siteFonts();
     Promise.all([
       loadExterior({ lightmap: lightmapSize, onModelBytes: bytes.model!, onAtlasBytes: bytes.atlas!, signal }),
-      Promise.all(ROSTER_MODELS.map((id) => loadCharacterModel(id, bytes[`character:${id}`]!, signal))),
+      Promise.all(CAST_MODELS.map((id) => loadCharacterModel(id, bytes[`character:${id}`]!, signal))),
       importPlayWorld(),
       // The words on the walls are painted on a canvas, which does not wait for web fonts.
       fontsReady(fonts),

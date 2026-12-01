@@ -42,6 +42,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const entranceOpen = useWorld((state) => state.entranceOpen);
   const place = useWorld((state) => state.place);
   const character = useSettings((state) => state.character);
+  const visitorName = useSettings((state) => state.visitorName).trim();
   const touch = useExperience((state) => state.device?.coarsePointer ?? false);
   const [guideVisible, setGuideVisible] = useState(true);
   const [leaving, setLeaving] = useState(false);
@@ -144,7 +145,9 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
               {(close) => (
                 <>
                   <p className="hq-label text-smoke">{menu.character}</p>
-                  <p className="mt-3 text-paper">{definition.name}</p>
+                  <p className="mt-3 text-paper" data-testid="menu-visitor">
+                    {visitorName ? menu.visitor(visitorName, definition.name) : definition.name}
+                  </p>
                   {provisional && <p className="mt-1 text-xs leading-relaxed text-smoke">{menu.provisional}</p>}
                   <button
                     type="button"

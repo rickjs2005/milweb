@@ -9,7 +9,7 @@ import manifest from "./manifest.json";
  * Facing    +Z forward, +Y up, feet on y = 0 in the idle pose, any uniform scale
  *           (the packer measures the height; the runtime scales to the roster's height)
  * Clips     required: idle, walk, run
- *           carried when present: greet, interact (used from Stage 4 on)
+ *           carried when present: greet, interact — gestures, made once over the cycle
  *           authored at any pace: the packer measures each cycle's stride and the runtime
  *           plays it at the rate that matches the ground covered
  * Surface   one mesh in one material, named `figure`, and no textures: colour lives in the
@@ -19,8 +19,12 @@ import manifest from "./manifest.json";
 export const LOCOMOTION_CLIPS = ["idle", "walk", "run"] as const;
 export type LocomotionClip = (typeof LOCOMOTION_CLIPS)[number];
 
-/** Carried when the source has them; nothing plays them before Stage 4. */
+/**
+ * Gestures, carried when the source has them: a wave (the receptionist greets with it) and a
+ * reach of the hand (the visitor's character uses what is within reach with it).
+ */
 export const OPTIONAL_CLIPS = ["greet", "interact"] as const;
+export type GestureClip = (typeof OPTIONAL_CLIPS)[number];
 
 /** The one material a packed character wears. */
 export const FIGURE_MATERIAL = "figure";

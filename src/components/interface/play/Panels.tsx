@@ -1,8 +1,8 @@
 "use client";
 
+import { RECEPTIONIST } from "@/data/characters";
 import { isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import type { Interactable } from "@/game/interaction/interactables";
-import { greeterFor } from "@/game/world/lobby/Greeter";
 import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { PREFIX } from "@/i18n/config";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
@@ -174,13 +174,12 @@ function ExhibitPanel({ target }: { target: Interactable }) {
 
 function ReceptionPanel() {
   const { reception, floors, lift, brand } = useDictionary();
-  const character = useSettings((state) => state.character);
-  const greeter = greeterFor(character);
+  const visitor = useSettings((state) => state.visitorName).trim();
 
   return (
-    <PanelShell label={`${brand.place} · ${reception.title}`} title={greeter.name} testId="reception-panel">
+    <PanelShell label={`${brand.place} · ${reception.title}`} title={RECEPTIONIST.name} testId="reception-panel">
       <p className="text-base leading-relaxed text-paper" data-testid="reception-greeting">
-        {reception.greeting(greeter.name)}
+        {reception.greeting(RECEPTIONIST.name, visitor)}
       </p>
       <p className="mt-4 text-sm leading-relaxed text-ash">{reception.way}</p>
 
@@ -230,7 +229,9 @@ function MemorialPanel() {
 function ContactPanel() {
   const { contact, floors } = useDictionary();
   const locale = useLocale();
-  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message)}`;
+  // The message starts with who is writing, if they said: it goes nowhere unless they send it.
+  const visitor = useSettings((state) => state.visitorName).trim();
+  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(visitor))}`;
 
   return (
     <PanelShell label={floors.office.name} title={contact.title} testId="contact-panel">

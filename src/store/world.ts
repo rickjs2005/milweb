@@ -22,6 +22,8 @@ interface WorldState {
   travel: Travel | null;
   /** The last ride could not be made (the floor did not load): the panel says so. */
   travelFailed: boolean;
+  /** How many times the receptionist has greeted the visitor: the interface says her hello on each. */
+  hails: number;
   setEntranceOpen: (open: boolean) => void;
   setZone: (zone: ZoneId | null) => void;
   /** Asks for a ride. Ignored while one is under way, or to where the visitor already is. */
@@ -34,6 +36,8 @@ interface WorldState {
   endTravel: (arrived: boolean, fallback?: PlaceId) => void;
   /** Back to the lobby with nothing under way (the experience is being torn down or restarted). */
   resetPlace: () => void;
+  /** The receptionist has just waved at the visitor. */
+  hail: () => void;
 }
 
 export const useWorld = create<WorldState>()((set, get) => ({
@@ -42,6 +46,7 @@ export const useWorld = create<WorldState>()((set, get) => ({
   place: "ground",
   travel: null,
   travelFailed: false,
+  hails: 0,
   setEntranceOpen: (entranceOpen) => set({ entranceOpen }),
   setZone: (zone) => {
     if (get().zone !== zone) set({ zone });
@@ -61,4 +66,5 @@ export const useWorld = create<WorldState>()((set, get) => ({
     set({ travel: null, place: arrived ? travel.to : (fallback ?? travel.from), travelFailed: !arrived });
   },
   resetPlace: () => set({ place: "ground", travel: null, travelFailed: false }),
+  hail: () => set({ hails: get().hails + 1 }),
 }));

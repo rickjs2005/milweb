@@ -68,6 +68,8 @@ export interface Dictionary {
     tour: string;
     /** Shown while anybody on the roster is a stand-in. */
     provisional: string;
+    /** The field for what the visitor wants to be called: optional, and it stays in the browser. */
+    name: { label: string; placeholder: string; hint: string };
   };
 
   /** The line under each name on the selection screen. The names are not translated. */
@@ -87,6 +89,8 @@ export interface Dictionary {
     controls: string;
     /** Over the list of stops: the lift, for whoever would rather not walk to it. */
     floors: string;
+    /** Who is walking about, when they said what to be called: their name, and who they chose to be. */
+    visitor: (name: string, character: string) => string;
   };
 
   /** How to move: what to press or do, and what it does. */
@@ -209,10 +213,16 @@ export interface Dictionary {
     note: string;
   };
 
-  /** The desk in the lobby. The person's name is not translated. */
+  /**
+   * The desk in the lobby. Nobody's name is translated. `visitor` is what the visitor asked to
+   * be called, or "" when they did not say: each sentence has to read well both ways.
+   */
   reception: {
     title: string;
-    greeting: (name: string) => string;
+    /** At the desk: the first thing the receptionist says. */
+    greeting: (name: string, visitor: string) => string;
+    /** From across the lobby, as she waves: one short line. */
+    hello: (name: string, visitor: string) => string;
     directory: string;
     way: string;
   };
@@ -235,8 +245,8 @@ export interface Dictionary {
     title: string;
     lead: string;
     whatsapp: string;
-    /** What the WhatsApp message starts with. */
-    message: string;
+    /** What the WhatsApp message starts with; `visitor` is their name, or "" when they did not say. */
+    message: (visitor: string) => string;
     email: string;
     linkedin: string;
     github: string;

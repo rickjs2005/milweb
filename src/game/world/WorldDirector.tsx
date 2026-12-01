@@ -59,12 +59,15 @@ export function WorldDirector({ stage, places }: Props) {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const phase = useExperience((state) => state.phase);
-  const character = useSettings((state) => state.character);
   const film = useInteraction((state) => state.film);
   const sound = useSettings((state) => state.sound);
   const ride = useWorld((state) => (state.travel ? `${state.travel.from}>${state.travel.to}:${state.travel.cabin}` : null));
 
-  useEffect(() => stage.greeter.cast(character), [character, stage]);
+  // The receptionist waves; the interface says her hello.
+  useEffect(() => {
+    stage.greeter.listen(() => useWorld.getState().hail());
+    return () => stage.greeter.listen(() => {});
+  }, [stage]);
   useEffect(() => stage.floors.setFilm(film), [film, stage]);
   useEffect(() => stage.floors.setSound(sound), [sound, stage]);
 
@@ -172,7 +175,8 @@ export function WorldDirector({ stage, places }: Props) {
 
     stage.lifts.update(delta, onStage ? playerLink.position : null);
     stage.lifts.reflect(stage.exterior.lobbyEnvironment);
-    if (world.place === "ground") stage.greeter.update(delta);
+    // She notices a visitor who is walking about her lobby: not the tour's camera, not a ride.
+    if (world.place === "ground") stage.greeter.update(delta, onStage && !world.travel ? playerLink.position : null);
 
     if (!onStage || world.travel || interaction.panel) {
       interaction.setTarget(null);
@@ -182,7 +186,10 @@ export function WorldDirector({ stage, places }: Props) {
     const { x, z } = playerLink.position;
     const target = withinReach(world.place, x, z, interaction.target);
     interaction.setTarget(target);
-    if (playerInput.takeInteract() && target) interaction.use(target);
+    if (playerInput.takeInteract() && target) {
+      stage.player.reach();
+      interaction.use(target);
+    }
   }, DIRECTOR_PRIORITY);
 
   return null;

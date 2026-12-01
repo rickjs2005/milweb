@@ -30,7 +30,7 @@ export function CameraRig() {
         onShotEnd: () => useCamera.getState().cycle(1),
       });
     } else if (phase === "playing") {
-      rig.enterFollow();
+      rig.enterFollow(reducedMotion);
     } else {
       rig.rest(CASTING_SHOT);
     }
