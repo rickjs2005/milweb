@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+/*
+ * MilWeb Headquarters — design tokens.
+ * Warm graphite surfaces and ivory type, and one accent for what is active and nothing else (a
+ * tenth of the composition at most): international orange, #ff4f00, the colour aerospace paints
+ * what must be seen. Chosen by eye on the real loading screen. Tried and dropped on the way:
+ * matte gold on flat black, the site's neon green, any blue, and a champagne that was too quiet. No gradients, no glass, no rounded pills: hairlines and proportion carry it.
+ */
+@theme inline {
+  --font-display: var(--font-archivo), "Archivo", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-ink: #100f0e;
+  --color-coal: #161514;
+  --color-graphite: #1e1c1a;
+  --color-paper: #ece7de;
+  --color-ash: #b0aaa0;
+  --color-smoke: #77716a;
+  --color-signal: #ff4f00;
+  --color-signal-deep: #9e3100;
+  --color-line: rgb(236 231 222 / 0.14);
+  --color-line-strong: rgb(236 231 222 / 0.28);
+  /* Errors keep a red of their own: the accent is not an alarm. */
+  --color-danger: #e0563a;
+
+  --ease-monument: cubic-bezier(0.22, 0.61, 0.21, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: var(--color-signal);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-signal);
+    outline-offset: 4px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /*
+   * The building as a page of text (SiteIndex). While the scene runs it is read, not seen —
+   * unless the keyboard walks into it: a link that has the focus is never left invisible, so
+   * the page then comes up over the scene. Without JavaScript it is simply the page
+   * (HomePage's noscript rule), and where there is no 3D the fallback shows it.
+   */
+  .hq-index {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    background: var(--color-ink);
+    touch-action: pan-y;
+  }
+  .hq-index:focus-within {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow-y: auto;
+    clip-path: none;
+    white-space: normal;
+    padding: 2.5rem 1.5rem;
+  }
+
+  /* Technical micro-label: mono, caps, generous tracking. */
+  .hq-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  /* The wordmark: Archivo at its widest and heaviest, set tight. */
+  .hq-wordmark {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 0.86;
+    text-transform: uppercase;
+  }
+
+  /* Primary action: a hairline frame that fills with the signal colour on intent. */
+  .hq-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.05rem 1.5rem 1rem;
+    border: 1px solid var(--color-signal-deep);
+    color: var(--color-signal);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    transition:
+      background-color 0.35s var(--ease-monument),
+      color 0.35s var(--ease-monument),
+      border-color 0.35s var(--ease-monument);
+  }
+
+  .hq-action:hover,
+  .hq-action:focus-visible {
+    background: var(--color-signal);
+    border-color: var(--color-signal);
+    color: var(--color-ink);
+  }
+
+  /* Text that sits on the live scene: readable over lit concrete without a heavy scrim. */
+  .hq-over-scene {
+    text-shadow:
+      0 1px 2px rgb(16 15 14 / 0.85),
+      0 0 18px rgb(16 15 14 / 0.8);
+  }
+
+  .hq-link {
+    color: var(--color-ash);
+    transition: color 0.3s var(--ease-monument);
+  }
+
+  .hq-link:hover,
+  .hq-link:focus-visible {
+    color: var(--color-signal);
+  }
+}
+
+/* The name of a floor, for a moment after the lift doors open on it. */
+@keyframes hq-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  14%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

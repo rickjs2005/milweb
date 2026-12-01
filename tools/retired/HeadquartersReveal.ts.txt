@@ -1,0 +1,178 @@
+import gsap from "gsap";
+import { CatmullRomCurve3, Vector3 } from "three";
+import { ENTRANCE, HQ } from "@/game/world/layout";
+import { clearPresence, setPresence } from "@/game/world/presence";
+
+/** Seconds from the top of the descent to the last frame. */
+export const ARRIVAL_SECONDS = 9.5;
+
+export interface Path {
+  readonly eye: CatmullRomCurve3;
+  readonly aim: CatmullRomCurve3;
+}
+
+const curve = (points: [number, number, number][]) =>
+  new CatmullRomCurve3(
+    points.map((point) => new Vector3(...point)),
+    false,
+    "centripetal",
+  );
+
+const doorY = HQ.podium.height + 2.3;
+
+/**
+ * Scenes 05 to 07, in the real scene. Out of the weather high over the city, with the whole
+ * skyline in frame; down along the boulevard, over the avenue, into the headquarters' own
+ * block; and to a stop in front of the stairs with the entrance filling the picture.
+ */
+const WIDE: Path = {
+  eye: curve([
+    [250, 600, 1080],
+    [150, 430, 800],
+    [60, 270, 540],
+    [12, 150, 330],
+    [0, 70, 190],
+    [0, 20, 92],
+    [0, 5.2, 46],
+    [0, 2.7, 30],
+  ]),
+  // The tower is the subject from the first frame out of the cloud. As the camera gets low it
+  // looks up it — by then it no longer fits the picture — and only then comes down to the door.
+  aim: curve([
+    [0, 150, -14],
+    [0, 140, -14],
+    [0, 125, -12],
+    [0, 105, -10],
+    [0, 85, -6],
+    [0, 45, -4],
+    [0, 13, -2],
+    [0, doorY, HQ.doors.z],
+  ]),
+};
+
+/** An upright screen sees a third of the width: it stops further back, and a little higher. */
+const UPRIGHT: Path = {
+  eye: curve([
+    [250, 640, 1120],
+    [150, 470, 840],
+    [60, 300, 580],
+    [12, 175, 370],
+    [0, 90, 230],
+    [0, 30, 132],
+    [0, 9, 78],
+    // Past the end of the plaza: an upright screen needs the distance to hold the slot in the
+    // façade and the whole of the name.
+    [0, 5.4, 61],
+  ]),
+  aim: curve([
+    [0, 150, -14],
+    [0, 140, -14],
+    [0, 125, -12],
+    [0, 105, -10],
+    [0, 90, -6],
+    [0, 50, -4],
+    [0, 15, -2],
+    [0, doorY + 2.4, HQ.doors.z],
+  ]),
+};
+
+/** The route flown on a wide screen, or on an upright one. */
+export const arrivalPath = (upright: boolean): Path => (upright ? UPRIGHT : WIDE);
+
+/**
+ * The arrival at the building: a camera move written as two curves, one for the eye and one
+ * for what it looks at, played once by GSAP. The rig of the real scene reads `pose` while
+ * the arrival is on; at the end the doors are told somebody is standing at them.
+ */
+export class HeadquartersReveal {
+  readonly pose = { position: new Vector3(), target: new Vector3(), fov: 40 };
+
+  private tween: gsap.core.Tween | null = null;
+  private readonly progress = { t: 0 };
+  private path: Path = WIDE;
+  private flying = false;
+
+  constructor() {
+    this.apply(0);
+  }
+
+  /**
+   * How high above the ground the arrival currently is, 0..1 (1 is the top of the descent).
+   * 0 whenever nothing is being flown: the fog of the scene is thinned by it.
+   */
+  get altitude(): number {
+    if (!this.flying) return 0;
+    const t = Math.min(1, Math.max(0, (this.pose.position.y - 4) / 150));
+    return t * t * (3 - 2 * t);
+  }
+
+  /**
+   * How much of the building's own lighting is on, 0..1. Seen from the air it is one dim block
+   * among lit towers; it comes up as the camera crosses its forecourt and slows at the stairs.
+   * Whenever nothing is being flown it is simply on.
+   */
+  get power(): number {
+    if (!this.flying) return 1;
+    const t = Math.min(1, Math.max(0, (this.progress.t - 0.72) / 0.23));
+    return 0.4 + 0.6 * t * t * (3 - 2 * t);
+  }
+
+  /** The viewport's shape decides which of the two compositions is flown. */
+  setAspect(aspect: number): void {
+    const next = aspect < 0.8 ? UPRIGHT : WIDE;
+    if (next === this.path) return;
+    this.path = next;
+    this.apply(this.progress.t);
+  }
+
+  /** Flies the whole descent. `onArrive` fires on the last frame. */
+  play(onArrive: () => void): void {
+    this.tween?.kill();
+    this.progress.t = 0;
+    this.flying = true;
+    this.apply(0);
+    this.tween = gsap.to(this.progress, {
+      t: 1,
+      duration: ARRIVAL_SECONDS,
+      // Fast out of the clouds, then a long settle: most of the time is spent near the door.
+      ease: "power2.out",
+      onUpdate: () => this.apply(this.progress.t),
+      onComplete: () => {
+        this.openDoors();
+        onArrive();
+      },
+    });
+  }
+
+  /** Goes straight to the last frame: for visitors who skipped, or asked for no motion. */
+  finish(): void {
+    this.tween?.kill();
+    this.tween = null;
+    this.progress.t = 1;
+    this.flying = true;
+    this.apply(1);
+    this.openDoors();
+  }
+
+  /** Somebody is at the door, as far as its sensor can tell: the leaves slide open. */
+  private openDoors(): void {
+    setPresence("arrival", ENTRANCE[0], ENTRANCE[1], ENTRANCE[2] + 2);
+  }
+
+  private apply(t: number): void {
+    this.path.eye.getPoint(t, this.pose.position);
+    this.path.aim.getPoint(t, this.pose.target);
+    // A wider lens up high, where there is a city to take in; the building's own lens at the door.
+    this.pose.fov = 54 - 16 * Math.min(1, t * 1.25);
+  }
+
+  dispose(): void {
+    this.tween?.kill();
+    this.tween = null;
+    this.flying = false;
+    clearPresence("arrival");
+  }
+}
+
+/** The one arrival there is. The rig and the opening sequence both hold it. */
+export const headquartersReveal = new HeadquartersReveal();

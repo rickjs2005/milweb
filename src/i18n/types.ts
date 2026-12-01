@@ -1,0 +1,267 @@
+import type { CharacterId } from "@/data/characters";
+import type { ShotId } from "@/game/camera/shots";
+import type { InteractionKind } from "@/game/interaction/interactables";
+import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
+import type { FloorId } from "@/game/world/places";
+import type { ZoneId } from "@/game/world/zones";
+import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
+
+/** What the controls guide explains. Zooming and the sound's key exist with a keyboard and a mouse only. */
+export type ControlId = "move" | "run" | "look" | "zoom" | "use" | "sound";
+export type TouchControlId = Exclude<ControlId, "zoom" | "sound">;
+
+/**
+ * Every word the interface says, per language. A new text is a key here first: the type makes
+ * the three dictionaries fail to compile until all of them have it.
+ *
+ * The game never writes a sentence. It hands the interface an id or a code (a zone, a shot, a
+ * character, a quality tier, an error code) and the sentence is looked up here by that id: the
+ * groups keyed by those ids are `Record`s over the game's own types, so a new id is a compile
+ * error in the dictionaries until it has its words in the three languages.
+ */
+export interface Dictionary {
+  loading: {
+    /** The small technical tag under the wordmark. */
+    tag: string;
+    lightSite: string;
+    languages: string;
+    loading: string;
+    ready: string;
+    preparing: string;
+    downloading: (received: string, total: string) => string;
+    raising: string;
+    compiling: string;
+    reflecting: string;
+    done: string;
+    enter: string;
+    /** Accessible name of the progress bar. */
+    progress: string;
+    /** Said when the browser is drawing without the graphics card, with the way to the light site. */
+    slow: string;
+  };
+  noscript: { before: string; after: string };
+  meta: { title: string; description: string };
+
+  /** How the place signs every screen after the loading. */
+  brand: {
+    /** The word beside "MilWeb" in the wordmark. */
+    place: string;
+    /** The small technical tag in a corner. */
+    tag: string;
+    /** The way out to the light site, the studio without the 3D. */
+    lightSite: string;
+  };
+
+  /** The 3D picture itself. */
+  scene: {
+    /** Accessible name of the canvas. */
+    label: string;
+  };
+
+  /** Choosing who walks in. */
+  select: {
+    /** Which build this is; `stageName` joins it where there is room. */
+    stage: string;
+    stageName: string;
+    title: string;
+    start: string;
+    tour: string;
+    /** Shown while anybody on the roster is a stand-in. */
+    provisional: string;
+  };
+
+  /** The line under each name on the selection screen. The names are not translated. */
+  characters: Record<CharacterId, { line: string }>;
+
+  /** Where the visitor is standing, in the corner of the game. */
+  zones: Record<ZoneId, string>;
+
+  /** The game's menu. */
+  menu: {
+    /** The corner button that opens it. */
+    open: string;
+    character: string;
+    /** Under the name, while that model is a stand-in. */
+    provisional: string;
+    change: string;
+    controls: string;
+    /** Over the list of stops: the lift, for whoever would rather not walk to it. */
+    floors: string;
+  };
+
+  /** How to move: what to press or do, and what it does. */
+  controls: {
+    actions: Record<ControlId, string>;
+    keyboard: Record<ControlId, string>;
+    touch: Record<TouchControlId, string>;
+    /** Accessible name of the on-screen stick. */
+    stick: string;
+    /** Whose the mouse is: how to give it to the scene, and how to get the cursor back. */
+    pointer: { free: string; held: string };
+  };
+
+  graphics: {
+    /** The corner button that opens the options outside the game. */
+    open: string;
+    title: string;
+    options: Record<QualityPreference, { label: string; note: string }>;
+    /** A tier's name inside a sentence. */
+    tiers: Record<QualityTier, string>;
+    /** Beside "automatic": the tier the detection settled on. */
+    running: (tier: string) => string;
+    /** A tier forced by `?quality=` for this visit. */
+    override: (tier: string) => string;
+    /** The live frame rate (null until it has been measured) and pixel ratio. */
+    stats: (fps: number | null, pixelRatio: string) => string;
+  };
+
+  /** The composed views of the building. */
+  tour: {
+    title: string;
+    back: string;
+    /** Accessible name of the pair of arrows. */
+    views: string;
+    previous: string;
+    next: string;
+  };
+
+  /** The name of each view and the line under it. */
+  shots: Record<ShotId, { title: string; note: string }>;
+
+  /** The recoverable failure screen. */
+  error: {
+    label: string;
+    headline: Record<ExperienceErrorKind, string>;
+    /** The sentence for each error code. The technical detail under it is never translated. */
+    reason: Record<ExperienceErrorCode, string>;
+    retry: string;
+  };
+
+  /** The page shown when the device cannot run WebGL 2. */
+  fallback: {
+    message: string;
+    open: string;
+    tip: string;
+  };
+
+  /** The 404. One route serves every address, so it speaks Portuguese first and the other two below. */
+  notFound: {
+    /** The page's <title>. */
+    title: string;
+    label: string;
+    message: string;
+    back: string;
+    /** Accessible name of the wordmark, which is a link to the entrance. */
+    home: string;
+    /** The line at the foot of the page. */
+    studio: string;
+  };
+
+  /** What the key does, for each kind of thing within reach. */
+  interact: {
+    /** The key, as it is written on a keyboard. */
+    key: string;
+    /** The button that stands in for the key on a touch screen. */
+    button: string;
+    prompts: Record<InteractionKind, string>;
+    /** In place of the clip's prompt while that film is the one playing. */
+    stopFilm: string;
+    close: string;
+  };
+
+  /** The floors the lifts go to: the name, and the line under it on the wall and on the panel. */
+  floors: Record<FloorId, { name: string; line: string }>;
+
+  /** The panel inside a cabin, and the ride. */
+  lift: {
+    title: string;
+    /** The lobby's own row on the panel. */
+    ground: string;
+    groundLine: string;
+    here: string;
+    /** "Floor 03": on the panel and over the name on each floor's wall. */
+    level: (number: string) => string;
+    /** The lobby's number. */
+    groundMark: string;
+    up: string;
+    down: string;
+    failed: string;
+  };
+
+  /** Words painted on the floors' walls. */
+  walls: {
+    /** Under a study nobody ordered. */
+    concept: string;
+    /** Under work that was ordered and delivered. */
+    client: string;
+    /** On the big screen of the media floor while nothing plays. */
+    idle: string;
+  };
+
+  /** The sentence on the slab in the lobby, and the panel that says where it comes from. */
+  memorial: {
+    title: string;
+    quote: string;
+    /** As it was said, when `quote` is a translation; null when it is the original. */
+    original: string | null;
+    author: string;
+    source: string;
+    note: string;
+  };
+
+  /** The desk in the lobby. The person's name is not translated. */
+  reception: {
+    title: string;
+    greeting: (name: string) => string;
+    directory: string;
+    way: string;
+  };
+
+  /** The panel of a piece of work. */
+  exhibit: {
+    problem: string;
+    result: string;
+    stack: string;
+    visit: string;
+    caseStudy: string;
+    /** Said of every piece in the sketch room. */
+    concept: string;
+    client: (name: string) => string;
+    unnamedClient: string;
+  };
+
+  /** The office: the desk, and how to reach Rick. */
+  contact: {
+    title: string;
+    lead: string;
+    whatsapp: string;
+    /** What the WhatsApp message starts with. */
+    message: string;
+    email: string;
+    linkedin: string;
+    github: string;
+    delivers: string;
+  };
+
+  /** The building as a page of text (SiteIndex): what is read where the 3D is not seen. */
+  index: {
+    title: string;
+    intro: string;
+    /** The link to the conventional site. */
+    light: string;
+    /** The link to a film's own file. */
+    watch: string;
+  };
+
+  /** The switch for the building's sound. */
+  sound: {
+    label: string;
+    on: string;
+    off: string;
+  };
+
+  /** The line that says which film is on, on the media floor. */
+  film: {
+    playing: (title: string) => string;
+  };
+}

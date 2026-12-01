@@ -1,0 +1,61 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { DEFAULT_CHARACTER, isCharacterId, type CharacterId } from "@/data/characters";
+import { QUALITY_PREFERENCES, type QualityPreference, type QualityTier } from "@/game/quality/profiles";
+
+interface SettingsState {
+  /** What the visitor asked for; persisted. */
+  quality: QualityPreference;
+  /** Who the visitor chose to be; persisted. */
+  character: CharacterId;
+  /** Whether the building may make a sound; persisted. On until the visitor says otherwise. */
+  sound: boolean;
+  /** What is actually running after detection and automatic step-downs; not persisted. */
+  activeTier: QualityTier | null;
+  /** One-visit override from `?quality=`; not persisted. */
+  tierOverride: QualityTier | null;
+
+  setQuality: (quality: QualityPreference) => void;
+  setCharacter: (character: CharacterId) => void;
+  setSound: (sound: boolean) => void;
+  setActiveTier: (tier: QualityTier) => void;
+  setTierOverride: (tier: QualityTier | null) => void;
+}
+
+export const SETTINGS_STORAGE_KEY = "milweb-hq.settings.v1";
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      quality: "auto",
+      character: DEFAULT_CHARACTER,
+      sound: true,
+      activeTier: null,
+      tierOverride: null,
+
+      setQuality: (quality) => set({ quality, tierOverride: null }),
+      setCharacter: (character) => set({ character }),
+      setSound: (sound) => set({ sound }),
+      setActiveTier: (activeTier) => set({ activeTier }),
+      setTierOverride: (tierOverride) => set({ tierOverride }),
+    }),
+    {
+      name: SETTINGS_STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ quality: state.quality, character: state.character, sound: state.sound }),
+      // Stored values come from an older build or from someone's dev tools: trust nothing.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<SettingsState>;
+        return {
+          ...current,
+          quality: QUALITY_PREFERENCES.includes(saved.quality as QualityPreference)
+            ? (saved.quality as QualityPreference)
+            : current.quality,
+          character: isCharacterId(saved.character) ? saved.character : current.character,
+          sound: typeof saved.sound === "boolean" ? saved.sound : current.sound,
+        };
+      },
+    },
+  ),
+);

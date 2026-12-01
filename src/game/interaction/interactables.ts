@@ -1,0 +1,128 @@
+import { CLIPS, isGallery, worksOf } from "@/data/portfolio";
+import { HQ, type Vec3 } from "@/game/world/layout";
+import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, type PlaceId } from "@/game/world/places";
+
+/**
+ * Everything in the building a visitor can do something with, as points on its plan. The
+ * visitor is offered the nearest one within reach (one at a time), and the interface says what
+ * pressing the key will do there.
+ *
+ *   lift        inside a cabin: choose a floor
+ *   reception   at the desk: who is here, what is on each floor
+ *   memorial    in front of the wall with the words: read them, and where they come from
+ *   exhibit     in front of a screen: the piece of work it shows
+ *   clip        in front of a poster of the media floor: play that film on the big screen
+ *   contact     at the desk of the office: talk to Rick
+ */
+export type InteractionKind = "lift" | "reception" | "memorial" | "exhibit" | "clip" | "contact";
+
+export interface Interactable {
+  readonly id: string;
+  readonly place: PlaceId;
+  readonly kind: InteractionKind;
+  /** Where on the floor one stands to use it. */
+  readonly position: Vec3;
+  /** How near is near enough, in metres on the plan. */
+  readonly radius: number;
+  /** The cabin of a lift; the place of an exhibit or a clip in its floor's list. */
+  readonly index: number;
+  /** The piece an exhibit shows, or the film a clip plays. */
+  readonly slug?: string;
+}
+
+/** How far in front of a screen one stands to look at it. */
+const VIEWING_DISTANCE = 1.6;
+
+function build(): Interactable[] {
+  const { podium, reception, memorial } = HQ;
+  const H = podium.height;
+  const list: Interactable[] = [];
+
+  for (const place of PLACES) {
+    for (let cabin = 0; cabin < CABINS; cabin += 1) {
+      list.push({ id: `lift:${place}:${cabin}`, place, kind: "lift", position: cabinSpot(place, cabin), radius: 1.25, index: cabin });
+    }
+  }
+
+  list.push({
+    id: "reception",
+    place: "ground",
+    kind: "reception",
+    position: [0, H, reception.desk.frontZ + 1.1],
+    radius: 2.1,
+    index: 0,
+  });
+  list.push({
+    id: "memorial",
+    place: "ground",
+    kind: "memorial",
+    // Out past the bench: the words are read from a few steps back.
+    position: [-reception.halfWidth + memorial.thickness + 4.5, H, (memorial.nearZ + memorial.farZ) / 2],
+    radius: 3.8,
+    index: 0,
+  });
+
+  for (const floor of FLOORS) {
+    const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? CLIPS : [];
+    const kind: InteractionKind = floor.id === "media" ? "clip" : "exhibit";
+    floor.exhibits.forEach((spot, index) => {
+      const piece = pieces[index];
+      if (!piece) return;
+      const [nx, nz] = faceVector(spot.face);
+      list.push({
+        id: `${kind}:${floor.id}:${piece.slug}`,
+        place: floor.id,
+        kind,
+        position: [spot.x + nx * VIEWING_DISTANCE, floor.y, spot.z + nz * VIEWING_DISTANCE],
+        radius: 1.9,
+        index,
+        slug: piece.slug,
+      });
+    });
+    const desk = floor.blocks.find((block) => block.id === "desk");
+    if (floor.host && desk) {
+      // On the room's side of the desk: the host stands between it and the window.
+      list.push({
+        id: `contact:${floor.id}`,
+        place: floor.id,
+        kind: "contact",
+        position: [floor.host.x, floorLevel(floor.id), desk.z0 - 1.1],
+        radius: 2.4,
+        index: 0,
+      });
+    }
+  }
+  return list;
+}
+
+export const INTERACTABLES: readonly Interactable[] = build();
+
+const BY_PLACE = new Map<PlaceId, Interactable[]>();
+for (const item of INTERACTABLES) {
+  const list = BY_PLACE.get(item.place) ?? [];
+  list.push(item);
+  BY_PLACE.set(item.place, list);
+}
+
+export const interactablesAt = (place: PlaceId): readonly Interactable[] => BY_PLACE.get(place) ?? [];
+
+export const interactableById = (id: string): Interactable | undefined => INTERACTABLES.find((item) => item.id === id);
+
+/**
+ * The thing within reach of a body standing at (x, z) in a place: the nearest of those whose
+ * radius it is inside, or null. `holding` is what was within reach a moment ago: it is kept a
+ * little past its radius, so the offer does not flicker for somebody standing on the line.
+ */
+export function withinReach(place: PlaceId, x: number, z: number, holding: Interactable | null = null): Interactable | null {
+  let best: Interactable | null = null;
+  let bestDistance = Infinity;
+  for (const item of interactablesAt(place)) {
+    const distance = Math.hypot(item.position[0] - x, item.position[2] - z);
+    const reach = item.radius + (item === holding ? 0.25 : 0);
+    if (distance <= reach && distance < bestDistance) {
+      best = item;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}

@@ -1,0 +1,483 @@
+"""Builds the floors the lifts go to: one room each, with its baked lighting and its own GLB.
+
+Run through `npm run floors:build` (tools/world/build-floors.mjs finds Blender and passes the paths):
+
+    blender -b --factory-startup -P build_floors.py -- --layout <hq-layout.json> --floors <floors.json>
+        --out <dir> [--only projects,lab] [--res 1024] [--samples 192] [--preview] [--skip-bake]
+
+Outputs, all inside --out, one set per floor: floor-<id>.raw.glb, floor-<id>-lightmap.exr
+(+ -half.exr), floor-<id>.build.json and, with --preview, preview-floor-<id>-*.png.
+
+A floor is the lobby's footprint again, sixty metres up and more, with the two lifts where the
+lobby has them. What hangs on its walls is the runtime's business: here there is only the room,
+the dark panels the screens sit on, the furniture and the light.
+"""
+
+import argparse
+import json
+import os
+import random
+import sys
+import time
+
+import bpy
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import build_exterior as hq  # noqa: E402  (the palette and the scene set-up are the building's)
+import lightmap  # noqa: E402
+from kit import Piece, assemble, diffuse_material, emission_material, placeholder_material  # noqa: E402
+
+ALBEDO, LIGHT_COLOR, LIFT = hq.ALBEDO, hq.LIGHT_COLOR, hq.LIFT
+
+# Strength of the line of light in the ceiling that washes one screen's panel.
+WASH = 62
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--layout", required=True)
+    parser.add_argument("--floors", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--only", default="")
+    parser.add_argument("--res", type=int, default=1024)
+    parser.add_argument("--samples", type=int, default=192)
+    parser.add_argument("--sigma", type=float, default=1.1)
+    parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--preview-exposure", type=float, default=0.5)
+    parser.add_argument("--skip-bake", action="store_true")
+    return parser.parse_args(argv)
+
+
+def proud_panel(piece, face, at, a0, a1, y0, y1, proud, edge=0.4):
+    """A panel standing `proud` of a wall. `at` is the wall's plane; (a0, a1) run along it."""
+    sign = 1 if face[0] == "+" else -1
+    out = at + sign * proud
+    lo, hi = sorted((at, out))
+    if face[1] == "z":
+        piece.rect(face, out, a0, a1, y0, y1)
+        piece.rect("-x", a0, lo, hi, y0, y1, weight=edge)
+        piece.rect("+x", a1, lo, hi, y0, y1, weight=edge)
+        piece.rect("+y", y1, a0, a1, lo, hi, weight=edge)
+        piece.rect("-y", y0, a0, a1, lo, hi, weight=edge)
+    else:
+        piece.rect(face, out, a0, a1, y0, y1)
+        piece.rect("-z", a0, lo, hi, y0, y1, weight=edge)
+        piece.rect("+z", a1, lo, hi, y0, y1, weight=edge)
+        piece.rect("+y", y1, lo, hi, a0, a1, weight=edge)
+        piece.rect("-y", y0, lo, hi, a0, a1, weight=edge)
+
+
+def design_floor(L, F, spec):
+    """Returns the pieces of one floor, grouped by what happens to them."""
+    static, lights, glass, frames = [], [], [], []
+    room, S, LF = F["room"], F["screen"], L["lifts"]
+    Y = F["base"] + F["spacing"] * (spec["level"] - 1)
+    top = Y + spec["ceiling"]
+    w, e, back, front = room["west"], room["east"], room["back"], room["front"]
+    wall_material = spec["walls"]
+    pylons = spec.get("pylons", [])
+    # Screens sit on a panel darker than the wall — or, where the wall is the dark thing, on steel.
+    panel_material = "steel" if wall_material == "blackstone" and not pylons else "blackstone"
+
+    def surface(material, weight=1.0):
+        piece = Piece(material, weight=weight)
+        static.append(piece)
+        return piece
+
+    def light(role, strength, color=None):
+        piece = Piece(role, emit=strength)
+        piece.color = color or LIGHT_COLOR[role]
+        lights.append(piece)
+        return piece
+
+    # -- the room -----------------------------------------------------------------------
+    terrace = surface("terrace", 0.8)
+    terrace.rect("+y", Y, w, e, back, front)
+    surface("plaster", 0.35).rect("-y", top, w, e, back, front)
+    walls = surface(wall_material, 0.7)
+    walls.rect("+x", w, back, front, Y, top)
+    walls.rect("+z", back, w, e, Y, top)
+
+    if spec.get("window"):
+        # The whole front is glass: the city is the picture on this floor's wall.
+        pane = Piece("glass")
+        pane.rect("-z", front, w, e, Y, top)
+        glass.append(pane)
+        mullions = Piece("metal")
+        x = w + 1.8
+        while x < e - 0.9:
+            mullions.box(x - 0.035, x + 0.035, Y, top, front - 0.07, front + 0.07, skip="-y +y")
+            x += 1.8
+        mullions.box(w, e, Y, Y + 0.07, front - 0.07, front + 0.07, skip="-y")
+        mullions.box(w, e, top - 0.07, top, front - 0.07, front + 0.07, skip="+y")
+        frames.append(mullions)
+    else:
+        walls.rect("-z", front, w, e, Y, top)
+
+    # -- the lifts, exactly where the lobby has them --------------------------------------
+    half_door, door_top = LF["doorWidth"] / 2, Y + LF["doorHeight"]
+    openings = [(zc - half_door, zc + half_door, Y, door_top) for zc in LF["centersZ"]]
+    walls.rect("-x", e, back, front, Y, top, holes=openings)
+    clad_x = e - 0.09
+    clad_top = min(Y + LF["cladTop"] - L["podium"]["height"], top)
+    clad = surface("blackstone", 1.0)
+    clad.rect("-x", clad_x, LF["cladFarZ"], LF["cladNearZ"], Y, clad_top, holes=openings)
+    clad.rect("+z", LF["cladNearZ"], clad_x, e, Y, clad_top)
+    clad.rect("-z", LF["cladFarZ"], clad_x, e, Y, clad_top)
+    if clad_top < top - 0.05:
+        clad.rect("+y", clad_top, clad_x, e, LF["cladFarZ"], LF["cladNearZ"])
+        light("light_cove", 30).rect(
+            "+y", clad_top + LIFT, clad_x + 0.02, e - 0.02, LF["cladFarZ"] + 0.45, LF["cladNearZ"] - 0.45
+        )
+    cab_x0 = e + LF["wall"]
+    cab_x1 = cab_x0 + LF["cabinDepth"]
+    cab_top = Y + LF["cabinHeight"]
+    for zc in LF["centersZ"]:
+        dz0, dz1 = zc - half_door, zc + half_door
+        cz0, cz1 = zc - LF["cabinWidth"] / 2, zc + LF["cabinWidth"] / 2
+        reveal = surface("steel", 1.2)
+        reveal.rect("+z", dz0, clad_x, cab_x0, Y, door_top)
+        reveal.rect("-z", dz1, clad_x, cab_x0, Y, door_top)
+        reveal.rect("-y", door_top, clad_x, cab_x0, dz0, dz1)
+        terrace.rect("+y", Y, e, cab_x0, dz0, dz1)
+        light("light_line", 20).rect("-x", clad_x - LIFT, dz0, dz1, door_top + 0.18, door_top + 0.22)
+        terrace.rect("+y", Y, cab_x0, cab_x1, cz0, cz1)
+        cabin = surface("steel", 1.0)
+        cabin.rect("-x", cab_x1, cz0, cz1, Y, cab_top)
+        cabin.rect("+z", cz0, cab_x0, cab_x1, Y, cab_top)
+        cabin.rect("-z", cz1, cab_x0, cab_x1, Y, cab_top)
+        cabin.rect("+x", cab_x0, cz0, cz1, Y, cab_top, holes=[(dz0, dz1, Y, door_top)])
+        surface("plaster", 0.6).rect("-y", cab_top, cab_x0, cab_x1, cz0, cz1)
+        light("light_interior", 46).rect("-y", cab_top - LIFT, cab_x0 + 0.54, cab_x1 - 0.54, zc - 0.72, zc + 0.72)
+
+    # -- pylons: free-standing walls that carry a screen on each face -----------------------
+    for pylon in pylons:
+        hw, ht = pylon["width"] / 2, pylon["thickness"] / 2
+        px, pz = pylon["x"], pylon["z"]
+        surface("steel", 0.9).box(px - hw, px + hw, Y, Y + pylon["height"], pz - ht, pz + ht, skip="-y")
+
+    # -- the screens' panels, each washed from the ceiling --------------------------------
+    hw = S["panelWidth"] / 2
+    y0 = Y + S["centre"] - S["panelHeight"] / 2
+    y1 = y0 + S["panelHeight"]
+    reach = S["width"] / 2
+    # Where the ceiling is drawn as continuous lines (the lab), a screen's wash is a stretch of
+    # its line that burns brighter, not a strip of its own: z of the line -> spans over screens.
+    runs = spec.get("ceilingRuns")
+    over_screens = {}
+    # A room gathered round one lit thing keeps its walls quieter than a gallery does.
+    wash_strength = spec.get("washStrength", WASH)
+    for exhibit in spec["exhibits"]:
+        face = exhibit["face"]
+        sign = 1 if face[0] == "+" else -1
+        if face[1] == "z":
+            proud_panel(surface(panel_material, 1.2), face, exhibit["z"], exhibit["x"] - hw, exhibit["x"] + hw, y0, y1, S["proud"])
+            zc = exhibit["z"] + sign * S["wash"]
+            if runs:
+                over_screens.setdefault(round(zc, 3), []).append((exhibit["x"] - reach, exhibit["x"] + reach))
+            else:
+                light("light_interior", wash_strength).rect("-y", top - LIFT, exhibit["x"] - reach, exhibit["x"] + reach, zc - 0.05, zc + 0.05)
+        else:
+            proud_panel(surface(panel_material, 1.2), face, exhibit["x"], exhibit["z"] - hw, exhibit["z"] + hw, y0, y1, S["proud"])
+            xc = exhibit["x"] + sign * S["wash"]
+            light("light_interior", wash_strength).rect("-y", top - LIFT, xc - 0.05, xc + 0.05, exhibit["z"] - reach, exhibit["z"] + reach)
+    if runs:
+        half = runs["width"] / 2
+        for zc, spans in sorted(over_screens.items()):
+            cursor = runs["x0"]
+            for a, b in sorted(spans):
+                if a - cursor > 0.05:
+                    light("light_interior", runs["rest"]).rect("-y", top - LIFT, cursor, a, zc - half, zc + half)
+                light("light_interior", WASH).rect("-y", top - LIFT, a, b, zc - half, zc + half)
+                cursor = b
+            if runs["x1"] - cursor > 0.05:
+                light("light_interior", runs["rest"]).rect("-y", top - LIFT, cursor, runs["x1"], zc - half, zc + half)
+
+    # -- a rug: a field of pale, matt wool under whatever stands on it. Its own surface: seen
+    #    low across a polished floor, that floor mirrors the lit wall and a rug of the ceiling's
+    #    plaster reads darker than the stone round it. -------------------------------------------
+    rug = spec.get("rug")
+    if rug:
+        surface("rug", 0.9).rect("+y", Y + 0.012, rug["x0"], rug["x1"], rug["z0"], rug["z1"])
+
+    # -- furniture: benches that float on a line of light, tables that are a slab on two legs --
+    for block in spec.get("blocks", []):
+        x0, x1, z0, z1, height = block["x0"], block["x1"], block["z0"], block["z1"], block["height"]
+        if block.get("top"):
+            slab = 0.09
+            surface("blackstone", 1.0).box(x0, x1, Y + height - slab, Y + height, z0, z1)
+            long_x = (x1 - x0) >= (z1 - z0)
+            for end in (0, 1):
+                if long_x:
+                    lx0 = x0 + 0.27 if end == 0 else x1 - 0.63
+                    surface("blackstone", 0.6).box(lx0, lx0 + 0.36, Y, Y + height - slab, z0 + 0.18, z1 - 0.18, skip="-y +y")
+                else:
+                    lz0 = z0 + 0.27 if end == 0 else z1 - 0.63
+                    surface("blackstone", 0.6).box(x0 + 0.18, x1 - 0.18, Y, Y + height - slab, lz0, lz0 + 0.36, skip="-y +y")
+            if block.get("glow"):
+                mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+                if long_x:
+                    light("light_line", 12).rect("-y", Y + height - slab - LIFT, x0 + 0.9, x1 - 0.9, mz - 0.03, mz + 0.03)
+                else:
+                    light("light_line", 12).rect("-y", Y + height - slab - LIFT, mx - 0.03, mx + 0.03, z0 + 0.9, z1 - 0.9)
+            # A sheet of paper the size of the table, or a blotter where somebody writes: pale,
+            # matt, a few millimetres proud of the dark slab, so that light from above shows.
+            if block.get("paper"):
+                inset = block["paper"]
+                surface("plaster", 1.0).rect("+y", Y + height + LIFT, x0 + inset, x1 - inset, z0 + inset, z1 - inset)
+            blotter = block.get("blotter")
+            if blotter:
+                surface("plaster", 1.0).rect("+y", Y + height + LIFT, blotter["x0"], blotter["x1"], blotter["z0"], blotter["z1"])
+        else:
+            lift_up = 0.08 if block.get("glow") else 0.0
+            surface("blackstone", 1.0).box(x0, x1, Y + lift_up, Y + height, z0, z1, skip="-y")
+            if block.get("glow"):
+                light("light_ground", block.get("glowStrength", 10)).box(
+                    x0 + 0.08, x1 - 0.08, Y, Y + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y"
+                )
+
+    # -- plain boxes: what is furniture by its shape alone (a chair in three of them) ---------
+    for item in spec.get("boxes", []):
+        surface(item["material"], 0.8).box(
+            item["x0"], item["x1"], Y + item["y0"], Y + item["y1"], item["z0"], item["z1"], skip="-y" if item["y0"] == 0 else ""
+        )
+
+    # -- books on a cabinet: a run of spines, two pale to one dark so that they read against the
+    #    dark stone, with three lying flat at one end of each run --------------------------------
+    shelf = spec.get("books")
+    if shelf:
+        pick = random.Random(7)
+        by0, bz0, bz1 = Y + shelf["y"], shelf["z0"], shelf["z0"] + shelf["depth"]
+        flat_len, flat_tall, gap = 0.32, 0.05, 0.004
+        for group, centre in enumerate(shelf["centres"]):
+            g0, g1 = centre - shelf["length"] / 2, centre + shelf["length"] / 2
+            flat_first = group % 2 == 1
+            f0 = g0 if flat_first else g1 - flat_len
+            for level in range(3):
+                surface("steel" if level == 1 else "plaster", 0.5).box(
+                    f0 + 0.01 * level, f0 + flat_len - 0.012 * level, by0 + flat_tall * level, by0 + flat_tall * (level + 1) - 0.002,
+                    bz0, bz1, skip="-z" if level else "-y -z",
+                )
+            x, end, index = (g0 + flat_len + 0.03, g1, 0) if flat_first else (g0, g1 - flat_len - 0.03, 0)
+            while True:
+                spine = pick.uniform(0.04, 0.08)
+                if x + spine > end:
+                    break
+                tall = pick.uniform(0.28, 0.34)
+                surface("steel" if index % 3 == 2 else "plaster", 0.5).box(x, x + spine, by0, by0 + tall, bz0, bz1, skip="-y -z")
+                x += spine + gap
+                index += 1
+
+    # -- luminaires with a body: a bar hung low over a table brings the ceiling down to it -----
+    for lamp in spec.get("luminaires", []):
+        lx0, lx1, lz0, lz1 = lamp["x0"], lamp["x1"], lamp["z0"], lamp["z1"]
+        ly0, ly1 = Y + lamp["y0"], Y + lamp["y1"]
+        surface("steel", 0.8).box(lx0, lx1, ly0, ly1, lz0, lz1)
+        mid, half = (lz0 + lz1) / 2, lamp["emitter"] / 2
+        light(lamp["role"], lamp["strength"]).rect("-y", ly0 - LIFT, lx0 + 0.09, lx1 - 0.09, mid - half, mid + half)
+        rods = Piece("metal")
+        for rx in lamp.get("rods", []):
+            rods.box(rx - 0.006, rx + 0.006, ly1, top, mid - 0.006, mid + 0.006, skip="-y +y")
+        frames.append(rods)
+
+    # -- the wall opposite the lifts: the floor's name (written by the runtime), washed -------
+    mural = spec.get("mural")
+    if mural:
+        m0, m1 = mural["z"] - mural["width"] / 2, mural["z"] + mural["width"] / 2
+        # A higher ceiling throws the same strip of light thinner: there the wash stands
+        # further from the wall and burns harder (see floors.json).
+        wash = mural.get("wash", {"offset": 1.3, "strength": WASH})
+        light("light_interior", wash["strength"]).rect(
+            "-y", top - LIFT, w + wash["offset"] - 0.05, w + wash["offset"] + 0.05, m0, m1
+        )
+        light("light_ground", 9).rect("+y", Y + LIFT, w + 0.27, w + 0.33, m0, m1)
+
+    # -- lines of the one colour set into the floor (the lab): rails the pylons stand on. They
+    #    stop at a pylon's ends: a lamp under a box is light the bake would bury. ---------------
+    for line in spec.get("floorLines", []):
+        spans = [(line["x0"], line["x1"])]
+        for pylon in pylons:
+            if abs(pylon["z"] - line["z"]) < pylon["thickness"] / 2 + 0.05:
+                a, b = pylon["x"] - pylon["width"] / 2, pylon["x"] + pylon["width"] / 2
+                spans = [cut for s0, s1 in spans for cut in ((s0, min(s1, a)), (max(s0, b), s1)) if cut[1] - cut[0] > 0.05]
+        for s0, s1 in spans:
+            light("light_window", 2.4).rect("+y", Y + LIFT, s0, s1, line["z"] - 0.02, line["z"] + 0.02)
+
+    # -- the big screen of the media floor: a field of steel for it, and a dark room ---------
+    screen = spec.get("bigScreen")
+    if screen:
+        s0, s1 = screen["z"] - screen["width"] / 2 - 0.45, screen["z"] + screen["width"] / 2 + 0.45
+        sy0 = Y + screen["centre"] - screen["height"] / 2 - 0.36
+        sy1 = Y + screen["centre"] + screen["height"] / 2 + 0.36
+        proud_panel(surface("steel", 1.0), "+x", w, s0, s1, sy0, sy1, 0.18)
+        # Steps of light down both sides of the seats, as a cinema has.
+        for z in (LF["cladFarZ"] - 0.45, LF["cladNearZ"] + 0.45):
+            light("light_ground", 6).rect("+y", Y + LIFT, w + 3.6, e - 3.6, z - 0.02, z + 0.02)
+        # Enough light to see the room by, and no more: two faint lines over the back of it.
+        for z in (-5.4, -11.7):
+            light("light_interior", 11).rect("-y", top - LIFT, -3.6, e - 4.5, z - 0.04, z + 0.04)
+    elif not runs:
+        # A room for looking at walls still needs to be crossed: two lines down its middle. How
+        # bright says what the room is: a gallery, a workroom gathered round its table, an
+        # office dark enough for the city in its window.
+        for z in (-6.3, -10.8):
+            light("light_interior", spec.get("general", 34)).rect("-y", top - LIFT, w + 3.6, e - 5.4, z - 0.04, z + 0.04)
+
+    if spec["id"] == "office":
+        # Lines of light up the back wall, over the long cabinet.
+        for x in (-9.0, -5.4, -1.8, 1.8):
+            light("light_line", spec.get("wallLines", 18)).rect("+z", back + LIFT, x - 0.03, x + 0.03, Y + 1.26, top - 0.45)
+        # A line in the floor along the glass: the edge of the building.
+        light("light_ground", 7).rect("+y", Y + LIFT, w + 0.9, e - 0.9, front - 0.36, front - 0.30)
+
+    return {"static": static, "lights": lights, "glass": glass, "frames": frames, "level": Y}
+
+
+def render_previews(out_dir, name, level, exposure):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 40
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 540
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = exposure
+    scene.render.image_settings.media_type = "IMAGE"
+    scene.render.image_settings.file_format = "PNG"
+    shots = [
+        ("arrive", (12.6, level + 1.9, -8.5), (-14.4, level + 1.9, -8.5), 15),
+        ("back", (-12.2, level + 1.9, -2.0), (9.0, level + 1.6, -14.0), 15),
+    ]
+    for shot, position, target, lens in shots:
+        camera = hq.add_camera(f"preview_{shot}", position, target, lens)
+        scene.camera = camera
+        scene.render.filepath = os.path.join(out_dir, f"preview-floor-{name}-{shot}.png")
+        started = time.time()
+        bpy.ops.render.render(write_still=True)
+        print(f"[preview] {name} {shot}: {time.time() - started:.1f}s")
+        bpy.data.objects.remove(camera)
+
+
+def build_floor(L, F, spec, args, out_dir):
+    name = spec["id"]
+    started = time.time()
+    hq.reset_scene()
+    pieces = design_floor(L, F, spec)
+
+    surface_materials = {key: diffuse_material(key, color) for key, color in ALBEDO.items()}
+    static = assemble("Floor_Static", pieces["static"], lambda p: surface_materials[p.material])
+
+    emitters = {}
+
+    def emitter_for(piece):
+        key = (piece.material, piece.emit, piece.color)
+        if key not in emitters:
+            emitters[key] = emission_material(f"{piece.material}@{piece.emit}", piece.color, piece.emit)
+        return emitters[key]
+
+    bake_only = [assemble("Floor_Lights_bake", pieces["lights"], emitter_for)]
+    if pieces["frames"]:
+        occluder = diffuse_material("occluder_steel", ALBEDO["steel"])
+        bake_only.append(assemble("Floor_Frames_bake", pieces["frames"], lambda p: occluder))
+
+    counts = {"staticFaces": len(static.data.polygons), "lightFaces": len(bake_only[0].data.polygons)}
+    print(f"[build] {name}", json.dumps(counts))
+
+    if args.preview:
+        render_previews(out_dir, name, pieces["level"], args.preview_exposure)
+
+    report = {
+        "id": name,
+        "level": pieces["level"],
+        "counts": counts,
+        "albedo": {key: list(color) for key, color in ALBEDO.items()},
+        "lightColor": {key: list(color) for key, color in LIGHT_COLOR.items()},
+        "skyAmbient": hq.SKY_STRENGTH
+        * (0.2126 * hq.SKY_COLOR[0] + 0.7152 * hq.SKY_COLOR[1] + 0.0722 * hq.SKY_COLOR[2]),
+    }
+
+    lightmap.project_uvs(static)
+    texels_per_metre = lightmap.pack_uvs(static, args.res, gap_px=6)
+    report["lightmap"] = {"resolution": args.res, "samples": args.samples, "texelsPerMetre": texels_per_metre}
+
+    if not args.skip_bake:
+        baked = lightmap.bake(static, args.res, args.samples)
+        baked, fireflies = lightmap.despeckle(baked)
+        report["lightmap"]["firefliesRemoved"] = fireflies
+        rgb, mask = lightmap.clean(baked, sigma=args.sigma, dilate_px=6)
+        report["lightmap"]["stats"] = lightmap.stats(rgb, mask)
+        lightmap.save_exr(rgb, os.path.join(out_dir, f"floor-{name}-lightmap.exr"))
+        small, small_mask = lightmap.halve(rgb, mask)
+        small_rgba = np.concatenate([small, small_mask[..., None]], axis=2)
+        small, _ = lightmap.clean(small_rgba, sigma=0.0, dilate_px=3)
+        lightmap.save_exr(small, os.path.join(out_dir, f"floor-{name}-lightmap-half.exr"))
+
+    for obj in bake_only:
+        bpy.data.objects.remove(obj)
+
+    light_materials = {key: placeholder_material(key, color) for key, color in LIGHT_COLOR.items()}
+    named = {
+        "metal": placeholder_material("metal", (0.72, 0.56, 0.32), metallic=1.0, roughness=0.35),
+        "glass": placeholder_material("glass", (0.8, 0.85, 0.85), roughness=0.05, alpha=0.2),
+    }
+    exported = [static, assemble("Floor_Lights", pieces["lights"], lambda p: light_materials[p.material])]
+    if pieces["glass"]:
+        exported.append(assemble("Floor_Glass", pieces["glass"], lambda p: named[p.material]))
+    if pieces["frames"]:
+        exported.append(assemble("Floor_Frames", pieces["frames"], lambda p: named[p.material]))
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in exported:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = static
+    glb_path = os.path.join(out_dir, f"floor-{name}.raw.glb")
+    result = bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=False,
+        export_texcoords=True,
+        export_normals=True,
+        export_tangents=False,
+        export_materials="EXPORT",
+        export_cameras=False,
+        export_lights=False,
+        export_animations=False,
+        export_skins=False,
+        export_morph=False,
+        export_extras=False,
+    )
+    assert result == {"FINISHED"}, f"gltf export returned {result}"
+    report["objects"] = {
+        obj.name: {"faces": len(obj.data.polygons), "materials": [m.name for m in obj.data.materials]}
+        for obj in exported
+    }
+    with open(os.path.join(out_dir, f"floor-{name}.build.json"), "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2)
+    print(f"[done] {name} in {time.time() - started:.0f}s · {texels_per_metre:.1f} texels per metre")
+
+
+def main():
+    args = parse_args()
+    out_dir = os.path.abspath(args.out)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(args.layout, encoding="utf-8") as handle:
+        L = json.load(handle)
+    with open(args.floors, encoding="utf-8") as handle:
+        F = json.load(handle)
+    only = {name for name in args.only.split(",") if name}
+    for spec in F["floors"]:
+        if only and spec["id"] not in only:
+            continue
+        build_floor(L, F, spec, args, out_dir)
+
+
+if __name__ == "__main__":
+    main()
