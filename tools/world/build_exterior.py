@@ -543,6 +543,23 @@ def design(L):
                 "-z", sz - LIFT, screen["x0"] + 0.03, screen["x1"] - 0.03, desk_top + 0.04, desk_top + 0.31
             )
 
+        # A telephone at the end of the desk, on the visitor's side: a low base and, lying
+        # along one side of it, the handset with its two thicker ends. Of metal, like the
+        # frames — it takes no light from the bake — with a line of the one colour on the base:
+        # the thing on this desk that answers.
+        phone = D.get("phone")
+        if phone:
+            px0, px1, pz0, pz1 = phone["x0"], phone["x1"], phone["z0"], phone["z1"]
+            base_top = desk_top + 0.03
+            body = Piece("metal")
+            body.box(px0, px1, desk_top, base_top, pz0, pz1, skip="-y")
+            hx0, hx1 = px0 + 0.02, px0 + 0.085
+            body.box(hx0, hx1, base_top, base_top + 0.024, pz0 + 0.05, pz1 - 0.05, skip="-y")
+            body.box(hx0 - 0.006, hx1 + 0.006, base_top, base_top + 0.042, pz0 - 0.015, pz0 + 0.055, skip="-y")
+            body.box(hx0 - 0.006, hx1 + 0.006, base_top, base_top + 0.042, pz1 - 0.055, pz1 + 0.015, skip="-y")
+            frames.append(body)
+            light("light_window", 3).rect("+y", base_top + LIFT, px0 + 0.125, px1 - 0.03, pz1 - 0.05, pz1 - 0.038)
+
     # -- plaza furniture ----------------------------------------------------------------
     bench = L["benches"]
     half_len, half_wid = bench["length"] / 2, bench["width"] / 2

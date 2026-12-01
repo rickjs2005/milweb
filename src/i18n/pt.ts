@@ -79,6 +79,7 @@ export const pt: Dictionary = {
     change: "Trocar de personagem",
     controls: "Controles",
     floors: "Ir direto a um andar",
+    networks: "Redes",
     visitor: (name, character) => `${name}, como ${character}`,
   },
   controls: {
@@ -183,6 +184,7 @@ export const pt: Dictionary = {
       exhibit: "Ver este projeto",
       clip: "Passar este filme",
       contact: "Falar com o Rick",
+      social: "Abrir",
     },
     stopFilm: "Parar o filme",
     close: "Fechar",
@@ -273,6 +275,25 @@ export const pt: Dictionary = {
     linkedin: "LinkedIn",
     github: "GitHub",
     delivers: "O que a MilWeb entrega",
+  },
+  social: {
+    networks: {
+      github: { name: "GitHub", lead: "Veja o meu código.", line: "Projetos, repositórios e experimentos.", action: "Abrir o perfil" },
+      youtube: { name: "YouTube", lead: "Assista ao canal.", line: "Vídeos feitos em código, quadro a quadro.", action: "Abrir o canal" },
+      instagram: { name: "Instagram", lead: "Acompanhe o estúdio.", line: "Projetos entregues e o trabalho em andamento.", action: "Abrir o perfil" },
+      whatsapp: {
+        name: "WhatsApp",
+        lead: "Fale direto com o Rick.",
+        line: "Conte o que o seu negócio precisa. A resposta vem dele.",
+        action: "Iniciar a conversa",
+      },
+      linkedin: { name: "LinkedIn", lead: "Conheça a trajetória.", line: "Experiência, formação e contato profissional.", action: "Abrir o perfil" },
+    },
+    soon: "Endereço a caminho",
+    newTab: "abre em outra aba",
+  },
+  host: {
+    hello: (visitor) => `${visitor ? `Olá, ${visitor}!` : "Olá!"} Sou o Rick. Chegue até a mesa: um projeto começa com uma conversa.`,
   },
   index: {
     title: "O que há no prédio",

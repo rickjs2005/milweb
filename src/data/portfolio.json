@@ -838,6 +838,11 @@
       "en": "Websites and systems that make your business sell.",
       "es": "Sitios y sistemas que hacen que tu negocio venda."
     },
+    "role": {
+      "pt": "Desenvolvedor de Sistemas Web & SaaS",
+      "en": "Web Systems & SaaS Developer",
+      "es": "Desarrollador de Sistemas Web y SaaS"
+    },
     "subtitle": {
       "pt": "Seu cliente encontra você no Google, abre o site em menos de 2 segundos e fala com você no WhatsApp. É isso que eu construo.",
       "en": "Your customer finds you on Google, opens your site in under 2 seconds and messages you on WhatsApp. That's what I build.",
@@ -852,6 +857,8 @@
     "whatsapp": "5533998779375",
     "github": "https://github.com/rickjs2005",
     "linkedin": "https://www.linkedin.com/in/rick-januario-41211b238",
+    "instagram": "https://www.instagram.com/milweb01/",
+    "youtube": null,
     "avatar": "/portfolio/avatar.png",
     "deliverables": [
       {

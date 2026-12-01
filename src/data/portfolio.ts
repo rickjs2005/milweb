@@ -36,6 +36,8 @@ export interface Clip {
 
 export interface Office {
   readonly headline: Localized | null;
+  /** What he does, as his card would say it. */
+  readonly role: Localized;
   readonly subtitle: Localized;
   readonly location: Localized;
   readonly email: string;
@@ -43,6 +45,9 @@ export interface Office {
   readonly whatsapp: string;
   readonly github: string;
   readonly linkedin: string;
+  /** Null while the light site has no address for it: see src/data/social.ts. */
+  readonly instagram: string | null;
+  readonly youtube: string | null;
   readonly avatar: string | null;
   readonly deliverables: readonly { readonly title: Localized; readonly description: Localized }[];
   readonly process: readonly { readonly n: string; readonly title: Localized; readonly description: Localized }[];

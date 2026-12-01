@@ -32,7 +32,8 @@ import { LiftSigns, type LiftStop } from "./lifts/LiftSigns";
 import { Greeter } from "./lobby/Greeter";
 import { createMemorial, disposeMemorial } from "./lobby/Memorial";
 import { createSentences, disposeSentences } from "./lobby/sentences";
-import { FLOORS, type FloorId } from "./places";
+import { floorLevel, FLOORS, socialAt, type FloorId } from "./places";
+import { SocialMarks } from "./social/SocialMarks";
 import { PlaceStage } from "./PlaceStage";
 import { fontsReady, siteFonts } from "./text";
 import { WorldDirector } from "./WorldDirector";
@@ -54,6 +55,8 @@ interface Stage {
   memorial: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** The three other sentences on the lobby's walls. */
   sentences: Group;
+  /** The mark of the phone on the reception's desk. */
+  phone: SocialMarks;
 }
 
 interface WorldRootProps {
@@ -147,6 +150,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
           greeter: new Greeter(models),
           memorial: createMemorial(DICTIONARIES[locale].memorial, fonts),
           sentences: createSentences(DICTIONARIES[locale].sentences, fonts),
+          phone: new SocialMarks(socialAt("ground"), floorLevel("ground")),
         };
         setStage(built);
       })
@@ -170,6 +174,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
       built?.signs.dispose();
       if (built) disposeMemorial(built.memorial);
       if (built) disposeSentences(built.sentences);
+      built?.phone.dispose();
       built?.exterior.dispose();
       built?.mirror.dispose();
       exteriorAssets?.dispose();
@@ -216,6 +221,7 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
         {stage && <primitive object={stage.greeter.root} />}
         {stage && <primitive object={stage.memorial} />}
         {stage && <primitive object={stage.sentences} />}
+        {stage && <primitive object={stage.phone.root} />}
       </group>
       <CharacterLights />
       <CameraRig />

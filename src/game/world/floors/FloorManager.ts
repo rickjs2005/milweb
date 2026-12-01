@@ -1,4 +1,6 @@
 import { Group, PMREMGenerator, Vector3, type Camera, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { HOST } from "@/data/characters";
+import { loadCharacterModel } from "@/game/characters/assets";
 import type { LightmapSize } from "@/game/world/exterior/assets";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
 import { floorById, ROOM, type FloorId, type PlaceId } from "@/game/world/places";
@@ -6,6 +8,8 @@ import type { Fonts } from "@/game/world/text";
 import { fontsReady, siteFonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadFloor } from "./assets";
+import type { Host } from "@/game/world/office/Host";
+import type { SocialMarks } from "@/game/world/social/SocialMarks";
 import { FloorRuntime, type FilmRoute, type FloorWords } from "./FloorRuntime";
 
 export interface FloorManagerOptions {
@@ -51,6 +55,16 @@ export class FloorManager {
     return this.current?.id ?? null;
   }
 
+  /** The marks of the social objects of the floor on stage, or null. */
+  get marks(): SocialMarks | null {
+    return this.current?.marks ?? null;
+  }
+
+  /** Whoever receives on the floor on stage, or null. */
+  get host(): Host | null {
+    return this.current?.host ?? null;
+  }
+
   /**
    * Brings a place's floor on stage ("ground" has none: it only takes the last one away).
    * The caller has already hidden whatever must not be seen from there, so the reflections
@@ -77,17 +91,38 @@ export class FloorManager {
 
     const spec = floorById(place);
     this.fonts ??= siteFonts();
-    const [assets] = await Promise.all([
-      loadFloor(place, this.options.lightmap, signal, (fraction) => onProgress(fraction * 0.6)),
-      fontsReady(this.fonts),
-    ]);
-    signal.throwIfAborted();
-    const next = await FloorRuntime.create(spec, assets, {
-      locale: this.options.locale,
-      words: this.options.words[place],
-      fonts: this.fonts,
-      routeFilm: this.options.routeFilm,
-    });
+    // A floor somebody keeps brings that person's file with it, on the ride: nothing of it is
+    // fetched before. The room stands without its host: a file that does not come is not a
+    // ride that failed.
+    const hostFile = spec.host ? loadCharacterModel(HOST.model, () => {}, signal).catch(() => null) : null;
+    let assets;
+    try {
+      [assets] = await Promise.all([
+        loadFloor(place, this.options.lightmap, signal, (fraction) => onProgress(fraction * 0.6)),
+        fontsReady(this.fonts),
+      ]);
+      signal.throwIfAborted();
+    } catch (error) {
+      void hostFile?.then((model) => model?.dispose());
+      throw error;
+    }
+    const host = await hostFile;
+    if (signal.aborted) {
+      host?.dispose();
+      assets.dispose();
+      signal.throwIfAborted();
+    }
+    const next = await FloorRuntime.create(
+      spec,
+      assets,
+      {
+        locale: this.options.locale,
+        words: this.options.words[place],
+        fonts: this.fonts,
+        routeFilm: this.options.routeFilm,
+      },
+      host,
+    );
     if (signal.aborted) {
       next.dispose();
       signal.throwIfAborted();

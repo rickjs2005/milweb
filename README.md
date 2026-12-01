@@ -51,6 +51,7 @@ Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one
 | Look and turn | click the scene once, then just move the mouse; Esc gives the cursor back. Or drag with the right button, without handing the mouse over | drag on the scene (a second finger works while the first holds the stick) |
 | Closer / further | scroll | — |
 | Use what is within reach | E, or click the prompt | the "Use" button that appears |
+| Open what leads to one of Rick's networks | E beside it; or, with the mouse free, point at it and click (with the mouse held by the scene, a click opens the one within reach) | tap it, then the link on the card that comes up; or walk up to it and tap that link |
 | Close a panel | Esc, its ✕, or a click outside it | its ✕, or a tap outside it |
 | Change character, go straight to a floor, graphics | Menu, top right | Menu, top right |
 | Sound on / off | M, or the switch in a corner | the switch in a corner, or in the menu |
@@ -58,7 +59,8 @@ Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one
 Keys are read by physical position (`event.code`), so W-A-S-D sits where the hand expects it
 on any keyboard layout. At most one thing is within reach at a time, and the line at the foot
 of the screen says what the key will do there. Nobody has to walk to the lift: the menu lists
-every stop.
+every stop. Nor does anybody have to find the five things that lead to Rick's networks: the
+menu lists those too, as plain links.
 
 ### End-to-end tests and the GPU
 
@@ -105,7 +107,8 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   of dark stone with the monogram; behind it the receptionist, Samili, whoever walks in. She
   looks at the visitor from the moment they come through the doors, waves once when they are
   near enough to be spoken to, says hello — by the name they gave, if they gave one — and at
-  the desk says what is on each floor. On the left the memorial: a slab with a
+  the desk says what is on each floor. At the end of the desk nearer the lifts lies a
+  telephone: it starts a WhatsApp conversation with Rick. On the left the memorial: a slab with a
   sentence about learning to program, its original and its source. On the right the lifts, in
   a band of dark stone as tall as the memorial: the two dark masses face each other at one
   height and give the room its measure. The room is furnished to be waited in: by the glass,
@@ -151,6 +154,13 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
      planter in each corner, two of them framing the floor's name; a bench by the lifts. And
      how to reach him: WhatsApp, e-mail, LinkedIn, GitHub. The strip of floor in front of the
      lifts and the way from them to the desk are kept clear.
+
+     Behind the desk stands **Rick** — a figure that stands for him: it looks at whoever comes
+     out of the lifts, waves once, and says hello by the visitor's name. And four things of the
+     room lead out of the building, each to one of his networks: the **computer** on the desk
+     (GitHub), a **screen** let into the shelving (YouTube), six **photographs** of delivered
+     work over the bench (Instagram) and a **plate** of steel with his name on the same wall
+     (LinkedIn). The fifth is the reception's telephone, downstairs (WhatsApp).
   A screen shows the project's picture and name; the key opens its panel (the problem, what
   was delivered, the technology, links). The wall opposite the lifts carries the floor's
   number and name, written where the two doorways frame it (on the lab and the office, which
@@ -172,6 +182,17 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   the spot as the choice changes, and a field for what the visitor wants to be called. The name
   is optional and never leaves the browser: the receptionist says it, the menu shows it, and
   the message the visitor may choose to send from the office starts with it.
+- **Five things that lead to Rick's networks** — furniture, not icons: a computer, a screen,
+  photographs, a plate, a telephone. Standing by one, or pointing at it with a free mouse (or
+  a finger's tap), four corners of the one colour arrive round it and a small card comes up
+  at the foot of the screen: the network's name, what one does there, and the way out. The
+  key, a click on the thing, a click with the mouse held, or the card's own link open the
+  address in another tab — with no opener and no referrer — and the visitor's character
+  reaches out a hand. The card goes when the visitor moves on; nothing is left on screen.
+  Every address comes from one file, `src/data/social.ts`, which takes them from the light
+  site; a network with no confirmed address (**YouTube, today**) is a placeholder there: its
+  thing says the address is on its way and opens nothing, and the menu and the page of text
+  leave it out. No address is ever made up.
 - **A playable character**: walks and runs relative to the camera, climbs the stairs, is
   stopped by stone, glass, water and furniture, cannot leave the grounds. Doors open for it.
   It turns with the view, as in a first-person game seen from behind: standing, it faces where
@@ -219,7 +240,8 @@ src/
       play/                 what the game opens: the prompt, the panels (lift, piece of work,
                             reception, memorial, contact), the ride
     ui/                     wordmark
-  data/                     site constants, the roster, portfolio.json (generated) and its types
+  data/                     site constants, the roster, portfolio.json (generated) and its types,
+                            and social.ts: the address of each of Rick's networks, in one place
   i18n/                     config, the Dictionary type, pt / en / es, the provider
   game/
     assets/                 downloads with byte progress and typed failures, and the early
@@ -233,7 +255,8 @@ src/
     characters/             asset contract, loader, avatar, animator, locomotion, manifest
     input/                  InputState (what the visitor is asking for) and its bindings
     interaction/            everything that can be used, as points on the plan, and which
-                            one is within reach
+                            one is within reach; pointing at the things that lead to a
+                            network (a ray against a handful of boxes), and opening them
     player/                 PlayerSystem (input → motor → collisions → animation)
     physics/                colliders derived from the two layouts, groups, the character body
     play/                   PlayWorld — the only React file that touches the physics engine
@@ -247,6 +270,8 @@ src/
       facade/               what the façade has beyond the baked stone: the wing's glass, the trees
                             (the same trees stand in the lobby's planters and in the office's)
       lobby/                the greeter at the desk, the memorial's words
+      office/               the host of the office: the figure that stands for Rick
+      social/               the marks round the things that lead to a network
       lifts/                the doors, the strip of stops over them and the cabins' directory
       floors/               loader, FloorRuntime (a room and what hangs in it), FloorManager
                             (one floor at a time), manifest.json
@@ -435,7 +460,8 @@ but it is box modelling: no bevels, furniture as slabs and blocks, trees as face
 ## Characters
 
 The visitor is one of two people: **Rafa** and **Nina** (`src/data/characters.ts`). Behind the
-reception desk there is always a third, who is nobody the visitor can be: **Samili**. All three
+reception desk there is always a third, who is nobody the visitor can be: **Samili**. And in
+the office, behind his desk, a fourth: the figure that stands for **Rick**. All four
 are ready-made low-poly models by [Quaternius](https://quaternius.com), from the Ultimate
 Modular Men and Ultimate Modular Women packs — public domain (CC0 1.0). They share one skeleton
 and one list of clips. The sources are kept unmodified in `tools/characters/source/`, each with
@@ -444,6 +470,20 @@ a note on where it came from.
 They are library characters, not characters designed for MilWeb. What is MilWeb's is how they
 are dressed: the packer recolours their clothes to the palette — and Samili's dress to the
 site's paper, with the one colour as a belt, so that she stands out against the dark stone.
+
+Rick's figure is the one thing the packer assembles. The packs are modular — every man hangs on
+the same skeleton, in the same four parts — so `swap` in his entry takes the head of the man in
+a hoodie (short hair) and hangs it on the casual man's body, after checking that the two
+skeletons are the same bones in the same bind pose. A black T-shirt, graphite trousers, pale
+trainers and dark hair: how he is dressed in the picture of him the light site shows. It is a
+stand-in of his build and dress, not a likeness. He is not on the roster and his file is not
+among what the building loads before it opens: it comes with the office's floor, on the ride
+up (`FloorManager.show`), and a ride whose host does not arrive still arrives.
+
+The host (`game/world/office/Host.ts`) is the receptionist's logic with other distances: he
+notices from further off, because his room is longer and he stands at the far end of it, and
+nowhere in the room is far enough to be greeted twice. A lamp of his own hangs where the bar
+of light over his desk does (`CharacterLights`), dark except while the visitor is on his floor.
 
 Each file carries five of its source's clips: standing, walking, running, a wave and a reach of
 the hand. The last two are gestures: `CharacterAnimator.play` makes one once, over whatever
@@ -475,6 +515,7 @@ in `src/game/characters/contract.ts`.
 | `casual-man` (Rafa, 1.78 m) | 5,776 | 222 KB |
 | `casual-woman` (Nina, 1.68 m) | 6,424 | 230 KB |
 | `dress-woman` (Samili, 1.66 m) | 6,108 | 222 KB |
+| `tee-man` (Rick's figure, 1.76 m; fetched with the office) | 5,980 | 225 KB |
 
 ## How the player works
 
@@ -518,18 +559,19 @@ hold the frame rate at the lowest resolution. three.js and the whole world are i
 loaded chunk; the first paint is plain HTML.
 
 Measured on a 2019 laptop (i5-10210U, 8 GB, Intel UHD integrated graphics — the GPU Chrome
-actually picks on this machine), on 30 Nov 2026, against the production build served by
-`npm run start`, with the final bakes.
+actually picks on this machine), on 30 Nov 2026 — the office, the first visit and the tests
+again on 1 Dec 2026 — against the production build served by `npm run start`, with the final
+bakes.
 
 **What a first visit downloads** — `?quality=high`, up to the "ready" screen, gzip
 (`node .audit/bundle.mjs`):
 
 | | |
 | --- | --- |
-| Total | 4,456 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
-| JavaScript | 1,370 KB in 16 requests — 812 KB of it the physics chunk |
+| Total | 4,465 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
+| JavaScript | 1,379 KB in 16 requests — 812 KB of it the physics chunk |
 | 3D assets | 2,484 KB lightmap, 139 KB, 147 KB and 139 KB for the three people, 25 KB building; all `immutable`, each asked for once |
-| Fonts, CSS, HTML | 120 KB, 8 KB, 22 KB (the HTML carries the whole building as text) |
+| Fonts, CSS, HTML | 120 KB, 9 KB, 24 KB (the HTML carries the whole building as text) |
 
 **What a ride downloads** — once per floor; the room and its light are `immutable`, the
 pictures are cached for a day:
@@ -540,7 +582,7 @@ pictures are cached for a day:
 | Media | 15 KB | 558 / 212 KB | 37 KB (6 posters); a film streams when asked for, 0.6 to 3.7 MB | 240 · 8 |
 | Sketch room | 18 KB | 666 / 247 KB | 115 KB (6) | 256 · 10 |
 | Lab | 16 KB | 582 / 220 KB | 107 KB (6) | 248 · 9 |
-| Office | 64 KB | 1,041 / 388 KB | — | 2,510 · 12 (its four trees are one more call, as the plaza's are) |
+| Office | 63 KB | 1,063 / 397 KB | 211 KB (six photographs — the Projects floor's own files, so often cached — and a still); 225 KB for its host | 2,446 · 13 (its four trees are one more call, as the plaza's are, and its host another) |
 
 From asking for a floor in the menu to standing on it: 1.9 to 2.3 s for every floor, the
 Office (which also brings the city back on stage, and since it was furnished has the heaviest
@@ -553,7 +595,7 @@ light of the five) included, on a local server.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Low | 60 fps | 60 | 60 | 60 | 60 | 60 | 60 |
 | Medium | 60 fps | 60 | 60 | 60 | 60 | 60 | 60 |
-| High | 54 – 60 fps | 55 – 60 | 54 – 57 | 58 – 60 | 60 | 60 | 60 |
+| High | 54 – 60 fps | 55 – 60 | 54 – 57 | 57 – 60 | 60 | 60 | 59 – 60 |
 
 On Low and Medium 95% of frames take 16.9 ms or less in every scene. The floors of the media
 room and the office mirror the room on Medium and High (a second drawing of it every frame),
@@ -577,13 +619,18 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 318 unit tests, six of them the character's body in the real physics engine on
+**Tests** — 335 unit tests, six of them the character's body in the real physics engine on
 the building's real colliders, seven the three people's real files (head, wave, the
-receptionist noticing a visitor) and ten the office's furniture (solid, nothing standing in
+receptionist noticing a visitor), ten the office's furniture (solid, nothing standing in
 anything else, the ways from the lifts to the desk open, the trees clear of walls, glass,
-ceiling and raft); end to end, 62 on the desktop project against the production
-build (one more skips itself by design; against the dev server one fewer runs, the content
-security policy being a production header) and 5 on the phone project, all passing. On the walk from
+ceiling and raft) and sixteen the networks (five, each with an address or none; every thing in
+its room with a free spot to use it from; a ray finds the thing it goes to and nothing through
+bare wall; the marks; the host on his real file); end to end, 67 on the desktop project
+against the production build (two more skip themselves by design; against the dev server one
+fewer runs, the content security policy being a production header) and 6 on the phone
+project, all passing. The five new desktop ones open each network by the key, by a click on the
+thing, by a click with the mouse held, from the card and from the menu — with the networks
+themselves answered by the test, so nothing goes out — and one does it with fingers. On the walk from
 the plaza into the lobby the page never held the browser for 50 ms in a build, and the policy
 was not broken once. On the dev server that walk is noisier: under 165 ms run on its own, and
 once 473 ms at the end of a long sequence of suites.
@@ -636,10 +683,23 @@ Known and not done:
   older (iPhone 6s, 7, first SE) will not compile the physics engine: they do not know
   `'wasm-unsafe-eval'`. They then get the error screen with its way to the light site — the
   scene's error boundary turns the failed start into it — and not a stalled page.
-- The three people are ready-made public-domain models, recoloured: their faces and
+- The four people are ready-made public-domain models, recoloured: their faces and
   proportions say "game asset library". `tools/characters/source/robot-expressive/` is unused.
   The receptionist's hello is written on the screen, not spoken: nobody in the building has a
-  voice.
+  voice. Rick's figure is dressed as he is in his picture and is otherwise nobody in
+  particular; it stands in one place, and what it says is one line written for it.
+- **YouTube has no address yet.** `src/data/social.ts` holds a marked placeholder; the light
+  site's `src/data/social.ts` is where the channel's address goes (`npm run content:sync`
+  brings it over). Until then the screen in the shelving says the address is on its way.
+- What the things that lead to a network say on their cards (two lines each, three languages)
+  was written here, not taken from the light site; the six "photographs" are captures of
+  delivered sites, the same files the Projects floor shows.
+- Pointing does not know what stands in between: a thing behind a piece of furniture, or
+  behind the visitor's own character, can still be pointed at. A mouse the scene holds has no
+  cursor to point with: there the thing within reach is the one a click opens. From across
+  the room the computer is seen from behind, as on any desk: its screen faces the chair.
+- The phone on the reception's desk is metal the bake knows nothing of (it was added without
+  re-baking the building): it takes the lobby's reflections and casts no shadow.
 - The floors are far above a building 28 m tall: nothing outside says so, and only the office
   has a window. Inside a cabin the camera has no room, so the character thins out.
 - The lobby's own reflections are for its stone, its steel, the lifts' doors, its glass and

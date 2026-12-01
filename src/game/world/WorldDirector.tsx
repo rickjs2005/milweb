@@ -1,10 +1,11 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
 import { playerInput } from "@/game/input/InputState";
 import { withinReach } from "@/game/interaction/interactables";
+import { SocialPointer } from "@/game/interaction/SocialPointer";
 import { playerLink } from "@/game/player/link";
 import type { PlayerSystem } from "@/game/player/PlayerSystem";
 import { useExperience } from "@/store/experience";
@@ -19,6 +20,7 @@ import type { Greeter } from "./lobby/Greeter";
 import { ARRIVAL_PITCH } from "@/game/camera/follow";
 import { cabinSpot, LIFT_HEADING, type PlaceId } from "./places";
 import type { PlaceStage } from "./PlaceStage";
+import type { SocialMarks } from "./social/SocialMarks";
 
 /** After the player has moved for this frame, before the camera looks at it. */
 const DIRECTOR_PRIORITY = -3;
@@ -32,6 +34,8 @@ export interface DirectedStage {
   readonly signs: LiftSigns;
   readonly floors: FloorManager;
   readonly greeter: Greeter;
+  /** The mark of the reception's phone: the one social object on the ground. */
+  readonly phone: SocialMarks;
 }
 
 interface Props {
@@ -62,6 +66,8 @@ export function WorldDirector({ stage, places }: Props) {
   const film = useInteraction((state) => state.film);
   const sound = useSettings((state) => state.sound);
   const ride = useWorld((state) => (state.travel ? `${state.travel.from}>${state.travel.to}:${state.travel.cabin}` : null));
+  // Which social object is pointed at, its mark and its cursor: kept by an object of its own.
+  const [social] = useState(() => new SocialPointer(useInteraction.getState().opened?.count ?? 0));
 
   // The receptionist waves; the interface says her hello.
   useEffect(() => {
@@ -122,6 +128,8 @@ export function WorldDirector({ stage, places }: Props) {
       try {
         stageFor(travel.to);
         await stage.floors.show(travel.to, gl, scene, camera, signal, (fraction) => world().reportTravel(fraction));
+        // Whoever keeps the floor waves as the receptionist does; the interface says the hello.
+        stage.floors.host?.listen(() => useWorld.getState().hail("host"));
         if (travel.from === "media") useInteraction.getState().stopFilm();
         stage.player.place(cabinSpot(travel.to, travel.cabin), LIFT_HEADING, true);
         playerLink.cameraSnapPitch = ARRIVAL_PITCH;
@@ -176,19 +184,38 @@ export function WorldDirector({ stage, places }: Props) {
     stage.lifts.update(delta, onStage ? playerLink.position : null);
     stage.lifts.reflect(stage.exterior.lobbyEnvironment);
     // She notices a visitor who is walking about her lobby: not the tour's camera, not a ride.
-    if (world.place === "ground") stage.greeter.update(delta, onStage && !world.travel ? playerLink.position : null);
+    // Upstairs, whoever keeps the floor does the same.
+    const visitor = onStage && !world.travel ? playerLink.position : null;
+    if (world.place === "ground") stage.greeter.update(delta, visitor);
+    else stage.floors.host?.update(delta, visitor);
 
+    const marks = world.place === "ground" ? stage.phone : stage.floors.marks;
+    const opened = interaction.opened?.count ?? 0;
     if (!onStage || world.travel || interaction.panel) {
       interaction.setTarget(null);
+      interaction.setPointed(null);
+      social.rest(marks, gl.domElement, opened, delta);
       playerInput.takeInteract();
       return;
     }
     const { x, z } = playerLink.position;
     const target = withinReach(world.place, x, z, interaction.target);
     interaction.setTarget(target);
-    if (playerInput.takeInteract() && target) {
+    // What leads to one of Rick's networks can also be pointed at, from where one stands. Its
+    // mark is lit while it is pointed at; otherwise the mark of the one within reach is.
+    const pointed = social.resolve(world.place, camera, playerLink.position, interaction.pointed, delta);
+    interaction.setPointed(pointed);
+    const marked = pointed ?? (target?.kind === "social" ? target : null);
+    if (social.show(marks, gl.domElement, marked, pointed, opened, interaction.opened?.target ?? null, delta)) {
       stage.player.reach();
-      interaction.use(target);
+    }
+    // The key uses what is within reach, as it always has; with nothing within reach, what is
+    // pointed at. A social object is opened by the key's own event, not here (see
+    // bindPointing): a browser opens a tab only from the visitor's gesture itself.
+    const used = target ?? pointed;
+    if (playerInput.takeInteract() && used && used.kind !== "social") {
+      stage.player.reach();
+      interaction.use(used);
     }
   }, DIRECTOR_PRIORITY);
 

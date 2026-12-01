@@ -79,6 +79,7 @@ export const en: Dictionary = {
     change: "Change character",
     controls: "Controls",
     floors: "Go straight to a floor",
+    networks: "Networks",
     visitor: (name, character) => `${name}, as ${character}`,
   },
   controls: {
@@ -183,6 +184,7 @@ export const en: Dictionary = {
       exhibit: "See this project",
       clip: "Play this film",
       contact: "Talk to Rick",
+      social: "Open",
     },
     stopFilm: "Stop the film",
     close: "Close",
@@ -277,6 +279,25 @@ export const en: Dictionary = {
     intro: "This page is a 3D building to walk through. Everything it shows is also here as text, floor by floor.",
     light: "See the site without 3D",
     watch: "Watch the film",
+  },
+  social: {
+    networks: {
+      github: { name: "GitHub", lead: "Explore my code.", line: "Projects, repositories and experiments.", action: "Open profile" },
+      youtube: { name: "YouTube", lead: "Watch the channel.", line: "Films made in code, frame by frame.", action: "Open channel" },
+      instagram: { name: "Instagram", lead: "Follow the studio.", line: "Delivered projects and work in progress.", action: "Open profile" },
+      whatsapp: {
+        name: "WhatsApp",
+        lead: "Talk to Rick directly.",
+        line: "Say what your business needs. He answers himself.",
+        action: "Start a conversation",
+      },
+      linkedin: { name: "LinkedIn", lead: "See the path so far.", line: "Experience, education and professional contact.", action: "Open profile" },
+    },
+    soon: "Address on its way",
+    newTab: "opens in another tab",
+  },
+  host: {
+    hello: (visitor) => `${visitor ? `Hello, ${visitor}!` : "Hello!"} I'm Rick. Come up to the desk: a project starts with a conversation.`,
   },
   sound: { label: "Sound", on: "on", off: "off" },
   film: {

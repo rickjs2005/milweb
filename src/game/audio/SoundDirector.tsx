@@ -94,6 +94,7 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   const film = useInteraction((state) => state.film);
   const panel = useInteraction((state) => state.panel?.kind ?? null);
   const target = useInteraction((state) => state.target?.id ?? null);
+  const opened = useInteraction((state) => state.opened?.count ?? 0);
   const character = useSettings((state) => state.character);
 
   // The entrance: heard from wherever the visitor is, fainter with distance. The composed
@@ -143,6 +144,10 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   useEffect(() => {
     if (target) audio.ui("tick");
   }, [target]);
+  // Something that leads out of the building was opened: a decision, like stepping in was.
+  useEffect(() => {
+    if (opened > 0) audio.ui("confirm");
+  }, [opened]);
   const cast = useRef(character);
   useEffect(() => {
     if (cast.current === character) return;

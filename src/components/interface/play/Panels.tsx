@@ -2,6 +2,7 @@
 
 import { RECEPTIONIST } from "@/data/characters";
 import { isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
+import { SOCIAL } from "@/data/social";
 import type { Interactable } from "@/game/interaction/interactables";
 import { isSentenceId } from "@/game/world/lobby/sentences";
 import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
@@ -230,7 +231,7 @@ function MemorialPanel({ sentence }: { sentence?: string }) {
 }
 
 function ContactPanel() {
-  const { contact, floors } = useDictionary();
+  const { contact, floors, social } = useDictionary();
   const locale = useLocale();
   // The message starts with who is writing, if they said: it goes nowhere unless they send it.
   const visitor = useSettings((state) => state.visitorName).trim();
@@ -257,13 +258,27 @@ function ContactPanel() {
         <a href={`mailto:${OFFICE.email}`} className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="contact-email">
           {contact.email} · {OFFICE.email}
         </a>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap gap-x-6">
           <a href={OFFICE.linkedin} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center">
             {contact.linkedin} ↗
           </a>
           <a href={OFFICE.github} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center">
             {contact.github} ↗
           </a>
+          {(["instagram", "youtube"] as const).map((id) =>
+            SOCIAL[id] ? (
+              <a
+                key={id}
+                href={SOCIAL[id]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hq-label hq-link inline-flex min-h-11 items-center"
+                data-testid={`contact-${id}`}
+              >
+                {social.networks[id].name} ↗
+              </a>
+            ) : null,
+          )}
         </div>
       </div>
 

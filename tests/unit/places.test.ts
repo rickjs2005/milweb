@@ -208,7 +208,7 @@ describe("things within reach", () => {
     }
   });
 
-  it("offer a lift in every cabin of every stop, the desk and the four sentences on the ground", () => {
+  it("offer a lift in every cabin of every stop, the desk, its phone and the four sentences on the ground", () => {
     for (const place of PLACES) {
       expect(interactablesAt(place).filter((item) => item.kind === "lift")).toHaveLength(CABINS);
     }
@@ -216,7 +216,7 @@ describe("things within reach", () => {
       interactablesAt("ground")
         .map((item) => item.kind)
         .sort(),
-    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception"]);
+    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception", "social"]);
     // The memorial's own, and one for each sentence on the other walls.
     expect(
       interactablesAt("ground")

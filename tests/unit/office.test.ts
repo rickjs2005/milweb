@@ -62,8 +62,8 @@ describe("the office's furniture", () => {
   it("gives a chair the footprint of its seat and of the back behind whoever sits", () => {
     const desk = chairFootprint(chairs.find((item) => item.id === "chair-desk")!, chair);
     // It looks at the desk (-z): the back is on the window's side.
-    expect(desk.x0).toBeCloseTo(-9.26, 6);
-    expect(desk.x1).toBeCloseTo(-8.74, 6);
+    expect(desk.x0).toBeCloseTo(-9.56, 6);
+    expect(desk.x1).toBeCloseTo(-9.04, 6);
     expect(desk.z0).toBeCloseTo(-2.86, 6);
     expect(desk.z1).toBeCloseTo(-2.3, 6);
     expect(sofaFootprint(sofas[1]!, sofa.backDepth).x1).toBeCloseTo(sofas[1]!.x1 + sofa.backDepth, 6);
@@ -133,8 +133,9 @@ describe("the office's furniture", () => {
     expect(met([table.x0 - 0.6, table.z1 + reach], [table.x1 + 0.6, table.z1 + reach])).toEqual([]);
     expect(met([table.x0 - 0.6, table.z0 - reach], [table.x0 - 0.6, table.z1 + reach])).toEqual([]);
     expect(met([table.x1 + 0.6, table.z0 - reach], [table.x1 + 0.6, table.z1 + reach])).toEqual([]);
-    // Whoever receives stands between the desk and the window: that place is floor too.
-    expect(hits(office.host!.x, office.host!.z)).toEqual([]);
+    // Whoever receives stands between the desk and the window: nothing of the room is in that
+    // place but the post that keeps a body from walking through him.
+    expect(hits(office.host!.x, office.host!.z)).toEqual(["office-host"]);
   });
 
   it("hangs the raft over the sofas: above every head, in the camera's way and in nobody else's", () => {

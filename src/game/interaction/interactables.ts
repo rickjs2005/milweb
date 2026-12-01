@@ -1,7 +1,7 @@
 import { CLIPS, isGallery, worksOf } from "@/data/portfolio";
 import { HQ, type Vec3 } from "@/game/world/layout";
 import { SENTENCE_PLACES, SENTENCES } from "@/game/world/lobby/sentences";
-import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, type PlaceId } from "@/game/world/places";
+import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, socialAt, type PlaceId } from "@/game/world/places";
 
 /**
  * Everything in the building a visitor can do something with, as points on its plan. The
@@ -15,8 +15,10 @@ import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, type PlaceId
  *   exhibit     in front of a screen: the piece of work it shows
  *   clip        in front of a poster of the media floor: play that film on the big screen
  *   contact     at the desk of the office: talk to Rick
+ *   social      by a thing that leads to one of Rick's networks (the office's computer, screen,
+ *               photographs and plate; the reception's phone): open it, in another tab
  */
-export type InteractionKind = "lift" | "reception" | "memorial" | "exhibit" | "clip" | "contact";
+export type InteractionKind = "lift" | "reception" | "memorial" | "exhibit" | "clip" | "contact" | "social";
 
 export interface Interactable {
   readonly id: string;
@@ -28,7 +30,7 @@ export interface Interactable {
   readonly radius: number;
   /** The cabin of a lift; the place of an exhibit or a clip in its floor's list. */
   readonly index: number;
-  /** The piece an exhibit shows, the film a clip plays, or which sentence a wall carries. */
+  /** The piece an exhibit shows, the film a clip plays, which sentence a wall carries, or the network a thing leads to. */
   readonly slug?: string;
 }
 
@@ -67,6 +69,26 @@ function build(): Interactable[] {
     const { stand, reach } = SENTENCE_PLACES[id];
     list.push({ id: `memorial:${id}`, place: "ground", kind: "memorial", position: stand, radius: reach, index: index + 1, slug: id });
   });
+
+  // The things that lead out to a network, wherever the layouts put them. One that is within
+  // reach from more than one place (the computer, from both sides of the desk) is listed once
+  // for each: the same thing, by the same name, with a number after it.
+  for (const place of PLACES) {
+    socialAt(place).forEach((thing, index) => {
+      const stands = [{ ...thing.stand, reach: thing.reach }, ...thing.also];
+      stands.forEach((stand, nth) => {
+        list.push({
+          id: nth === 0 ? `social:${thing.network}` : `social:${thing.network}:${nth + 1}`,
+          place,
+          kind: "social",
+          position: [stand.x, floorLevel(place), stand.z],
+          radius: stand.reach,
+          index,
+          slug: thing.network,
+        });
+      });
+    });
+  }
 
   for (const floor of FLOORS) {
     const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? CLIPS : [];

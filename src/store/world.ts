@@ -12,6 +12,9 @@ export interface Travel {
   readonly progress: number;
 }
 
+/** Who greets a visitor: the receptionist behind her desk, the host behind his. */
+export type Hailer = "receptionist" | "host";
+
 interface WorldState {
   /** The entrance sensor wants the doors open. Audio (Stage 7) hooks door sounds to this. */
   entranceOpen: boolean;
@@ -22,8 +25,10 @@ interface WorldState {
   travel: Travel | null;
   /** The last ride could not be made (the floor did not load): the panel says so. */
   travelFailed: boolean;
-  /** How many times the receptionist has greeted the visitor: the interface says her hello on each. */
+  /** How many times somebody of the house has greeted the visitor: the interface says their hello on each. */
   hails: number;
+  /** Who made the last greeting: the receptionist in the lobby, or the host of the office. */
+  hailer: Hailer;
   setEntranceOpen: (open: boolean) => void;
   setZone: (zone: ZoneId | null) => void;
   /** Asks for a ride. Ignored while one is under way, or to where the visitor already is. */
@@ -36,8 +41,8 @@ interface WorldState {
   endTravel: (arrived: boolean, fallback?: PlaceId) => void;
   /** Back to the lobby with nothing under way (the experience is being torn down or restarted). */
   resetPlace: () => void;
-  /** The receptionist has just waved at the visitor. */
-  hail: () => void;
+  /** Somebody of the house has just waved at the visitor: the receptionist, unless said otherwise. */
+  hail: (who?: Hailer) => void;
 }
 
 export const useWorld = create<WorldState>()((set, get) => ({
@@ -47,6 +52,7 @@ export const useWorld = create<WorldState>()((set, get) => ({
   travel: null,
   travelFailed: false,
   hails: 0,
+  hailer: "receptionist",
   setEntranceOpen: (entranceOpen) => set({ entranceOpen }),
   setZone: (zone) => {
     if (get().zone !== zone) set({ zone });
@@ -66,5 +72,5 @@ export const useWorld = create<WorldState>()((set, get) => ({
     set({ travel: null, place: arrived ? travel.to : (fallback ?? travel.from), travelFailed: !arrived });
   },
   resetPlace: () => set({ place: "ground", travel: null, travelFailed: false }),
-  hail: () => set({ hails: get().hails + 1 }),
+  hail: (who = "receptionist") => set({ hails: get().hails + 1, hailer: who }),
 }));

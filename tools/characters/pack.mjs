@@ -15,7 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
-import { dedup, joinPrimitives, meshopt, prune, resample } from "@gltf-transform/functions";
+import { dedup, joinPrimitives, mergeDocuments, meshopt, prune, resample } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import { AnimationMixer, Box3, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -35,6 +35,8 @@ const INK = [0.022, 0.023, 0.026];
 const SIGNAL = [0.86, 0.11, 0.0]; // the interface's orange, a little under full strength: it is leather, not a lamp
 const SOLE = [0.5, 0.49, 0.46];
 const DARK_HAIR = [0.035, 0.022, 0.014];
+const GRAPHITE = [0.05, 0.051, 0.056];
+const BLACK_HAIR = [0.014, 0.011, 0.01];
 /** Leaves a material the colour its author gave it. */
 const KEEP = null;
 
@@ -103,6 +105,30 @@ const CHARACTERS = [
     },
     feet: MODULAR_FEET,
   },
+  // Not a visitor either: the figure that stands for Rick in his office. The pack is modular —
+  // one skeleton, four parts that swap — so he is the casual man's body (a T-shirt, as in the
+  // picture of him the light site shows) with the head of the man in the hoodie: short dark
+  // hair, and not the face of the man a visitor can walk in as. A black T-shirt, graphite
+  // trousers, pale trainers. It is a stand-in of his build and dress, not a likeness.
+  {
+    id: "tee-man",
+    source: "source/quaternius-casual-man/Casual.glb",
+    swap: [{ source: "source/quaternius-hoodie-man/Hoodie.glb", part: "Casual_Head", replaces: "Casual2_Head" }],
+    credit: "Casual man with the head of the man in a hoodie, both from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      LightBrown: INK, // T-shirt
+      LightBlue: GRAPHITE, // trousers
+      Red_Dark: PAPER, // trainers
+      White: SOLE,
+      Skin: KEEP,
+      Eyebrows: BLACK_HAIR,
+      Eye: KEEP,
+      Hair: BLACK_HAIR,
+    },
+    feet: MODULAR_FEET,
+  },
 ];
 
 const fail = (message) => {
@@ -125,6 +151,75 @@ function sameSkeleton(a, b) {
   const bindB = b.getInverseBindMatrices()?.getArray();
   if (!bindA || !bindB || bindA.length !== bindB.length) return false;
   return bindA.every((value, index) => Math.abs(value - bindB[index]) < 1e-5);
+}
+
+/**
+ * Swaps parts of a character for the same parts of another file of the same modular pack: the
+ * donor's part is hung on this file's skeleton, in the place of this file's own, and the rest
+ * of the donor (its bones, its clips, its other parts) is thrown away. It refuses unless the
+ * two skeletons are the same bones in the same bind pose — which is what makes a pack modular.
+ */
+async function swapParts(document, character) {
+  const gltfRoot = document.getRoot();
+  for (const { source, part, replaces } of character.swap ?? []) {
+    // A part is called by its file's own name for it: "Casual2_Head" here, "Casual_Head" there.
+    const own = gltfRoot.listNodes().find((node) => node.getName() === replaces && node.getMesh() && node.getSkin());
+    if (!own) fail(`${character.id}: the file has no skinned part "${replaces}" to swap`);
+    const skin = own.getSkin();
+    const parent = own.getParentNode();
+    const matrix = own.getMatrix();
+
+    const donor = await io.read(join(here, source));
+    const donorPart = donor.getRoot().listNodes().find((node) => node.getName() === part && node.getMesh() && node.getSkin());
+    if (!donorPart) fail(`${character.id}: "${source}" has no skinned part "${part}"`);
+    const names = (candidate) => candidate.listJoints().map((joint) => joint.getName());
+    const binds = (candidate) => [...(candidate.getInverseBindMatrices()?.getArray() ?? [])];
+    const [mine, theirs] = [skin, donorPart.getSkin()];
+    const sameBones = names(mine).join("|") === names(theirs).join("|");
+    const [a, b] = [binds(mine), binds(theirs)];
+    const samePose = a.length === b.length && a.every((value, index) => Math.abs(value - b[index]) < 1e-4);
+    if (!sameBones || !samePose) fail(`${character.id}: "${source}" hangs on another skeleton: its "${part}" cannot be swapped in`);
+    if (donorPart.getMatrix().some((value, index) => Math.abs(value - matrix[index]) > 1e-6)) {
+      fail(`${character.id}: "${part}" of "${source}" is placed differently from this file's`);
+    }
+
+    // Everything of the donor comes over; then only its part is kept.
+    const before = {
+      nodes: new Set(gltfRoot.listNodes()),
+      skins: new Set(gltfRoot.listSkins()),
+      animations: new Set(gltfRoot.listAnimations()),
+      scenes: new Set(gltfRoot.listScenes()),
+    };
+    const copies = mergeDocuments(document, donor);
+    const incoming = copies.get(donorPart);
+    if (!incoming) fail(`${character.id}: could not bring "${part}" over from "${source}"`);
+    incoming.setSkin(skin);
+    if (parent) parent.addChild(incoming);
+    else for (const scene of before.scenes) scene.addChild(incoming);
+
+    for (const animation of gltfRoot.listAnimations()) {
+      if (before.animations.has(animation)) continue;
+      for (const channel of animation.listChannels()) channel.dispose();
+      for (const sampler of animation.listSamplers()) sampler.dispose();
+      animation.dispose();
+    }
+    // A part that goes takes its mesh with it: left behind, the mesh would still be counted.
+    const drop = (node) => {
+      const mesh = node.getMesh();
+      node.dispose();
+      if (mesh && mesh.listParents().every((holder) => holder === gltfRoot)) mesh.dispose();
+    };
+    for (const node of gltfRoot.listNodes()) {
+      if (!before.nodes.has(node) && node !== incoming) drop(node);
+    }
+    for (const candidate of gltfRoot.listSkins()) {
+      if (!before.skins.has(candidate)) candidate.dispose();
+    }
+    for (const scene of gltfRoot.listScenes()) {
+      if (!before.scenes.has(scene)) scene.dispose();
+    }
+    drop(own);
+  }
 }
 
 /**
@@ -283,6 +378,8 @@ const manifest = {
 for (const character of CHARACTERS) {
   const document = await io.read(join(here, character.source));
   const gltfRoot = document.getRoot();
+  // Before anything else: a donor's clips must be gone before this file's are counted.
+  await swapParts(document, character);
 
   // Clips: keep what the contract names, under the contract's names. Source names are compared
   // trimmed: exporters leave stray spaces in them.

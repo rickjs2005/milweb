@@ -240,6 +240,9 @@ export function exteriorColliders(): BoxCollider[] {
   return colliders;
 }
 
+/** The square of floor a host stands on, as a body meets it (metres across). */
+export const HOST_POST = 0.56;
+
 /**
  * Collision geometry of the floors the lifts go to, from the same file the Blender build reads.
  * Every floor is always there: they stand over one another and never meet.
@@ -295,6 +298,12 @@ export function floorColliders(): BoxCollider[] {
     }
     if (raft) {
       colliders.push(box(`${id}-raft`, "solid", raft.x0, raft.x1, y + raft.y, y + raft.y + raft.thickness, raft.z0, raft.z1));
+    }
+    // Whoever receives on the floor stands at their place: nobody walks through them. It stops
+    // bodies only, as the receptionist's post does, so that a camera beside them is left alone.
+    if (floor.host) {
+      const half = HOST_POST / 2;
+      colliders.push(box(`${id}-host`, "bounds", floor.host.x - half, floor.host.x + half, y, y + 2, floor.host.z - half, floor.host.z + half));
     }
   }
   return colliders;

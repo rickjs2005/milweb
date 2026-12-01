@@ -57,5 +57,18 @@ export const RECEPTIONIST = {
   height: 1.66,
 } as const satisfies CharacterDefinition;
 
+/**
+ * Who receives in the office: the figure that stands for Rick, at his place behind the desk.
+ * Nobody plays him either. He is a stand-in of his build and dress — a black T-shirt, short dark
+ * hair, as in the picture of him the light site shows — and not a likeness. His file comes with
+ * the office's floor, on the ride up: it is not among what the building loads before it opens.
+ */
+export const HOST = {
+  id: "rick",
+  name: "Rick",
+  model: "tee-man",
+  height: 1.76,
+} as const satisfies CharacterDefinition;
+
 /** Every model the building needs loaded before it opens: the roster's, and the receptionist's. */
 export const CAST_MODELS: readonly CharacterModelId[] = [...new Set([...ROSTER_MODELS, RECEPTIONIST.model])];

@@ -13,13 +13,18 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
-import { CLIPS, isGallery, worksOf, type Clip, type Work } from "@/data/portfolio";
+import { CLIPS, isGallery, OFFICE, worksOf, type Clip, type Work } from "@/data/portfolio";
+import { SITE } from "@/data/site";
+import { PHOTO_WALL_PICTURES, SCREEN_STILL } from "@/data/social";
+import type { CharacterModel } from "@/game/characters/assets";
 import type { ExteriorAssets } from "@/game/world/exterior/assets";
 import { GLASS, isLightRole, isSurface, METAL } from "@/game/world/exterior/contract";
 import { createExteriorMaterials, type ExteriorMaterials } from "@/game/world/exterior/materials";
 import { floorTreeSpots, Trees } from "@/game/world/facade/Trees";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
-import { faceVector, ROOM, SCREEN, type ExhibitSpot, type FloorId, type FloorSpec } from "@/game/world/places";
+import { Host, hostSpot } from "@/game/world/office/Host";
+import { faceVector, ROOM, SCREEN, type ExhibitSpot, type FloorId, type FloorPane, type FloorSpec } from "@/game/world/places";
+import { SocialMarks } from "@/game/world/social/SocialMarks";
 import {
   body,
   disposeWallText,
@@ -69,6 +74,11 @@ const CAPTION = { height: 0.36, drop: 0.27, pixelsPerMetre: 500 };
 /** A screen is a lamp, but not a floodlight: a little under full white. */
 const SCREEN_LEVEL = 0.9;
 const DARK = new Color(0.012, 0.011, 0.011);
+
+/** A photograph on a wall is paper under a lamp, not a lamp: well under a screen's level. */
+const PRINT_LEVEL = 0.44;
+/** How far a picture stands off the face the bake gave it (a lit rectangle, or a frame). */
+const PICTURE_OFF = 0.008;
 
 /** The surface a room's floor is laid in: the one that mirrors, in the rooms that do. */
 const FLOOR_SURFACE = "terrace";
@@ -223,6 +233,81 @@ function workTexture() {
   });
 }
 
+/**
+ * Shows the middle of a picture in a rectangle of another shape, with nothing stretched: the
+ * picture's sides (or its top and bottom) are left out. `keepTop` keeps the top of a picture
+ * that has to lose height — a page's capture has its headline there.
+ */
+function cropTo(texture: Texture, aspect: number, keepTop = false): void {
+  const image = texture.image as { width: number; height: number } | undefined;
+  if (!image?.width || !image.height) return;
+  const own = image.width / image.height;
+  if (own > aspect) {
+    texture.repeat.set(aspect / own, 1);
+    texture.offset.set((1 - aspect / own) / 2, 0);
+  } else {
+    texture.repeat.set(1, own / aspect);
+    texture.offset.set(0, keepTop ? 1 - own / aspect : (1 - own / aspect) / 2);
+  }
+}
+
+/** Over the still on the office's screen: the mark of something to be played, in the one colour. */
+function playTexture() {
+  return paintedTexture(512, 512, (ctx, width, height) => {
+    const cx = width / 2;
+    const cy = height / 2;
+    ctx.fillStyle = "rgba(11, 10, 10, 0.5)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 150, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = INK.signal;
+    ctx.lineWidth = 9;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 150, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 44, cy - 68);
+    ctx.lineTo(cx + 74, cy);
+    ctx.lineTo(cx - 44, cy + 68);
+    ctx.closePath();
+    ctx.stroke();
+  });
+}
+
+/**
+ * The plate on the office's wall: the studio, the name, what he does. Engraved, so to speak —
+ * pale on dark steel, with a short rule of the one colour under it.
+ */
+function plaqueTexture(pane: FloorPane, studio: string, person: string, role: string, fonts: Fonts) {
+  const scale = 1000;
+  const width = Math.round((pane.x1 - pane.x0) * scale);
+  const height = Math.round((pane.y1 - pane.y0) * scale);
+  return paintedTexture(width, height, (ctx) => {
+    const margin = Math.round(width * 0.075);
+    ctx.fillStyle = INK.ash;
+    ctx.font = label(Math.round(height * 0.058), fonts);
+    track(ctx, 10);
+    ctx.fillText(studio.toUpperCase(), margin, Math.round(height * 0.24));
+
+    ctx.fillStyle = INK.paper;
+    track(ctx, -3);
+    const size = fit(ctx, person, width - margin * 2, Math.round(height * 0.19), 40, (px) => heading(px, fonts));
+    const baseline = Math.round(height * 0.3) + size;
+    ctx.fillText(person, margin, baseline);
+
+    ctx.fillStyle = INK.ash;
+    track(ctx, 0);
+    ctx.font = body(Math.round(height * 0.068), fonts);
+    wrap(ctx, role, width - margin * 2, 2).forEach((text, index) =>
+      ctx.fillText(text, margin, baseline + Math.round(height * 0.13) + index * Math.round(height * 0.09)),
+    );
+
+    ctx.fillStyle = INK.signal;
+    ctx.fillRect(margin, height - Math.round(height * 0.13), Math.round(width * 0.11), Math.max(4, Math.round(height * 0.009)));
+  });
+}
+
 /** The big screen of the media floor: at rest it says what to do; asked, it plays one film. */
 class MediaWall {
   readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -313,6 +398,10 @@ export class FloorRuntime {
   private readonly materials: ExteriorMaterials;
   private readonly owned: (() => void)[] = [];
   private wall: MediaWall | null = null;
+  /** Whoever receives on this floor (the office): null on a floor nobody keeps. */
+  private keeper: Host | null = null;
+  /** The marks of the things that lead to Rick's networks: null on a floor that has none. */
+  private signs: SocialMarks | null = null;
   /** The floor's own stone: taken out of the picture while its mirror image is drawn. */
   private readonly stone: Mesh[];
   private pass: PlanarReflection | null = null;
@@ -321,6 +410,7 @@ export class FloorRuntime {
   private constructor(
     private readonly spec: FloorSpec,
     private readonly assets: ExteriorAssets,
+    private readonly hostModel: CharacterModel | null,
   ) {
     this.id = spec.id;
     this.root.name = `Floor:${spec.id}`;
@@ -329,9 +419,18 @@ export class FloorRuntime {
     this.root.add(assets.scene);
   }
 
-  /** Builds the floor with everything on its walls. A picture that fails leaves a dark screen. */
-  static async create(spec: FloorSpec, assets: ExteriorAssets, options: FloorOptions): Promise<FloorRuntime> {
-    const floor = new FloorRuntime(spec, assets);
+  /**
+   * Builds the floor with everything on its walls. A picture that fails leaves a dark screen.
+   * `host` is the file of whoever receives there, when the floor has a host and the file came:
+   * the floor owns it from here on.
+   */
+  static async create(
+    spec: FloorSpec,
+    assets: ExteriorAssets,
+    options: FloorOptions,
+    host: CharacterModel | null = null,
+  ): Promise<FloorRuntime> {
+    const floor = new FloorRuntime(spec, assets, host);
     try {
       await floor.furnish(options);
     } catch (error) {
@@ -417,6 +516,15 @@ export class FloorRuntime {
       this.keep(picture, () => disposeWallText(picture));
     }
 
+    await this.outfit(locale, fonts);
+
+    const spot = hostSpot(spec);
+    if (spot && this.hostModel) {
+      const keeper = new Host(this.hostModel, spot);
+      this.root.add(keeper.root);
+      this.keeper = keeper;
+    }
+
     if (spec.bigScreen) {
       const idle = idleTexture(words, fonts);
       this.textures.push(idle);
@@ -425,6 +533,83 @@ export class FloorRuntime {
       this.root.add(wall.mesh);
       this.wall = wall;
     }
+  }
+
+  /**
+   * What the things that lead to Rick's networks show, and their marks. The room and its light
+   * are the bake's; the pictures and the words are put on here: a still of a film on the screen
+   * in the shelving, photographs of delivered work in the frames, a name on the plate.
+   */
+  private async outfit(locale: Locale, fonts: Fonts): Promise<void> {
+    const { spec } = this;
+    if (spec.social.length === 0) return;
+
+    /** A picture standing on a pane, cropped to it; dark where the picture did not come. */
+    const hang = async (pane: FloorPane, url: string | null, level: number, name: string, keepTop: boolean) => {
+      const picture = url ? await loadPicture(url).catch(() => null) : null;
+      const width = pane.x1 - pane.x0;
+      const height = pane.y1 - pane.y0;
+      if (picture) cropTo(picture, width / height, keepTop);
+      // Seen from across the room, a few millimetres are nothing to the depth buffer: the picture
+      // is drawn nearer than the lit rectangle behind it (whose own offset is -2), and what is
+      // written over it (wallText: -4) nearer still.
+      const material = new MeshBasicMaterial({
+        map: picture,
+        color: picture ? new Color(level, level, level) : DARK,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+      });
+      const mesh = new Mesh(new PlaneGeometry(width, height), material);
+      mesh.name = name;
+      stand(mesh, { x: (pane.x0 + pane.x1) / 2, z: pane.z, face: "+z" }, spec.y + (pane.y0 + pane.y1) / 2, PICTURE_OFF);
+      this.keep(mesh, () => {
+        picture?.dispose();
+        material.dispose();
+        mesh.geometry.dispose();
+      });
+    };
+
+    const hung: Promise<void>[] = [];
+    for (const thing of spec.social) {
+      if (thing.network === "youtube") {
+        const pane = thing.panes[0];
+        if (!pane) continue;
+        hung.push(hang(pane, SCREEN_STILL, SCREEN_LEVEL, "Still:youtube", false));
+        const side = Math.min(pane.y1 - pane.y0, pane.x1 - pane.x0) * 0.42;
+        const play = wallText(playTexture(), side, side);
+        play.name = "Play:youtube";
+        stand(play, { x: (pane.x0 + pane.x1) / 2, z: pane.z, face: "+z" }, spec.y + (pane.y0 + pane.y1) / 2, PICTURE_OFF * 2);
+        this.keep(play, () => disposeWallText(play));
+      } else if (thing.network === "instagram") {
+        thing.panes.forEach((pane, index) => {
+          hung.push(hang(pane, PHOTO_WALL_PICTURES[index] ?? null, PRINT_LEVEL, `Photo:${index + 1}`, true));
+        });
+      } else if (thing.network === "linkedin") {
+        const pane = thing.panes[0];
+        if (!pane) continue;
+        const words = wallText(plaqueTexture(pane, SITE.studio, SITE.person, OFFICE.role[locale], fonts), pane.x1 - pane.x0, pane.y1 - pane.y0);
+        words.name = "Plate:linkedin";
+        stand(words, { x: (pane.x0 + pane.x1) / 2, z: pane.z, face: "+z" }, spec.y + (pane.y0 + pane.y1) / 2, PICTURE_OFF);
+        this.keep(words, () => disposeWallText(words));
+      }
+    }
+    await Promise.all(hung);
+
+    const signs = new SocialMarks(spec.social, spec.y);
+    this.root.add(signs.root);
+    this.signs = signs;
+  }
+
+  /** The marks of this floor's social objects, or null. */
+  get marks(): SocialMarks | null {
+    return this.signs;
+  }
+
+  /** Whoever receives on this floor, or null. */
+  get host(): Host | null {
+    return this.keeper;
   }
 
   private keep(mesh: Mesh<PlaneGeometry, MeshBasicMaterial>, release: () => void): void {
@@ -474,6 +659,11 @@ export class FloorRuntime {
   dispose(): void {
     this.wall?.dispose();
     this.wall = null;
+    this.keeper?.dispose();
+    this.keeper = null;
+    this.hostModel?.dispose();
+    this.signs?.dispose();
+    this.signs = null;
     for (const release of this.owned) release();
     this.owned.length = 0;
     this.textures.length = 0;

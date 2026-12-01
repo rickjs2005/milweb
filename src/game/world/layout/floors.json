@@ -1,5 +1,5 @@
 {
-  "$comment": "The five floors the lifts go to, in metres. Read by the Blender build (tools/world/build_floors.py) and by the runtime. Every floor is one room over the lobby's footprint, with the two lifts where the lobby has them (hq-layout.json, lifts): only y changes. A floor's own level is y = base + spacing * (level - 1). Exhibits are screens on a wall: (x, z) is the centre of the screen on the wall's plane, face is the way it looks. Blocks are furniture a body walks round. Sofas have a back (the side named), chairs face the way named, shelving stands against the back wall with what each niche holds written tier by tier from the top (B books, S a stack, O an object, . nothing), a raft is a piece of ceiling hung low over what it gathers, planters carry a tree the runtime draws, props are small things on furniture that nobody bumps into. A floor marked mirror has a floor that shows what stands on it (the runtime draws that; the bake knows nothing of it). The words on the walls are the runtime's: nothing here is text.",
+  "$comment": "The five floors the lifts go to, in metres. Read by the Blender build (tools/world/build_floors.py) and by the runtime. Every floor is one room over the lobby's footprint, with the two lifts where the lobby has them (hq-layout.json, lifts): only y changes. A floor's own level is y = base + spacing * (level - 1). Exhibits are screens on a wall: (x, z) is the centre of the screen on the wall's plane, face is the way it looks. Blocks are furniture a body walks round. Sofas have a back (the side named), chairs face the way named, shelving stands against the back wall with what each niche holds written tier by tier from the top (B books, S a stack, O an object, . nothing), a raft is a piece of ceiling hung low over what it gathers, planters carry a tree the runtime draws, props are small things on furniture that nobody bumps into (one with a screen has a lit face; one with a line carries a short line of the one colour on the face named: the back of the computer, seen from the room). The office is also where the building leads out to Rick's networks, through things of the room itself: the computer on the desk (a prop), a screen let into the shelving (shelving.screen: which bays and tiers it takes, counted from the west and from the top), photographs over the bench (photos: a grid of square frames on the back wall, under a bar of light) and a plate on the same wall (plaque). `social` says which thing is which network and from how near it is within reach (the computer from two places: the room's side of the desk, and beside the chair); what each shows is the runtime's. A floor marked mirror has a floor that shows what stands on it (the runtime draws that; the bake knows nothing of it). The words on the walls are the runtime's: nothing here is text.",
   "base": 60.0,
   "spacing": 12.0,
   "room": {"west": -14.4, "east": 14.4, "back": -17.1, "front": 0.0},
@@ -127,7 +127,7 @@
       ],
       "chair": {"width": 0.52, "depth": 0.5, "seat": 0.47, "pad": 0.07, "rest": 0.64, "back": 0.96, "backDepth": 0.06, "base": 0.4},
       "chairs": [
-        {"id": "chair-desk", "x": -9.0, "z": -2.61, "facing": "-z"},
+        {"id": "chair-desk", "x": -9.3, "z": -2.61, "facing": "-z"},
         {"id": "chair-s1", "x": 2.7, "z": -4.2, "facing": "+z"},
         {"id": "chair-s2", "x": 4.5, "z": -4.2, "facing": "+z"},
         {"id": "chair-s3", "x": 6.3, "z": -4.2, "facing": "+z"},
@@ -144,7 +144,16 @@
       "shelving": {
         "x0": -10.8, "x1": 3.6, "depth": 0.45, "height": 3.6, "base": 0.9, "bays": 8, "tiers": 3,
         "upright": 0.06, "shelf": 0.05, "niche": 8, "cove": 22,
-        "holds": ["B.OB.BS.", ".BB.OB.B", "BS.BB.OB"]
+        "holds": ["B.OB.BS.", ".B..OB.B", "BS..B.OB"],
+        "screen": {"bay": 2, "bays": 2, "row": 1, "rows": 2, "width": 3.3, "height": 1.62, "recess": 0.06, "strength": 4}
+      },
+      "photos": {"x": 7.2, "centre": 2.25, "frame": 0.84, "gap": 0.18, "columns": 3, "rows": 2, "proud": 0.035, "border": 0.025, "lamp": {"rise": 0.15, "off": 0.3, "strength": 36}},
+      "plaque": {"x": 10.2, "centre": 1.62, "width": 1.2, "height": 0.72, "proud": 0.03, "lamp": {"rise": 0.2, "off": 0.22, "strength": 26}},
+      "social": {
+        "github": {"props": ["monitor", "monitor-foot", "keyboard"], "stands": [{"x": -9.3, "z": -5.25, "reach": 1.5}, {"x": -8.5, "z": -2.7, "reach": 1.3}]},
+        "youtube": {"stand": 1.6, "reach": 2.2},
+        "instagram": {"stand": 2.25, "reach": 2.2},
+        "linkedin": {"stand": 1.5, "reach": 1.7}
       },
       "planter": {"height": 0.45, "lamp": 8},
       "planters": [
@@ -154,8 +163,9 @@
         {"id": "tree-se", "x": 12.6, "z": -15.2, "size": 1.35, "tree": 4.2}
       ],
       "props": [
-        {"id": "monitor-foot", "material": "steel", "x0": -9.06, "x1": -8.94, "y0": 0.76, "y1": 0.86, "z0": -3.74, "z1": -3.66},
-        {"id": "monitor", "material": "steel", "x0": -9.33, "x1": -8.67, "y0": 0.84, "y1": 1.24, "z0": -3.715, "z1": -3.685, "screen": {"face": "+z", "strength": 5}},
+        {"id": "monitor-foot", "material": "steel", "x0": -9.36, "x1": -9.24, "y0": 0.76, "y1": 0.88, "z0": -3.74, "z1": -3.66},
+        {"id": "monitor", "material": "steel", "x0": -9.72, "x1": -8.88, "y0": 0.86, "y1": 1.33, "z0": -3.715, "z1": -3.685, "screen": {"face": "+z", "strength": 5}, "line": {"face": "-z", "width": 0.14, "y": 0.93}},
+        {"id": "keyboard", "material": "steel", "x0": -9.52, "x1": -9.08, "y0": 0.76, "y1": 0.775, "z0": -3.6, "z1": -3.47},
         {"id": "desk-book-1", "material": "plaster", "x0": -6.42, "x1": -6.1, "y0": 0.76, "y1": 0.81, "z0": -4.2, "z1": -3.96},
         {"id": "desk-book-2", "material": "steel", "x0": -6.41, "x1": -6.115, "y0": 0.81, "y1": 0.858, "z0": -4.2, "z1": -3.96},
         {"id": "desk-book-3", "material": "plaster", "x0": -6.4, "x1": -6.13, "y0": 0.858, "y1": 0.906, "z0": -4.2, "z1": -3.96}

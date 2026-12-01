@@ -79,6 +79,7 @@ export const es: Dictionary = {
     change: "Cambiar de personaje",
     controls: "Controles",
     floors: "Ir directo a un piso",
+    networks: "Redes",
     visitor: (name, character) => `${name}, como ${character}`,
   },
   controls: {
@@ -183,6 +184,7 @@ export const es: Dictionary = {
       exhibit: "Ver este proyecto",
       clip: "Reproducir este video",
       contact: "Hablar con Rick",
+      social: "Abrir",
     },
     stopFilm: "Detener el video",
     close: "Cerrar",
@@ -279,6 +281,25 @@ export const es: Dictionary = {
     intro: "Esta página es un edificio en 3D para recorrer. Todo lo que muestra está también aquí, en texto, piso por piso.",
     light: "Ver el sitio sin 3D",
     watch: "Ver el video",
+  },
+  social: {
+    networks: {
+      github: { name: "GitHub", lead: "Mira mi código.", line: "Proyectos, repositorios y experimentos.", action: "Abrir el perfil" },
+      youtube: { name: "YouTube", lead: "Mira el canal.", line: "Videos hechos en código, cuadro a cuadro.", action: "Abrir el canal" },
+      instagram: { name: "Instagram", lead: "Sigue al estudio.", line: "Proyectos entregados y trabajo en curso.", action: "Abrir el perfil" },
+      whatsapp: {
+        name: "WhatsApp",
+        lead: "Habla directo con Rick.",
+        line: "Cuenta qué necesita tu negocio. Responde él mismo.",
+        action: "Iniciar la conversación",
+      },
+      linkedin: { name: "LinkedIn", lead: "Conoce la trayectoria.", line: "Experiencia, formación y contacto profesional.", action: "Abrir el perfil" },
+    },
+    soon: "Dirección en camino",
+    newTab: "se abre en otra pestaña",
+  },
+  host: {
+    hello: (visitor) => `${visitor ? `¡Hola, ${visitor}!` : "¡Hola!"} Soy Rick. Acércate a la mesa: un proyecto empieza con una conversación.`,
   },
   sound: { label: "Sonido", on: "activado", off: "desactivado" },
   film: {

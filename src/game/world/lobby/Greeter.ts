@@ -19,6 +19,9 @@ export const GREETER_SPOT: Vec3 = [0, HQ.podium.height, HQ.reception.desk.backZ 
  */
 export const GREETING = { notice: 20, attend: 12, greet: 8.5, forget: 21 } as const;
 
+/** The distances somebody who receives visitors notices them at: the receptionist's, or another host's. */
+export type Noticing = Readonly<Record<keyof typeof GREETING, number>>;
+
 /** Of the way round to a visitor, the part her shoulders take; her neck and head take the rest. */
 const BODY_SHARE = 0.3;
 const BODY_RATE = 4;
@@ -38,7 +41,13 @@ export interface Regard {
  * Where a visitor standing at `feet` is, for somebody standing at `spot` and facing `heading`:
  * the angles her eyes turn through to meet theirs, and how much she minds.
  */
-export function regard(spot: Vec3, heading: number, feet: { x: number; y: number; z: number }, eyes = EYE_HEIGHT): Regard {
+export function regard(
+  spot: Vec3,
+  heading: number,
+  feet: { x: number; y: number; z: number },
+  eyes = EYE_HEIGHT,
+  noticing: Noticing = GREETING,
+): Regard {
   const dx = feet.x - spot[0];
   const dz = feet.z - spot[2];
   const distance = Math.hypot(dx, dz);
@@ -47,7 +56,7 @@ export function regard(spot: Vec3, heading: number, feet: { x: number; y: number
   return {
     yaw: distance < 1e-3 ? 0 : shortestAngle(heading, Math.atan2(dx, dz)),
     pitch: -Math.atan2(rise, Math.max(distance, eyes * 0.5)),
-    attention: 1 - MathUtils.smoothstep(distance, GREETING.attend, GREETING.notice),
+    attention: 1 - MathUtils.smoothstep(distance, noticing.attend, noticing.notice),
     distance,
   };
 }
@@ -59,13 +68,15 @@ export function regard(spot: Vec3, heading: number, feet: { x: number; y: number
 export class Welcome {
   private owed = true;
 
+  constructor(private readonly noticing: Noticing = GREETING) {}
+
   /** @returns true on the step the greeting is to be made */
   step(distance: number | null): boolean {
-    if (distance === null || distance > GREETING.forget) {
+    if (distance === null || distance > this.noticing.forget) {
       this.owed = true;
       return false;
     }
-    if (!this.owed || distance > GREETING.greet) return false;
+    if (!this.owed || distance > this.noticing.greet) return false;
     this.owed = false;
     return true;
   }

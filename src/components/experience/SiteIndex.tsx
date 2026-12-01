@@ -1,5 +1,6 @@
 import { CLIPS, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import { SITE } from "@/data/site";
+import { SOCIAL } from "@/data/social";
 import { FLOORS } from "@/game/world/places";
 import { DICTIONARIES } from "@/i18n";
 import { PREFIX, type Locale } from "@/i18n/config";
@@ -17,7 +18,7 @@ const two = (value: number) => String(value).padStart(2, "0");
  */
 export function SiteIndex({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale];
-  const { exhibit, contact, floors, lift, memorial, sentences, index } = words;
+  const { exhibit, contact, floors, lift, memorial, sentences, index, social } = words;
   const light = `${SITE.classicUrl}${PREFIX[locale]}`;
   const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(""))}`;
 
@@ -153,6 +154,15 @@ export function SiteIndex({ locale }: { locale: Locale }) {
                     {contact.github} ↗
                   </a>
                 </li>
+                {(["instagram", "youtube"] as const).map((id) =>
+                  SOCIAL[id] ? (
+                    <li key={id}>
+                      <a href={SOCIAL[id]} className="hq-label hq-link inline-flex min-h-11 items-center">
+                        {social.networks[id].name} ↗
+                      </a>
+                    </li>
+                  ) : null,
+                )}
               </ul>
               <h4 className="hq-label mt-8 text-smoke">{contact.delivers}</h4>
               <ul className="mt-2">

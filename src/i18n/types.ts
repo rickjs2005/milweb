@@ -1,4 +1,5 @@
 import type { CharacterId } from "@/data/characters";
+import type { NetworkId } from "@/data/social";
 import type { ShotId } from "@/game/camera/shots";
 import type { InteractionKind } from "@/game/interaction/interactables";
 import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
@@ -90,6 +91,8 @@ export interface Dictionary {
     controls: string;
     /** Over the list of stops: the lift, for whoever would rather not walk to it. */
     floors: string;
+    /** Over the list of Rick's networks: the same links the things of the office lead to. */
+    networks: string;
     /** Who is walking about, when they said what to be called: their name, and who they chose to be. */
     visitor: (name: string, character: string) => string;
   };
@@ -258,6 +261,24 @@ export interface Dictionary {
     linkedin: string;
     github: string;
     delivers: string;
+  };
+
+  /**
+   * The things that lead to Rick's networks. For each: its name (a brand's: not translated), what
+   * one does there in a few words, a line more, and what opening it is called.
+   */
+  social: {
+    networks: Record<NetworkId, { name: string; lead: string; line: string; action: string }>;
+    /** In place of the action, on a thing whose address is not known yet. */
+    soon: string;
+    /** For a screen reader, after the action: it leaves the building. */
+    newTab: string;
+  };
+
+  /** The office's host: the figure that stands for Rick. `visitor` is their name, or "". */
+  host: {
+    /** From across the room, as he waves: one short line. */
+    hello: (visitor: string) => string;
   };
 
   /** The building as a page of text (SiteIndex): what is read where the 3D is not seen. */

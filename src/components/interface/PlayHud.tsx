@@ -11,10 +11,13 @@ import { TravelOverlay } from "@/components/interface/play/TravelOverlay";
 import { TouchControls } from "@/components/interface/TouchControls";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { characterById } from "@/data/characters";
+import { OPEN_NETWORKS, socialUrl } from "@/data/social";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
 import { CHARACTER_ASSETS } from "@/game/characters/contract";
-import { bindKeyboard, bindPointerLook, type PointerLook } from "@/game/input/bindings";
+import { bindKeyboard, bindPointerLook, bindPointing, type PointerLook } from "@/game/input/bindings";
 import { playerInput } from "@/game/input/InputState";
+import { openSocial } from "@/game/interaction/open";
+import { pointing } from "@/game/interaction/pointing";
 import { playerLink } from "@/game/player/link";
 import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary } from "@/i18n/LocaleProvider";
@@ -51,7 +54,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const panelOpen = useInteraction((state) => state.panel !== null);
   const look = useRef<PointerLook | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const { menu, controls, zones, lift, floors } = useDictionary();
+  const { menu, controls, zones, lift, floors, social, contact } = useDictionary();
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
 
@@ -66,14 +69,25 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
     const element = surface.current;
     if (!element) return;
     const unbindKeys = bindKeyboard(playerInput);
-    const pointer = bindPointerLook(playerInput, element, setMouseHeld);
+    // A press on a thing that a click uses is a click on that thing, not a hold of the mouse.
+    const pointer = bindPointerLook(playerInput, element, setMouseHeld, () => pointing.hovered !== null);
+    // What leads to Rick's networks opens here, inside the visitor's own click or key. A click
+    // on a thing opens that thing; the key (and a click with the mouse held) opens what is
+    // within reach, or else what is pointed at. Nothing opens over a panel.
+    const unbindPointing = bindPointing(element, (pointedAt) => {
+      const interaction = useInteraction.getState();
+      if (interaction.panel || useWorld.getState().travel) return;
+      const thing = pointedAt ?? interaction.target ?? interaction.pointed;
+      if (thing?.kind === "social") openSocial(thing, contact.message(useSettings.getState().visitorName.trim()));
+    });
     look.current = pointer;
     return () => {
       look.current = null;
       unbindKeys();
+      unbindPointing();
       pointer.dispose();
     };
-  }, [surface]);
+  }, [surface, contact]);
 
   // A panel needs the cursor: the scene lends it the mouse, and takes it back when it closes.
   useEffect(() => {
@@ -190,6 +204,31 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                           </span>
                           <span>{stop === "ground" ? lift.ground : floors[stop].name}</span>
                         </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Rick's networks, for whoever would rather not look for the things that
+                      lead to them: the same addresses, as plain links. */}
+                  <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{menu.networks}</p>
+                  <ul className="mt-2" data-testid="networks">
+                    {OPEN_NETWORKS.map((id) => (
+                      <li key={id}>
+                        <a
+                          href={socialUrl(id, contact.message(visitorName)) ?? undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hq-link flex min-h-10 w-full items-baseline gap-3 text-left text-sm"
+                          data-testid={`network-${id}`}
+                        >
+                          <span className="w-6 shrink-0 font-mono text-xs text-signal" aria-hidden="true">
+                            ↗
+                          </span>
+                          <span>
+                            {social.networks[id].name}
+                            <span className="sr-only"> ({social.newTab})</span>
+                          </span>
+                        </a>
                       </li>
                     ))}
                   </ul>

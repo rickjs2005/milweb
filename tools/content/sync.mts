@@ -11,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "no
 import path from "node:path";
 import sharp from "sharp";
 import { LIVE_DOWN, NO_EXTERNAL, getProject } from "../../../milweb/src/data/projects";
+import { SOCIAL } from "../../../milweb/src/data/social";
 import { DELIVERABLES, LAB, PROCESS, PROFILE, TECH } from "../../../milweb/src/lib/content";
 
 const SITE_PUBLIC = path.resolve("../milweb/public");
@@ -99,12 +100,17 @@ const portfolio = {
   floors: { ...floors, media },
   office: {
     headline: PROFILE.headline ?? null,
+    role: PROFILE.role,
     subtitle: PROFILE.subtitle,
     location: PROFILE.location,
     email: PROFILE.email,
     whatsapp: PROFILE.whatsapp,
     github: PROFILE.github,
     linkedin: PROFILE.linkedin,
+    // The other networks, where the light site has an address for them: one it has not got is
+    // null here too, and whatever would lead to it stays shut. None is ever made up.
+    instagram: (SOCIAL as Record<string, string | null>).instagram ?? null,
+    youtube: (SOCIAL as Record<string, string | null>).youtube ?? null,
     avatar,
     deliverables: DELIVERABLES.map(({ title, desc }) => ({ title, description: desc })),
     process: PROCESS.map(({ n, title, desc }) => ({ n, title, description: desc })),

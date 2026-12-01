@@ -37,6 +37,9 @@ const STICK_DEAD_ZONE = 0.12;
 /** `KeyboardEvent.code` values the game uses: these must not scroll the page or type. */
 export const isGameKey = (code: string): boolean => ACTION_BY_CODE.has(code);
 
+/** True for the key that uses what is within reach. */
+export const isInteractKey = (code: string): boolean => ACTION_BY_CODE.get(code) === "interact";
+
 export class InputState {
   private readonly held = new Set<string>();
   private readonly stick = { x: 0, y: 0 };

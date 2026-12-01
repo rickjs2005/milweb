@@ -6,6 +6,7 @@ import { Color, DirectionalLight, LinearSRGBColorSpace, Object3D, PointLight, ty
 import { CASTING_SPOT } from "@/game/camera/shots";
 import { playerLink } from "@/game/player/link";
 import { HQ } from "@/game/world/layout";
+import { FLOORS } from "@/game/world/places";
 import { useExperience } from "@/store/experience";
 import { useWorld } from "@/store/world";
 import manifest from "./exterior/manifest.json";
@@ -27,6 +28,12 @@ const CASTING_SPOT_POWER = 105;
 /** The lamp that goes with the visitor on the floors and in the lifts, from over their head. */
 const COMPANION_GLOW = 30;
 const COMPANION_HEIGHT = 2.7;
+/**
+ * The lamp over whoever keeps a floor (the host of the office): where the bar of light over his
+ * desk hangs, a little towards the room, so that it falls on the side of him a visitor sees.
+ */
+const HOST_GLOW = 46;
+const HOST_LAMP = { height: 3.3, towardRoom: 1.4 };
 
 /** A faint directional light that always comes from behind the camera, aimed at the player. */
 class CameraFill {
@@ -61,6 +68,25 @@ class Companion {
   }
 }
 
+/** The floor somebody keeps, and where the lamp over them hangs. */
+const KEPT = FLOORS.find((floor) => floor.host !== null) ?? null;
+
+/**
+ * The lamp of a floor's host. Always there, like the others (a light that came and went would
+ * recompile every lit material), and dark except while the visitor is on that floor.
+ */
+class HostLamp {
+  readonly light = new PointLight(color(manifest.lightColor.light_line), 0, 0, 2);
+
+  constructor() {
+    if (KEPT?.host) this.light.position.set(KEPT.host.x, KEPT.y + HOST_LAMP.height, KEPT.host.z - HOST_LAMP.towardRoom);
+  }
+
+  update(on: boolean): void {
+    this.light.intensity = on ? HOST_GLOW : 0;
+  }
+}
+
 /** Where the casting spot aims: chest height on the mark. */
 function castingAim(): Object3D {
   const aim = new Object3D();
@@ -89,6 +115,7 @@ export function CharacterLights() {
   const [fill] = useState(() => new CameraFill());
   // Always mounted, like the casting spot: a light that came and went would recompile materials.
   const [companion] = useState(() => new Companion());
+  const [hostLamp] = useState(() => new HostLamp());
 
   const casting = phase === "select";
   const playing = phase === "playing";
@@ -97,6 +124,7 @@ export function CharacterLights() {
     fill.update(camera, playing);
     const { place, zone } = useWorld.getState();
     companion.update(playing && (place !== "ground" || zone === "lift"));
+    hostLamp.update(playing && KEPT !== null && place === KEPT.id);
   }, -1);
 
   return (
@@ -127,6 +155,7 @@ export function CharacterLights() {
       <primitive object={fill.target} />
       <primitive object={fill.light} />
       <primitive object={companion.light} />
+      <primitive object={hostLamp.light} />
     </>
   );
 }

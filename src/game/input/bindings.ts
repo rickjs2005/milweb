@@ -1,4 +1,6 @@
-import type { InputState } from "./InputState";
+import type { Interactable } from "@/game/interaction/interactables";
+import { pointing } from "@/game/interaction/pointing";
+import { isInteractKey, type InputState } from "./InputState";
 
 /** The building as a page of text (SiteIndex): while the keyboard is in it, it is a document. */
 const READING = ".hq-index";
@@ -102,11 +104,14 @@ function hold(element: Element): void {
  * stick) are left alone. The wheel zooms either way.
  *
  * @param onHeld told whenever the scene takes or loses the mouse
+ * @param claimed asked on a left press: true when the press is on something of the scene that a
+ *   click uses (see `bindPointing`), and so is neither a hold of the mouse nor a drag
  */
 export function bindPointerLook(
   input: InputState,
   surface: HTMLElement,
   onHeld: (held: boolean) => void = () => {},
+  claimed: () => boolean = () => false,
 ): PointerLook {
   let looking: number | null = null;
   let lastX = 0;
@@ -126,6 +131,7 @@ export function bindPointerLook(
     // Only the scene itself: the interface on top of it keeps its own clicks.
     if (holder || looking !== null || !(event.target instanceof HTMLCanvasElement)) return;
     if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 2) return;
+    if (event.pointerType === "mouse" && event.button === 0 && claimed()) return;
     looking = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
@@ -214,5 +220,100 @@ export function bindPointerLook(
       delete surface.dataset.looking;
       delete surface.dataset.pointer;
     },
+  };
+}
+
+/** A finger that comes up this near where it went down (CSS pixels), this soon (ms), tapped. */
+const TAP = { travel: 12, time: 350 };
+
+/**
+ * Pointing at the things of the scene that a click uses — those that lead to Rick's networks —
+ * and using them. It only reports: where a free mouse is over the scene, where a finger tapped
+ * it (`pointing`; the world's director casts the ray, once a frame, and writes back what is
+ * under it), and the moments something is to be used:
+ *
+ *   a click on a thing the mouse is over      that thing
+ *   a click with the mouse held by the scene  whatever is within reach (null)
+ *   the key that uses things                  whatever is pointed at or within reach (null)
+ *
+ * `onUse` is called inside the event itself, never later: what it does is open a tab, and a
+ * browser lets only the visitor's own gesture do that. A finger does not use a thing by tapping
+ * it — a tap could as easily be the start of a look around: it points, and the card that comes
+ * up carries the link.
+ *
+ * @returns how to unbind
+ */
+export function bindPointing(surface: HTMLElement, onUse: (pointedAt: Interactable | null) => void): () => void {
+  let heldAtPress = false;
+  let finger: { id: number; x: number; y: number; at: number } | null = null;
+
+  const toScene = (canvas: HTMLCanvasElement, clientX: number, clientY: number) => {
+    const box = canvas.getBoundingClientRect();
+    return { x: ((clientX - box.left) / box.width) * 2 - 1, y: 1 - ((clientY - box.top) / box.height) * 2 };
+  };
+  const away = () => {
+    pointing.at = null;
+    pointing.onCard = false;
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    if (document.pointerLockElement) return away();
+    const target = event.target;
+    if (target instanceof HTMLCanvasElement) {
+      pointing.at = toScene(target, event.clientX, event.clientY);
+      pointing.onCard = false;
+    } else if (target instanceof Element && target.closest("[data-social-card]")) {
+      // From the thing onto the card that says where it leads: the card stays.
+      pointing.onCard = pointing.shown !== null;
+    } else {
+      away();
+    }
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    heldAtPress = document.pointerLockElement !== null;
+    if (event.pointerType === "touch" && event.target instanceof HTMLCanvasElement) {
+      finger = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp };
+    }
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!finger || event.pointerId !== finger.id) return;
+    const { x, y, at } = finger;
+    finger = null;
+    const canvas = surface.querySelector("canvas");
+    const still = Math.hypot(event.clientX - x, event.clientY - y) <= TAP.travel;
+    if (canvas && still && event.timeStamp - at <= TAP.time) pointing.tap = toScene(canvas, event.clientX, event.clientY);
+  };
+  const onPointerCancel = (event: PointerEvent) => {
+    if (finger && event.pointerId === finger.id) finger = null;
+  };
+  const onClick = (event: MouseEvent) => {
+    if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    if ((event as PointerEvent).pointerType === "touch") return;
+    // The click that hands the mouse to the scene is not a click on anything.
+    if (heldAtPress) onUse(null);
+    else if (pointing.hovered && !document.pointerLockElement) onUse(pointing.hovered);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+    if (isInteractKey(event.code)) onUse(null);
+  };
+
+  surface.addEventListener("pointermove", onPointerMove);
+  surface.addEventListener("pointerleave", away);
+  surface.addEventListener("pointerdown", onPointerDown);
+  surface.addEventListener("pointerup", onPointerUp);
+  surface.addEventListener("pointercancel", onPointerCancel);
+  surface.addEventListener("click", onClick);
+  window.addEventListener("keydown", onKeyDown);
+  return () => {
+    surface.removeEventListener("pointermove", onPointerMove);
+    surface.removeEventListener("pointerleave", away);
+    surface.removeEventListener("pointerdown", onPointerDown);
+    surface.removeEventListener("pointerup", onPointerUp);
+    surface.removeEventListener("pointercancel", onPointerCancel);
+    surface.removeEventListener("click", onClick);
+    window.removeEventListener("keydown", onKeyDown);
+    pointing.reset();
   };
 }
