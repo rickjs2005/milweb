@@ -3,9 +3,16 @@
 An explorable 3D headquarters for MilWeb: a visitor arrives at a building at night, chooses who
 to be, walks in, is received at the desk, takes the lift and finds the studio's work on five
 floors — commercial projects, films, concept studies, experiments, and at the top an office
-where the conversation with Rick starts. It is a separate project from the website at
-milweb.com.br (called "the light site" here) and does not touch it; it reads its content from
-it.
+where the conversation with Rick starts. Since 4 Dec 2026 it **is** milweb.com.br: Rick had it
+replace the website that was there (called "the light site" in this README). That site's code
+stays in its own checkout (`../milweb`, whose history is on `main` up to c202d15, before the
+merge that brought this building in); the building still reads its content from that checkout
+(`npm run content:sync`) but no longer links to it. Its old addresses — services, cases,
+contact, the lab — redirect to the building's door in their own language (`EARLIER_PAGES` in
+`next.config.ts`); the error screen, the page for devices without WebGL 2 and the noscript note
+point to the building's own page of text instead. The studio's and Rick's identifiers in the
+structured data (`https://milweb.com.br/#milweb`, `#rick-januario`) are the ones that site
+published.
 
 **Status: the whole journey runs, in three languages.** Loading screen → character selection →
 plaza → lobby (reception, memorial) → lifts → five floors → contact. The lighting of the

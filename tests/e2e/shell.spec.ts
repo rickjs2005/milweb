@@ -10,8 +10,8 @@ test.describe("application shell", () => {
     await waitForPhase(page, "unsupported");
     const fallback = page.getByTestId("static-fallback");
     await expect(fallback).toBeVisible();
-    await expect(fallback.getByTestId("fallback-open")).toHaveAttribute("href", "https://milweb.com.br");
-    await expect(fallback.getByTestId("fallback-open")).toContainText(/site leve/i);
+    await expect(fallback.getByTestId("fallback-open")).toHaveAttribute("href", "#texto");
+    await expect(fallback.getByTestId("fallback-open")).toContainText(/em texto/i);
     // Under the message, everything the building would have shown, as a page of text — once.
     const index = fallback.getByTestId("site-index");
     await expect(index.getByRole("heading", { level: 1 })).toHaveText("Sede MilWeb");

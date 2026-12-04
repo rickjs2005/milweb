@@ -40,13 +40,14 @@ export const EXTRAS: readonly Extra[] = [
     title: "MilWeb",
     year: null,
     tagline: {
-      pt: "O site da própria MilWeb · portfólio freelancer full-stack",
-      en: "MilWeb's own site · full-stack freelance portfolio",
-      es: "El sitio de la propia MilWeb · portafolio freelance full-stack",
+      pt: "O site anterior da MilWeb · portfólio freelancer full-stack",
+      en: "MilWeb's previous site · full-stack freelance portfolio",
+      es: "El sitio anterior de MilWeb · portafolio freelance full-stack",
     },
     summary: null,
     stack: ["Next.js", "TypeScript", "Tailwind", "GSAP"],
-    live: "https://milweb.com.br",
+    // The site this building replaced at milweb.com.br on 4 Dec 2026: shown by its pictures, no longer live.
+    live: null,
     picture: null,
     status: OWN,
     unofficial: false,

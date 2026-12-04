@@ -2,12 +2,10 @@ import type { Dictionary } from "./types";
 
 // Said on the loading screen and again on the screens after it: written once.
 const tag = "MW — Sede / 001";
-const lightSite = "Site leve";
 
 export const pt: Dictionary = {
   loading: {
     tag,
-    lightSite,
     languages: "Idioma",
     loading: "Carregando a sede",
     ready: "A sede está pronta",
@@ -19,11 +17,10 @@ export const pt: Dictionary = {
     done: "Tudo no lugar. Pode entrar.",
     enter: "Entrar",
     progress: "Carregamento da sede",
-    slow: "Este navegador está desenhando sem a placa de vídeo: a sede vai andar devagar. No site leve o mesmo trabalho abre na hora.",
+    slow: "Este navegador está desenhando sem a placa de vídeo: a sede vai andar devagar. Tudo o que ela mostra está também na versão em texto.",
   },
   noscript: {
-    before: "A sede da MilWeb é um prédio 3D interativo e precisa de JavaScript para funcionar. O mesmo estúdio está a um clique em",
-    after: ".",
+    text: "A sede da MilWeb é um prédio 3D interativo e precisa de JavaScript para funcionar. Tudo o que ela mostra está nesta página, em texto.",
   },
   meta: {
     title: "Sede MilWeb — o portfólio 3D de Rick Januário",
@@ -33,7 +30,6 @@ export const pt: Dictionary = {
   brand: {
     place: "Sede",
     tag,
-    lightSite,
   },
   scene: {
     label: "Vista 3D em tempo real da sede da MilWeb",
@@ -162,8 +158,8 @@ export const pt: Dictionary = {
   },
   fallback: {
     message:
-      "Este navegador não consegue desenhar o prédio em 3D: o WebGL 2 está desligado ou não existe neste aparelho. Todo o trabalho do estúdio está no site leve.",
-    open: "Abrir o site leve",
+      "Este navegador não consegue desenhar o prédio em 3D: o WebGL 2 está desligado ou não existe neste aparelho. Todo o trabalho do estúdio está aqui embaixo, em texto.",
+    open: "Ler em texto",
     tip: "Dica — ative a aceleração de hardware e recarregue",
   },
   notFound: {
@@ -277,7 +273,6 @@ export const pt: Dictionary = {
     result: "O que foi entregue",
     stack: "Tecnologia",
     visit: "Abrir o site",
-    caseStudy: "Ver o caso completo no site leve",
     concept: "Estudo de conceito, não oficial: feito por conta própria, sem vínculo com os donos da marca.",
     client: (name) => `Cliente: ${name}`,
     unnamedClient: "Trabalho para cliente",
@@ -361,7 +356,6 @@ export const pt: Dictionary = {
   index: {
     title: "O que há no prédio",
     intro: "Esta página é um prédio em 3D para percorrer. Tudo o que ele mostra está também aqui, em texto, andar por andar.",
-    light: "Ver o site sem 3D",
     watch: "Assistir ao vídeo",
     name: "Sede MilWeb",
     founder: "Fundador da MilWeb",

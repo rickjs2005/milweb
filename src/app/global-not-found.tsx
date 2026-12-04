@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { SITE } from "@/data/site";
 import { DICTIONARIES } from "@/i18n";
 import { DEFAULT_LOCALE, HTML_LANG, LOCALES, PREFIX } from "@/i18n/config";
 import { FONT_CLASS } from "@/lib/fonts";
@@ -19,7 +18,7 @@ import "./globals.css";
  * root layout per language and none above them, so no layout wraps this page. It writes its own
  * document, with the styles and the typefaces every other page gets from its layout.
  */
-const { notFound: words, brand, index } = DICTIONARIES[DEFAULT_LOCALE];
+const { notFound: words, index } = DICTIONARIES[DEFAULT_LOCALE];
 const OTHER_LOCALES = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 
 export const metadata: Metadata = {
@@ -47,9 +46,6 @@ export default function GlobalNotFound() {
               <Link href="/" className="hq-action">
                 {words.back}
               </Link>
-              <a href={SITE.classicUrl} className="hq-label hq-link">
-                {brand.lightSite} ↗
-              </a>
             </div>
 
             {/* The same message for whoever arrived in English or in Spanish. */}

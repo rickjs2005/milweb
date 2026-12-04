@@ -26,7 +26,6 @@ export interface Dictionary {
   loading: {
     /** The small technical tag under the wordmark. */
     tag: string;
-    lightSite: string;
     languages: string;
     loading: string;
     ready: string;
@@ -39,10 +38,10 @@ export interface Dictionary {
     enter: string;
     /** Accessible name of the progress bar. */
     progress: string;
-    /** Said when the browser is drawing without the graphics card, with the way to the light site. */
+    /** Said when the browser is drawing without the graphics card, with the way to the text version. */
     slow: string;
   };
-  noscript: { before: string; after: string };
+  noscript: { text: string };
   meta: { title: string; description: string };
 
   /** How the place signs every screen after the loading. */
@@ -51,8 +50,6 @@ export interface Dictionary {
     place: string;
     /** The small technical tag in a corner. */
     tag: string;
-    /** The way out to the light site, the studio without the 3D. */
-    lightSite: string;
   };
 
   /** The 3D picture itself. */
@@ -248,7 +245,6 @@ export interface Dictionary {
     result: string;
     stack: string;
     visit: string;
-    caseStudy: string;
     /** Said of every piece in the sketch room. */
     concept: string;
     client: (name: string) => string;
@@ -360,8 +356,6 @@ export interface Dictionary {
   index: {
     title: string;
     intro: string;
-    /** The link to the conventional site. */
-    light: string;
     /** The link to a film's own file. */
     watch: string;
     /** The building's name, as the page's one heading. */

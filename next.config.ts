@@ -23,6 +23,28 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/**
+ * The pages of the earlier site at milweb.com.br, which this building replaced on 4 Dec 2026 (Rick:
+ * "yes", to the headquarters taking the address). What they said — services, cases, contact, the
+ * lab — is inside the building now, so an old link or a search result lands at its door, in its
+ * own language, instead of on a 404. Portuguese was at the root there too; English and Spanish
+ * had the same prefixes, so `/en` and `/es` themselves stay what they are.
+ */
+const EARLIER_PAGES = [
+  "catalogo-whatsapp",
+  "contact",
+  "criacao-de-sites",
+  "diagnostico",
+  "lab",
+  "landing-pages",
+  "loja-virtual",
+  "profile",
+  "services",
+  "sistemas-sob-medida",
+  "studio",
+  "work",
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -76,6 +98,14 @@ const nextConfig: NextConfig = {
         has: [{ type: "query", key: "v" }],
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+    ];
+  },
+  async redirects() {
+    return [
+      ...EARLIER_PAGES.map((page) => ({ source: `/${page}/:rest*`, destination: "/", permanent: true })),
+      { source: "/pt/:rest*", destination: "/", permanent: true },
+      { source: "/en/:rest+", destination: "/en", permanent: true },
+      { source: "/es/:rest+", destination: "/es", permanent: true },
     ];
   },
 };

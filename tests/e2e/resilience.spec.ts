@@ -15,7 +15,8 @@ test.describe("when things go wrong", () => {
     await expect(error).toBeVisible();
     await expect(error).toHaveAttribute("data-error-kind", "asset");
     await expect(error.getByText("Não foi possível carregar o modelo do prédio.")).toBeVisible();
-    await expect(error.getByRole("link", { name: /site leve/i })).toHaveAttribute("href", "https://milweb.com.br");
+    await expect(error.getByTestId("error-index")).toHaveText("Versão em texto");
+    await expect(error.getByTestId("error-index")).toHaveAttribute("href", "#texto");
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.getByTestId("retry")).toBeFocused();
 

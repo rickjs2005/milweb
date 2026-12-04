@@ -37,10 +37,7 @@ export function llmsText(): string {
   if (OFFICE.headline) out.push(OFFICE.headline[locale]);
   out.push("");
   out.push(index.intro);
-  out.push(
-    `Versões: [Português](${here(PREFIX.pt || "/")}) · [English](${here(PREFIX.en)}) · [Español](${here(PREFIX.es)}). ${index.light}: [milweb.com.br](${SITE.classicUrl}).`,
-    "",
-  );
+  out.push(`Versões: [Português](${here(PREFIX.pt || "/")}) · [English](${here(PREFIX.en)}) · [Español](${here(PREFIX.es)}).`, "");
 
   out.push(`## ${floors.office.name}`, "");
   out.push(`- [${contact.whatsapp}](https://wa.me/${OFFICE.whatsapp})`);
@@ -66,7 +63,7 @@ export function llmsText(): string {
   }
 
   const piece = (work: Work) => {
-    const address = workAddress(work, locale);
+    const address = workAddress(work);
     const name = address ? `[${label(work.title)}](${address})` : label(work.title);
     const facts = [work.status?.[locale], work.year ? String(work.year) : null, work.stack.join(", ")].filter(Boolean).join(" · ");
     const concept = work.unofficial ? ` (${walls.concept})` : "";

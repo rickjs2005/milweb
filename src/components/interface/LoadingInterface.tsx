@@ -3,7 +3,6 @@
 import type { RefObject } from "react";
 import { BuildingTrace } from "@/components/interface/loading/BuildingTrace";
 import { SoundToggle } from "@/components/interface/SoundToggle";
-import { SITE } from "@/data/site";
 import { LOCALE_COOKIE, LOCALES, PREFIX, type Locale } from "@/i18n/config";
 import { describeActivity } from "@/i18n";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
@@ -65,13 +64,6 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
             ))}
           </nav>
           <SoundToggle />
-          <a
-            href={`${SITE.classicUrl}${PREFIX[locale]}`}
-            className="hq-label hq-link inline-flex min-h-11 items-center"
-            data-testid="light-site"
-          >
-            {words.lightSite} ↗
-          </a>
           {/* Everything the building shows, as text, over this screen: no need to wait for it. */}
           <a
             href={`#${TEXT_INDEX_ID}`}
@@ -97,8 +89,15 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
           {slow && (
             <p className="mb-4 max-w-sm text-xs leading-relaxed text-ash" data-testid="slow-notice">
               {words.slow}{" "}
-              <a href={`${SITE.classicUrl}${PREFIX[locale]}`} className="text-signal underline underline-offset-4">
-                {words.lightSite} ↗
+              <a
+                href={`#${TEXT_INDEX_ID}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  openTextIndex();
+                }}
+                className="text-signal underline underline-offset-4"
+              >
+                {index.open}
               </a>
             </p>
           )}

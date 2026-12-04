@@ -21,11 +21,11 @@ const LONGEST_TASK = PROD ? 150 : 165;
 test.describe("what the server sends", () => {
   test("a page before it is a scene: the whole building is in the HTML, in each language", async ({ request }) => {
     const pages = [
-      ["/", "Ver o site sem 3D", "O que há no prédio", "Sede MilWeb"],
-      ["/en", "See the site without 3D", "What is in the building", "MilWeb Headquarters"],
-      ["/es", "Ver el sitio sin 3D", "Qué hay en el edificio", "Sede MilWeb"],
+      ["/", "O que há no prédio", "Sede MilWeb"],
+      ["/en", "What is in the building", "MilWeb Headquarters"],
+      ["/es", "Qué hay en el edificio", "Sede MilWeb"],
     ] as const;
-    for (const [path, light, title, name] of pages) {
+    for (const [path, title, name] of pages) {
       const response = await request.get(path);
       expect(response.ok(), path).toBe(true);
       const html = await response.text();
@@ -35,7 +35,6 @@ test.describe("what the server sends", () => {
       // Whoever searches for him finds his name in the title.
       expect(html, path).toMatch(/<title>[^<]*Rick Januário[^<]*<\/title>/);
       expect(html, path).toContain('hrefLang="x-default"');
-      expect(html, path).toContain(light);
       expect(html, path).toContain(title);
       for (const work of ["Kavita Drones", "TERRAL", "InkVision", "Lumen", "Akatsuki"]) expect(html, `${path} ${work}`).toContain(work);
       expect(html.match(/data-floor="/g), path).toHaveLength(5);
@@ -57,9 +56,10 @@ test.describe("what the server sends", () => {
     // Read, not seen: a pixel, clipped.
     expect((await index.boundingBox())!.width).toBeLessThanOrEqual(1);
     // A link that has the focus is never invisible: the page comes up over the scene.
-    await index.getByTestId("index-light").focus();
+    const link = index.getByRole("link").first();
+    await link.focus();
     await expect.poll(async () => (await index.boundingBox())!.width).toBeGreaterThan(300);
-    await expect(index.getByTestId("index-light")).toBeInViewport();
+    await expect(link).toBeInViewport();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await expect.poll(async () => (await index.boundingBox())!.width).toBeLessThanOrEqual(1);
   });

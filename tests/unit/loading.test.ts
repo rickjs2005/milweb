@@ -95,7 +95,7 @@ describe("the three languages", () => {
     }
     // No decorative English in the Portuguese or the Spanish version.
     for (const locale of ["pt", "es"] as const) {
-      for (const key of ["loading", "ready", "done", "raising", "compiling", "reflecting", "lightSite"] as const) {
+      for (const key of ["loading", "ready", "done", "raising", "compiling", "reflecting"] as const) {
         expect(DICTIONARIES[locale].loading[key], `${locale}.${key}`).not.toBe(DICTIONARIES.en.loading[key]);
       }
     }

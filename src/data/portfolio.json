@@ -2402,9 +2402,9 @@
         "note": null,
         "metric": null,
         "tagline": {
-          "pt": "O site da própria MilWeb · portfólio freelancer full-stack",
-          "en": "MilWeb's own site · full-stack freelance portfolio",
-          "es": "El sitio de la propia MilWeb · portafolio freelance full-stack"
+          "pt": "O site anterior da MilWeb · portfólio freelancer full-stack",
+          "en": "MilWeb's previous site · full-stack freelance portfolio",
+          "es": "El sitio anterior de MilWeb · portafolio freelance full-stack"
         },
         "summary": null,
         "problem": null,
@@ -2415,7 +2415,7 @@
           "Tailwind",
           "GSAP"
         ],
-        "live": "https://milweb.com.br",
+        "live": null,
         "image": "/portfolio/milweb.webp",
         "highlights": [],
         "gallery": [],

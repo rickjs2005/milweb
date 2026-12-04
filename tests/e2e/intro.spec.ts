@@ -66,15 +66,16 @@ test.describe("the loading screen", () => {
 
   test("says everything in the language of the address", async ({ page }) => {
     const expected = [
-      { path: "/", lang: "pt-BR", ready: "A sede está pronta", enter: "Entrar", light: "https://milweb.com.br", progress: "Carregamento da sede" },
-      { path: "/en", lang: "en", ready: "The headquarters is ready", enter: "Enter", light: "https://milweb.com.br/en", progress: "Loading the headquarters" },
-      { path: "/es", lang: "es", ready: "La sede está lista", enter: "Entrar", light: "https://milweb.com.br/es", progress: "Carga de la sede" },
+      { path: "/", lang: "pt-BR", ready: "A sede está pronta", enter: "Entrar", progress: "Carregamento da sede" },
+      { path: "/en", lang: "en", ready: "The headquarters is ready", enter: "Enter", progress: "Loading the headquarters" },
+      { path: "/es", lang: "es", ready: "La sede está lista", enter: "Entrar", progress: "Carga de la sede" },
     ];
     for (const version of expected) {
       await page.goto(version.path);
       await expect(page.locator("html")).toHaveAttribute("lang", version.lang);
       await expect(page.getByRole("progressbar", { name: version.progress })).toBeAttached();
-      await expect(page.getByTestId("light-site")).toHaveAttribute("href", version.light);
+      // The building is milweb.com.br: there is no other site to leave for.
+      await expect(page.getByTestId("light-site")).toHaveCount(0);
       await waitForPhase(page, "ready");
       await expect(page.getByTestId("loading-state")).toHaveText(version.ready);
       await expect(page.getByTestId("enter")).toHaveText(new RegExp(`^${version.enter}`));
@@ -119,7 +120,7 @@ test.describe("the loading screen", () => {
       await page.goto(path);
       await waitForPhase(page, "ready");
       const viewport = page.viewportSize()!;
-      for (const id of ["enter", "loading-percent", "loading-state", "loading-picture", "light-site", "locale-switch", "open-index"]) {
+      for (const id of ["enter", "loading-percent", "loading-state", "loading-picture", "locale-switch", "open-index"]) {
         const box = (await page.getByTestId(id).boundingBox())!;
         expect(box.x, `${path} ${id}`).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, `${path} ${id}`).toBeLessThanOrEqual(viewport.width + 0.5);

@@ -5,7 +5,7 @@ import { SOCIAL } from "@/data/social";
 import { FLOORS } from "@/game/world/places";
 import { MusicCredit } from "@/components/interface/MusicCredit";
 import { DICTIONARIES } from "@/i18n";
-import { PREFIX, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -21,7 +21,6 @@ const two = (value: number) => String(value).padStart(2, "0");
 export function SiteIndex({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale];
   const { exhibit, contact, floors, lift, memorial, sentences, index, social, lounge } = words;
-  const light = `${SITE.classicUrl}${PREFIX[locale]}`;
   const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(""))}`;
 
   const piece = (work: Work) => (
@@ -62,11 +61,6 @@ export function SiteIndex({ locale }: { locale: Locale }) {
             {exhibit.visit} ↗
           </a>
         )}
-        {work.page && (
-          <a href={`${light}/work/${work.slug}`} className="hq-label hq-link inline-flex min-h-11 items-center">
-            {exhibit.caseStudy} ↗
-          </a>
-        )}
       </p>
     </li>
   );
@@ -80,11 +74,6 @@ export function SiteIndex({ locale }: { locale: Locale }) {
       </p>
       <p className="mt-4 text-lg leading-relaxed">{words.meta.description}</p>
       <p className="mt-3 leading-relaxed">{index.intro}</p>
-      <p className="mt-6">
-        <a href={light} className="hq-action" data-testid="index-light">
-          {index.light} <span aria-hidden="true">↗</span>
-        </a>
-      </p>
 
       <h2 className="hq-label mt-12 text-smoke">{index.title}</h2>
 

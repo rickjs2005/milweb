@@ -11,8 +11,12 @@ export const SITE = {
   studio: "MilWeb",
   /** Whose work the building shows. A name is not translated. */
   person: "Rick Januário",
-  /** The conventional website: the non-3D way to browse the same studio. */
-  classicUrl: "https://milweb.com.br",
+  /**
+   * The studio's address. Since 4 Dec 2026 it is this building itself: Rick had it replace the
+   * earlier site at milweb.com.br. The studio's and Rick's identifiers in the structured data stay
+   * the ones that site published (`${home}/#milweb`), so a search engine keeps one studio.
+   */
+  home: "https://milweb.com.br",
   /** This site's own address, or null while it has none. */
   url,
 } as const;

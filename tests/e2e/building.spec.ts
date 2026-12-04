@@ -245,7 +245,8 @@ test.describe("inside the building", () => {
     await expect(piece).toBeVisible();
     await expect(piece.locator("[data-slug]")).toHaveAttribute("data-slug", "terral");
     await expect(piece.getByRole("heading", { level: 2 })).toHaveText("TERRAL");
-    await expect(page.getByTestId("exhibit-case")).toHaveAttribute("href", /\/work\/terral$/);
+    // The building is milweb.com.br: the case is the panel itself, with no page elsewhere to send to.
+    await expect(page.getByTestId("exhibit-case")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(piece).toHaveCount(0);
 
@@ -555,7 +556,7 @@ test.describe("inside the building, in another language", () => {
     await expect(prompt(page)).toContainText("See this project");
     await page.keyboard.press("KeyE");
     await expect(page.getByTestId("exhibit-panel")).toContainText("unofficial concept study");
-    await expect(page.getByTestId("exhibit-case")).toHaveAttribute("href", /\/en\/work\//);
+    await expect(page.getByTestId("exhibit-case")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

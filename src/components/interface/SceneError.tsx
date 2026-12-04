@@ -2,13 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { SITE } from "@/data/site";
-import { PREFIX } from "@/i18n/config";
-import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { useDictionary } from "@/i18n/LocaleProvider";
+import { openTextIndex, TEXT_INDEX_ID } from "@/lib/text-index";
 import { useExperience } from "@/store/experience";
 
 /**
- * Recoverable failure: says what happened, offers a retry and the non-3D way out. The game
+ * Recoverable failure: says what happened, offers a retry and the building as text. The game
  * reports a kind and a code; the sentences for them are said here, in the page's language.
  */
 export function SceneError() {
@@ -16,8 +15,7 @@ export function SceneError() {
   const error = useExperience((state) => state.error);
   const retry = useExperience((state) => state.retry);
   const retryButton = useRef<HTMLButtonElement>(null);
-  const { error: words, brand } = useDictionary();
-  const locale = useLocale();
+  const { error: words, brand, index } = useDictionary();
 
   const visible = phase === "error" && error !== null;
 
@@ -60,8 +58,16 @@ export function SceneError() {
           >
             {words.retry}
           </button>
-          <a href={`${SITE.classicUrl}${PREFIX[locale]}`} className="hq-label hq-link">
-            {brand.lightSite} ↗
+          <a
+            href={`#${TEXT_INDEX_ID}`}
+            onClick={(event) => {
+              event.preventDefault();
+              openTextIndex();
+            }}
+            className="hq-label hq-link"
+            data-testid="error-index"
+          >
+            {index.open}
           </a>
         </div>
       </div>

@@ -5,16 +5,15 @@ import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES, PREFIX, type Locale } from "@/i18n/config";
 
 /**
- * The studio, under the same name the light site gives it in its own structured data
- * (milweb/src/lib/inline-scripts.ts: `${SITE_URL}/#milweb`). Two sites that call the studio by
- * one identifier describe one studio, not two that look alike.
+ * The studio, under the identifier the earlier site at this address gave it in its structured
+ * data (`${SITE_URL}/#milweb`): what search engines already know of it stays one studio.
  */
-export const ORG_ID = `${SITE.classicUrl}/#milweb`;
+export const ORG_ID = `${SITE.home}/#milweb`;
 
-/** Rick, anchored on the studio's own address, so the light site can point at the same node. */
-export const PERSON_ID = `${SITE.classicUrl}/#rick-januario`;
+/** Rick, anchored on the studio's own address, as the earlier site had him. */
+export const PERSON_ID = `${SITE.home}/#rick-januario`;
 
-/** How the light site spells him in its structured data: the same person, without the accent. */
+/** How the earlier site spelt him in its structured data: the same person, without the accent. */
 const ALTERNATE_NAME = "Rick Januario";
 
 /** A technology counts as something he knows about once it is in this many of his projects. */
@@ -37,17 +36,15 @@ export function knownTechnologies(): string[] {
   return known.filter((name) => !known.some((other) => other !== name && name.startsWith(`${other} `)));
 }
 
-/** Where a piece is seen: live where it is, else its case on the light site, else nowhere. */
-export function workAddress(work: Work, locale: Locale): string | null {
-  if (work.live) return work.live;
-  if (work.page) return `${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`;
-  return null;
+/** Where a piece is seen: live where it is, else nowhere (it is shown in the building). */
+export function workAddress(work: Work): string | null {
+  return work.live ?? null;
 }
 
 /**
  * What the page is about, as data: the studio, the person, this site and this page, and the
  * pieces of the projects floor (the work a client hires him for; the sketch room's studies of
- * other people's brands stay out of it). Only what the page shows and the light site states:
+ * other people's brands stay out of it). Only what the page shows and the portfolio states:
  * no rating, no price, no review, no street address — the studio works remotely and has none.
  * The site's own address goes in only once it has one (NEXT_PUBLIC_SITE_URL).
  */
@@ -61,7 +58,7 @@ export function structuredData(locale: Locale): string {
     "@type": "ProfessionalService",
     "@id": ORG_ID,
     name: SITE.studio,
-    url: SITE.classicUrl,
+    url: SITE.home,
     founder: { "@id": PERSON_ID },
     ...(SOCIAL.instagram ? { sameAs: [SOCIAL.instagram] } : {}),
   };
@@ -106,7 +103,7 @@ export function structuredData(locale: Locale): string {
       name: words.floors.projects.name,
       numberOfItems: works.length,
       itemListElement: works.map((work, at) => {
-        const address = workAddress(work, locale);
+        const address = workAddress(work);
         return {
           "@type": "ListItem",
           position: at + 1,

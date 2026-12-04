@@ -229,7 +229,7 @@ test.describe("the sketch room", () => {
     await page.getByTestId("exhibit-frame-0").click();
     await expect(hud(page)).toHaveAttribute("data-screen", "0", { timeout: 6_000 });
     await expect(page.getByTestId("exhibit-highlights").locator("li")).toHaveCount(4);
-    await expect(page.getByTestId("exhibit-case")).toHaveAttribute("href", /\/work\/akatsuki$/);
+    await expect(page.getByTestId("exhibit-case")).toHaveCount(0);
 
     // Closed, the room is the visitor's again: they walk on, and the screen goes back to its own.
     await page.keyboard.press("Escape");

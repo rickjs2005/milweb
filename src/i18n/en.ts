@@ -2,12 +2,10 @@ import type { Dictionary } from "./types";
 
 // Said on the loading screen and again on the screens after it: written once.
 const tag = "MW — HQ / 001";
-const lightSite = "Light site";
 
 export const en: Dictionary = {
   loading: {
     tag,
-    lightSite,
     languages: "Language",
     loading: "Loading the headquarters",
     ready: "The headquarters is ready",
@@ -19,11 +17,10 @@ export const en: Dictionary = {
     done: "Everything is in place. Come in.",
     enter: "Enter",
     progress: "Loading the headquarters",
-    slow: "This browser is drawing without the graphics card: the headquarters will run slowly. The light site shows the same work at once.",
+    slow: "This browser is drawing without the graphics card: the headquarters will run slowly. Everything it shows is also in the text version.",
   },
   noscript: {
-    before: "MilWeb Headquarters is an interactive 3D building and needs JavaScript to run. The same studio is one click away at",
-    after: ".",
+    text: "MilWeb Headquarters is an interactive 3D building and needs JavaScript to run. Everything it shows is on this page, as text.",
   },
   meta: {
     title: "MilWeb Headquarters — Rick Januário's 3D portfolio",
@@ -33,7 +30,6 @@ export const en: Dictionary = {
   brand: {
     place: "Headquarters",
     tag,
-    lightSite,
   },
   scene: {
     label: "Real-time 3D view of the MilWeb headquarters",
@@ -162,8 +158,8 @@ export const en: Dictionary = {
   },
   fallback: {
     message:
-      "This browser cannot draw the 3D building: WebGL 2 is switched off or unavailable on this device. The studio’s work is all on the light site.",
-    open: "Open the light site",
+      "This browser cannot draw the 3D building: WebGL 2 is switched off or unavailable on this device. All of the studio’s work is right below, as text.",
+    open: "Read it as text",
     tip: "Tip — enable hardware acceleration and reload",
   },
   notFound: {
@@ -275,7 +271,6 @@ export const en: Dictionary = {
     result: "What was delivered",
     stack: "Technology",
     visit: "Open the site",
-    caseStudy: "Read the full case on the light site",
     concept: "An unofficial concept study: self-initiated, not affiliated with the brand's owners.",
     client: (name) => `Client: ${name}`,
     unnamedClient: "Client work",
@@ -310,7 +305,6 @@ export const en: Dictionary = {
   index: {
     title: "What is in the building",
     intro: "This page is a 3D building to walk through. Everything it shows is also here as text, floor by floor.",
-    light: "See the site without 3D",
     watch: "Watch the film",
     name: "MilWeb Headquarters",
     founder: "Founder of MilWeb",

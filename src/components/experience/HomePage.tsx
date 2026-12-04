@@ -9,7 +9,6 @@ import type { Metadata } from "next";
 /** The one page there is, in one of its three languages. */
 export function HomePage({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale].noscript;
-  const light = `${SITE.classicUrl}${PREFIX[locale]}`;
   return (
     <>
       <Experience locale={locale}>
@@ -24,13 +23,7 @@ export function HomePage({ locale }: { locale: Locale }) {
           }
         </style>
         <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-ink p-6">
-          <p className="max-w-xl text-ash">
-            {words.before}{" "}
-            <a className="text-signal underline" href={light}>
-              milweb.com.br
-            </a>
-            {words.after}
-          </p>
+          <p className="max-w-xl text-ash">{words.text}</p>
         </div>
       </noscript>
     </>

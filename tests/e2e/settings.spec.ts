@@ -53,19 +53,22 @@ test.describe("graphics quality", () => {
   });
 });
 
-test.describe("leaving the 3D experience", () => {
-  test("the light site is one link away from the first screen, and it is alive", async ({ page, request }) => {
-    await page.goto("/");
-    const link = page.getByTestId("loading-screen").getByTestId("light-site");
-    await expect(link).toHaveAttribute("href", "https://milweb.com.br");
-
-    let status: number;
-    try {
-      status = (await request.get("https://milweb.com.br", { timeout: 20_000, maxRedirects: 5 })).status();
-    } catch {
-      test.skip(true, "No network access to milweb.com.br from this machine.");
-      return;
+test.describe("the earlier site's addresses", () => {
+  test("land at the building's door, in their own language", async ({ request }) => {
+    const moved = [
+      ["/work/terral", "/"],
+      ["/criacao-de-sites", "/"],
+      ["/contact", "/"],
+      ["/pt/work/terral", "/"],
+      ["/en/work/terral", "/en"],
+      ["/es/services", "/es"],
+    ] as const;
+    for (const [from, to] of moved) {
+      const response = await request.get(from, { maxRedirects: 0 });
+      expect(response.status(), from).toBe(308);
+      expect(new URL(response.headers().location!, "http://x").pathname, from).toBe(to);
     }
-    expect(status).toBeLessThan(400);
+    // The building's own pages are not moved.
+    for (const path of ["/", "/en", "/es", "/llms.txt"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   });
 });

@@ -2,12 +2,10 @@ import type { Dictionary } from "./types";
 
 // Said on the loading screen and again on the screens after it: written once.
 const tag = "MW — Sede / 001";
-const lightSite = "Sitio ligero";
 
 export const es: Dictionary = {
   loading: {
     tag,
-    lightSite,
     languages: "Idioma",
     loading: "Cargando la sede",
     ready: "La sede está lista",
@@ -19,11 +17,10 @@ export const es: Dictionary = {
     done: "Todo en su lugar. Puedes entrar.",
     enter: "Entrar",
     progress: "Carga de la sede",
-    slow: "Este navegador está dibujando sin la tarjeta gráfica: la sede irá lenta. En el sitio ligero el mismo trabajo abre al instante.",
+    slow: "Este navegador está dibujando sin la tarjeta gráfica: la sede irá lenta. Todo lo que muestra está también en la versión en texto.",
   },
   noscript: {
-    before: "La sede de MilWeb es un edificio 3D interactivo y necesita JavaScript para funcionar. El mismo estudio está a un clic en",
-    after: ".",
+    text: "La sede de MilWeb es un edificio 3D interactivo y necesita JavaScript para funcionar. Todo lo que muestra está en esta página, en texto.",
   },
   meta: {
     title: "Sede MilWeb — el portafolio 3D de Rick Januário",
@@ -33,7 +30,6 @@ export const es: Dictionary = {
   brand: {
     place: "Sede",
     tag,
-    lightSite,
   },
   scene: {
     label: "Vista 3D en tiempo real de la sede de MilWeb",
@@ -162,8 +158,8 @@ export const es: Dictionary = {
   },
   fallback: {
     message:
-      "Este navegador no puede dibujar el edificio en 3D: WebGL 2 está desactivado o no está disponible en este dispositivo. Todo el trabajo del estudio está en el sitio ligero.",
-    open: "Abrir el sitio ligero",
+      "Este navegador no puede dibujar el edificio en 3D: WebGL 2 está desactivado o no está disponible en este dispositivo. Todo el trabajo del estudio está aquí abajo, en texto.",
+    open: "Leer en texto",
     tip: "Consejo — activa la aceleración por hardware y recarga",
   },
   notFound: {
@@ -277,7 +273,6 @@ export const es: Dictionary = {
     result: "Lo que se entregó",
     stack: "Tecnología",
     visit: "Abrir el sitio",
-    caseStudy: "Ver el caso completo en el sitio ligero",
     concept: "Estudio de concepto no oficial: hecho por cuenta propia, sin vínculo con los dueños de la marca.",
     client: (name) => `Cliente: ${name}`,
     unnamedClient: "Trabajo para cliente",
@@ -312,7 +307,6 @@ export const es: Dictionary = {
   index: {
     title: "Qué hay en el edificio",
     intro: "Esta página es un edificio en 3D para recorrer. Todo lo que muestra está también aquí, en texto, piso por piso.",
-    light: "Ver el sitio sin 3D",
     watch: "Ver el video",
     name: "Sede MilWeb",
     founder: "Fundador de MilWeb",

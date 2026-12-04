@@ -8,7 +8,6 @@ import { SOCIAL } from "@/data/social";
 import type { Interactable } from "@/game/interaction/interactables";
 import { isSentenceId } from "@/game/world/lobby/sentences";
 import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
-import { PREFIX } from "@/i18n/config";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { SITE } from "@/data/site";
 import { useInteraction } from "@/store/interaction";
@@ -361,17 +360,6 @@ function SketchSheet({ work, index, whatsapp, room }: { work: Work; index: numbe
               {exhibit.visit} <span aria-hidden="true">↗</span>
             </a>
           )}
-          {work.page && (
-            <a
-              href={`${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hq-label hq-link inline-flex min-h-11 items-center"
-              data-testid="exhibit-case"
-            >
-              {exhibit.caseStudy} ↗
-            </a>
-          )}
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="exhibit-quote">
             {exhibit.quote} ↗
           </a>
@@ -571,17 +559,6 @@ function ExhibitPanel({ target }: { target: Interactable }) {
         </ul>
 
         <div className="mt-8 flex flex-col items-start gap-1 pb-2">
-          {work.page && (
-            <a
-              href={`${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hq-label hq-link inline-flex min-h-11 items-center"
-              data-testid="exhibit-case"
-            >
-              {exhibit.caseStudy} ↗
-            </a>
-          )}
           {/* And again for whoever read to the end. */}
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="exhibit-quote-end">
             {exhibit.quote} ↗

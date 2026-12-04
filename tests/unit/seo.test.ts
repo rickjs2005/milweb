@@ -64,7 +64,7 @@ describe("the page as data (schema.org)", () => {
       const studio = nodeOf(graph, "ProfessionalService")!;
       // The light site: `${SITE_URL}/#milweb` (milweb/src/lib/inline-scripts.ts).
       expect(ORG_ID).toBe("https://milweb.com.br/#milweb");
-      expect(studio).toMatchObject({ "@id": ORG_ID, name: "MilWeb", url: SITE.classicUrl, founder: { "@id": PERSON_ID } });
+      expect(studio).toMatchObject({ "@id": ORG_ID, name: "MilWeb", url: SITE.home, founder: { "@id": PERSON_ID } });
       if (SOCIAL.instagram) expect(studio.sameAs).toEqual([SOCIAL.instagram]);
 
       const person = nodeOf(graph, "Person")!;
@@ -113,7 +113,7 @@ describe("the page as data (schema.org)", () => {
           description: work.tagline[locale],
           creator: { "@id": PERSON_ID },
         });
-        expect(entry.item.url ?? null).toBe(workAddress(work, locale));
+        expect(entry.item.url ?? null).toBe(workAddress(work));
       });
     }
   });
@@ -133,13 +133,11 @@ describe("the building as a page of text", () => {
       // Who, what and where, first.
       expect(html).toContain(OFFICE.role[locale]);
       expect(html).toContain(words.index.founder);
-      expect(html).toContain(words.index.light);
-      expect(html).toContain(`href="${SITE.classicUrl}${PREFIX[locale]}"`);
+      // The building is milweb.com.br now: no way out to an earlier site, and no case page there.
+      expect(html).not.toContain(`href="${SITE.home}`);
       for (const floor of ["projects", "sketches", "lab"] as const) {
         for (const work of worksOf(floor)) {
-          // Its case on the light site, where the light site has one.
-          if (work.page) expect(html, `${locale} ${work.slug}`).toContain(`/work/${work.slug}"`);
-          else expect(html, `${locale} ${work.slug}`).not.toContain(`/work/${work.slug}"`);
+          expect(html, `${locale} ${work.slug}`).not.toContain(`/work/${work.slug}"`);
           // What the light site wrote of it, or — for a piece it has no page for — what its repository says.
           for (const said of [work.problem, work.result, work.summary])
             if (said) expect(html, `${locale} ${work.slug}`).toContain(said[locale]);
@@ -194,7 +192,7 @@ describe("/llms.txt", () => {
     for (const floor of ["projects", "lab", "sketches"] as const) {
       for (const work of worksOf(floor)) {
         expect(text, work.slug).toContain(work.title.replace(/([[\]])/g, "\\$1"));
-        const address = workAddress(work, "pt");
+        const address = workAddress(work);
         if (address) expect(text, work.slug).toContain(`](${address})`);
       }
     }
