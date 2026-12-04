@@ -370,6 +370,7 @@ export const es: Dictionary = {
     },
   },
   sound: { label: "Sonido", on: "activado", off: "desactivado" },
+  music: { label: "Música", on: "activada", off: "desactivada", credit: "Música:" },
   lab: {
     core: "Experimental Core",
   },

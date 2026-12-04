@@ -26,6 +26,13 @@ export type Surface = "wet-stone" | "stone" | "cabin";
 /** The size of the space a sound is made in: how long it rings. */
 export type Space = "open" | "porch" | "hall" | "room" | "cabin" | "cinema";
 
+/**
+ * Whether a space is inside the building: where the music is heard (4 Dec 2026, Rick: "a music
+ * when you go into the building, calm and relaxing"). On the plaza and under the portal the air
+ * belongs to the city; through the doors, the music comes in.
+ */
+export const indoors = (space: Space): boolean => space !== "open" && space !== "porch";
+
 export interface SoundScene {
   /** For tools and tests: which scene this is. */
   readonly key: string;

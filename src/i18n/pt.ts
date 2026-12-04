@@ -370,6 +370,7 @@ export const pt: Dictionary = {
     close: "Voltar ao prédio",
   },
   sound: { label: "Som", on: "ligado", off: "desligado" },
+  music: { label: "Música", on: "ligada", off: "desligada", credit: "Música:" },
   lab: {
     core: "Experimental Core",
   },

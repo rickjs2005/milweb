@@ -3,6 +3,7 @@ import { SITE } from "@/data/site";
 import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
 import { SOCIAL } from "@/data/social";
 import { FLOORS } from "@/game/world/places";
+import { MusicCredit } from "@/components/interface/MusicCredit";
 import { DICTIONARIES } from "@/i18n";
 import { PREFIX, type Locale } from "@/i18n/config";
 
@@ -239,6 +240,8 @@ export function SiteIndex({ locale }: { locale: Locale }) {
           )}
         </section>
       ))}
+
+      <MusicCredit label={words.music.credit} className="mt-12 border-t border-line pt-6 text-xs text-smoke" testId="index-music" />
     </article>
   );
 }

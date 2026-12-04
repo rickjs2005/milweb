@@ -99,6 +99,59 @@ test.describe("the building's sound", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays the music inside the building, not on the plaza", async ({ page }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    // The recording's element is made by the engine and never put in the page: count it here.
+    await page.addInitScript(() => {
+      const made: HTMLAudioElement[] = [];
+      (window as unknown as { __music: HTMLAudioElement[] }).__music = made;
+      const Native = window.Audio;
+      window.Audio = function (src?: string) {
+        const element = src === undefined ? new Native() : new Native(src);
+        made.push(element);
+        return element;
+      } as unknown as typeof Audio;
+    });
+    const music = () =>
+      page.evaluate(() =>
+        (window as unknown as { __music: HTMLAudioElement[] }).__music.map((element) => ({
+          src: new URL(element.src, location.href).pathname,
+          paused: element.paused,
+          time: element.currentTime,
+        })),
+      );
+
+    await enterSelection(page);
+    test.skip(await rendersInSoftware(page), SOFTWARE);
+    await startPlaying(page);
+    await expect(hud(page)).toHaveAttribute("data-soundscape", "ground:plaza");
+    // On the plaza the city has the air: the recording is ready (made inside the gesture), not playing.
+    await expect(hud(page)).toHaveAttribute("data-music", "silent");
+    const outside = await music();
+    expect(outside).toHaveLength(1);
+    expect(outside[0]!.src).toBe("/audio/music/late-night-radio.m4a");
+    expect(outside[0]!.paused).toBe(true);
+
+    // Up the stairs, under the portal (still the city's), through the doors: the music starts, and plays on.
+    expect((await walkTo(page, { x: 0, z: 3 }, { run: true })).reached).toBe(true);
+    await expect(hud(page)).toHaveAttribute("data-music", "silent");
+    expect((await walkTo(page, { x: 0, z: -8 }, { run: true })).reached).toBe(true);
+    await expect(hud(page)).toHaveAttribute("data-soundscape", "ground:reception");
+    await expect(hud(page)).toHaveAttribute("data-music", "playing");
+    const first = (await music())[0]!.time;
+    await page.waitForTimeout(1500);
+    expect((await music())[0]!.time).toBeGreaterThan(first + 1);
+    // Its credit is under its switch, in the menu.
+    await page.getByTestId("menu-toggle").click();
+    await expect(page.getByTestId("menu-panel").getByTestId("music-credit")).toContainText("Late Night Radio");
+    await page.getByTestId("menu-panel").getByTestId("music-toggle").click();
+    await expect(hud(page)).toHaveAttribute("data-music", "silent");
+    await page.getByTestId("menu-panel").getByTestId("music-toggle").click();
+    await expect(hud(page)).toHaveAttribute("data-music", "playing");
+    expect(errors).toEqual([]);
+  });
+
   test("goes up with the lift: the cabin, then the floor's own air", async ({ page }) => {
     test.slow();
     const errors = trackErrors(page);

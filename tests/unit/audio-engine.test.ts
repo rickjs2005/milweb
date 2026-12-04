@@ -99,14 +99,79 @@ class FakeContext {
   }
 }
 
-function rig() {
+/** A media element as far as the engine uses one: a film, or the music's recording. */
+class FakeMedia {
+  paused = true;
+  muted = false;
+  volume = 1;
+  plays = 0;
+  private readonly handlers = new Map<string, Set<() => void>>();
+  constructor(init: Partial<Pick<FakeMedia, "muted" | "volume" | "refusals">> = {}) {
+    Object.assign(this, init);
+  }
+  /** How many plays it refuses yet, as a phone does one asked outside a gesture. */
+  refusals = 0;
+  play(): Promise<void> {
+    this.plays += 1;
+    if (this.refusals > 0) {
+      this.refusals -= 1;
+      return Promise.reject(new Error("NotAllowedError"));
+    }
+    this.paused = false;
+    this.emit("play");
+    return Promise.resolve();
+  }
+  pause(): void {
+    this.paused = true;
+    this.emit("pause");
+  }
+  /** Mutes or unmutes it, as a poster does when the visitor stops at it or walks on. */
+  mute(muted: boolean): void {
+    this.muted = muted;
+    this.emit("volumechange");
+  }
+  addEventListener(name: string, handler: () => void): void {
+    if (!this.handlers.has(name)) this.handlers.set(name, new Set());
+    this.handlers.get(name)!.add(handler);
+  }
+  removeEventListener(name: string, handler: () => void): void {
+    this.handlers.get(name)?.delete(handler);
+  }
+  removeAttribute(): void {}
+  load(): void {}
+  get listening(): number {
+    return [...this.handlers.values()].reduce((sum, set) => sum + set.size, 0);
+  }
+  private emit(name: string): void {
+    for (const handler of this.handlers.get(name) ?? []) handler();
+  }
+}
+
+const asMedia = (media: FakeMedia) => media as unknown as HTMLMediaElement;
+
+/**
+ * @param music the recording's address, or null (the default) for a building without music
+ * @param refusals how many plays each recording refuses before it gives in
+ */
+function rig(music: string | null = null, refusals = 0) {
   const contexts: FakeContext[] = [];
-  const engine = new AudioEngine(() => {
-    const context = new FakeContext();
-    contexts.push(context);
-    return context as unknown as AudioContext;
-  });
-  return { engine, contexts, context: () => contexts.at(-1)! };
+  const tracks: FakeMedia[] = [];
+  const engine = new AudioEngine(
+    () => {
+      const context = new FakeContext();
+      contexts.push(context);
+      return context as unknown as AudioContext;
+    },
+    {
+      src: music,
+      createTrack: () => {
+        const track = new FakeMedia({ refusals });
+        tracks.push(track);
+        return asMedia(track);
+      },
+    },
+  );
+  return { engine, contexts, context: () => contexts.at(-1)!, tracks };
 }
 
 describe("the sound engine", () => {
@@ -251,15 +316,187 @@ describe("the sound engine", () => {
 
   it("takes a film's sound into its own, and lets it go", () => {
     const { engine, context } = rig();
-    const video = { volume: 0.7 } as HTMLMediaElement;
+    const video = new FakeMedia({ volume: 0.7 });
     // Before the gesture there is nothing to route into: the film plays as any video does.
-    expect(() => engine.routeFilm(video)()).not.toThrow();
+    expect(() => engine.routeFilm(asMedia(video))()).not.toThrow();
     engine.unlock();
-    const release = engine.routeFilm(video);
+    const release = engine.routeFilm(asMedia(video));
     expect(context().made.film).toBe(1);
     expect(video.volume).toBe(1);
+    expect(video.listening).toBeGreaterThan(0);
     release();
     expect(context().disconnections).toBe(1);
+    expect(video.listening).toBe(0);
+  });
+
+  describe("the music", () => {
+    const SRC = "/audio/music/test.m4a";
+    const PLAZA = sceneFor("ground", "plaza");
+    const LOBBY = sceneFor("ground", "reception");
+
+    it("is not there, and nothing is fetched, while none has been chosen", () => {
+      const { engine, tracks } = rig(null);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      expect(tracks).toHaveLength(0);
+      expect(engine.musicPlaying).toBe(false);
+    });
+
+    it("starts inside the visitor's gesture, and not before", () => {
+      const { engine, tracks, context } = rig(SRC);
+      engine.setScene(LOBBY);
+      expect(tracks).toHaveLength(0);
+      engine.unlock();
+      expect(tracks).toHaveLength(1);
+      expect(tracks[0]!.plays).toBe(1);
+      expect(engine.musicPlaying).toBe(true);
+      // Through the graph: the same master, switch and limiter as everything else.
+      expect(context().made.film).toBe(1);
+      // A later gesture neither makes a second recording nor starts it again.
+      engine.unlock();
+      expect(tracks).toHaveLength(1);
+      expect(tracks[0]!.plays).toBe(1);
+    });
+
+    it("waits on the plaza, and comes in through the doors", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(PLAZA);
+      engine.unlock();
+      // Made and blessed inside the gesture, in silence: played and taken back at once.
+      expect(tracks).toHaveLength(1);
+      const track = tracks[0]!;
+      expect(track.plays).toBe(1);
+      expect(engine.musicPlaying).toBe(false);
+      // Only once: the gestures of a walk do not play it again.
+      engine.unlock();
+      expect(track.plays).toBe(1);
+      // Under the portal it is still the city's air.
+      engine.setScene(sceneFor("ground", "portal", 0, 1));
+      expect(engine.musicPlaying).toBe(false);
+      // In the lobby, with no gesture of its own: the music starts.
+      engine.setScene(LOBBY);
+      expect(engine.musicPlaying).toBe(true);
+      // Upstairs and in a lift it plays on; nothing starts it again.
+      engine.setScene(sceneFor("lab", "lab"));
+      engine.setScene(sceneFor("office", "lift"));
+      expect(track.plays).toBe(2);
+      // Back out on the plaza it fades and stops; in again, it picks up.
+      engine.setScene(PLAZA);
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(true);
+      engine.setScene(LOBBY);
+      expect(track.paused).toBe(false);
+      expect(tracks).toHaveLength(1);
+    });
+
+    it("gets another chance at the next gesture when a phone refuses it", () => {
+      const { engine, tracks } = rig(SRC, 2);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      // Refused twice: by the first play, and by the gesture's own try straight after it.
+      expect(engine.musicPlaying).toBe(false);
+      engine.unlock();
+      expect(engine.musicPlaying).toBe(true);
+      expect(tracks).toHaveLength(1);
+    });
+
+    it("waits for a switched-off music, and fetches nothing for it", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(LOBBY);
+      engine.setMusicEnabled(false);
+      engine.unlock();
+      expect(tracks).toHaveLength(0);
+      engine.setMusicEnabled(true);
+      expect(tracks).toHaveLength(1);
+      expect(engine.musicPlaying).toBe(true);
+    });
+
+    it("stops with its own switch, with the sound's and with a hidden tab, and comes back", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      const track = tracks[0]!;
+
+      engine.setMusicEnabled(false);
+      // It fades first; the file stops a moment later.
+      expect(track.paused).toBe(false);
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(true);
+      engine.setMusicEnabled(true);
+      expect(track.paused).toBe(false);
+
+      engine.setEnabled(false);
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(true);
+      engine.setEnabled(true);
+      expect(track.paused).toBe(false);
+
+      engine.setHidden(true);
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(true);
+      engine.setHidden(false);
+      expect(track.paused).toBe(false);
+      expect(tracks).toHaveLength(1);
+    });
+
+    it("is not stopped by a switch flicked off and on again before it has faded", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      engine.setMusicEnabled(false);
+      vi.advanceTimersByTime(500);
+      engine.setMusicEnabled(true);
+      vi.advanceTimersByTime(3000);
+      expect(tracks[0]!.paused).toBe(false);
+    });
+
+    it("steps aside for the big screen's film", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      engine.duck(true);
+      vi.advanceTimersByTime(1600);
+      expect(tracks[0]!.paused).toBe(true);
+      engine.duck(false);
+      expect(tracks[0]!.paused).toBe(false);
+    });
+
+    it("steps aside for a poster's film only while it is heard", () => {
+      const { engine, tracks } = rig(SRC);
+      engine.setScene(sceneFor("media", null));
+      engine.unlock();
+      const track = tracks[0]!;
+      // A poster's film is fetched muted and plays so until it is up on the poster.
+      const poster = new FakeMedia({ muted: true });
+      const release = engine.routeFilm(asMedia(poster));
+      void poster.play();
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(false);
+      // Up, and heard: the music goes.
+      poster.mute(false);
+      vi.advanceTimersByTime(1600);
+      expect(track.paused).toBe(true);
+      // The visitor walks on: muted, then let go. The music comes back.
+      poster.mute(true);
+      expect(track.paused).toBe(false);
+      poster.mute(false);
+      release();
+      expect(track.paused).toBe(false);
+    });
+
+    it("is stopped and let go of when the sound closes", () => {
+      const { engine, tracks, contexts } = rig(SRC);
+      engine.setScene(LOBBY);
+      engine.unlock();
+      engine.dispose();
+      expect(tracks[0]!.paused).toBe(true);
+      expect(engine.musicPlaying).toBe(false);
+      // Opened again, it makes a new recording for the new context.
+      engine.unlock();
+      expect(contexts).toHaveLength(2);
+      expect(tracks).toHaveLength(2);
+      expect(tracks[1]!.paused).toBe(false);
+    });
   });
 
   it("can be closed and opened again", () => {

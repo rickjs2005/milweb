@@ -382,6 +382,15 @@ export interface Dictionary {
     off: string;
   };
 
+  /** The switch for the music alone, and the line that credits the recording. */
+  music: {
+    label: string;
+    on: string;
+    off: string;
+    /** Before the recording's title and author, e.g. "Music:". */
+    credit: string;
+  };
+
   /** The Research Lab: its core's name (a name: the same in every language). */
   lab: {
     core: string;

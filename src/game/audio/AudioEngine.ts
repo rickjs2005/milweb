@@ -1,4 +1,5 @@
-import { LAYERS, SILENCE, type Layer, type SoundScene, type Space } from "./soundscape";
+import { MUSIC } from "@/data/music";
+import { indoors, LAYERS, SILENCE, type Layer, type SoundScene, type Space } from "./soundscape";
 import type { Gait } from "./steps";
 import {
   arrival,
@@ -55,7 +56,24 @@ export const TRIM = {
   arrival: 0.29,
   /** A film of the media floor: as its makers mixed it, less a little. */
   film: 0.7,
+  /**
+   * The music, under the building. "Late Night Radio" measures -13.2 LUFS as recorded; at this
+   * gain about -29: ten decibels over the air of a room, a few under a footstep's peak.
+   */
+  music: 0.16,
 } as const;
+
+/** How the music comes in and goes, as time constants in seconds: in slowly, out quickly. */
+const MUSIC_FADE = { in: 1.6, out: 0.25 } as const;
+/** Gone this long, the music's file stops too: nothing plays unheard. */
+const MUSIC_PAUSE_AFTER = 1500;
+
+interface Track {
+  element: HTMLMediaElement;
+  source: MediaElementAudioSourceNode;
+  /** Played once inside a gesture: a phone lets it start later without one. */
+  blessed: boolean;
+}
 
 type RoomName = "hall" | "room" | "cabin";
 
@@ -93,6 +111,9 @@ interface Graph {
   effects: GainNode;
   ui: GainNode;
   film: GainNode;
+  music: GainNode;
+  /** The music's recording and its way into the graph, from the first gesture that could want it. */
+  track: Track | null;
   layers: Record<Layer, GainNode>;
   /** Takes the top off the city when something stands between it and the listener. */
   cityTone: BiquadFilterNode;
@@ -114,6 +135,23 @@ const browserContext: ContextFactory = () => {
     return new window.AudioContext();
   }
 };
+
+/** Makes the element the music streams through, or says there is none to be had. */
+export type TrackFactory = (src: string) => HTMLMediaElement | null;
+
+const browserTrack: TrackFactory = (src) => {
+  if (typeof Audio === "undefined") return null;
+  const element = new Audio();
+  element.loop = true;
+  element.preload = "auto";
+  element.src = src;
+  return element;
+};
+
+/** A film that can be heard right now: playing, and not muted. */
+const heard = (video: HTMLMediaElement) => !video.paused && !video.muted;
+/** What a film element says when it starts, stops or is muted. */
+const FILM_EVENTS = ["play", "pause", "ended", "volumechange", "emptied"] as const;
 
 const whenIdle = (work: () => void): void => {
   if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
@@ -145,12 +183,24 @@ export class AudioEngine {
   /** No audio to be had, or it failed: the engine does nothing from then on. */
   private dead = false;
   private readonly listeners = new Set<() => void>();
+  /** The visitor's switch for the music alone (the sound's switch silences it too). */
+  private musicOn = true;
+  /** The films whose sound comes through the building's graph: while one is heard, the music waits. */
+  private readonly films = new Set<HTMLMediaElement>();
+  private filmHeard = false;
+  private musicPause: ReturnType<typeof setTimeout> | null = null;
 
   /** How many feet have landed, whether or not they could be heard. Tests and tools read it. */
   steps = 0;
 
-  /** @param createContext how to make the audio context: the browser's own, unless a test says otherwise */
-  constructor(private readonly createContext: ContextFactory = browserContext) {}
+  /**
+   * @param createContext how to make the audio context: the browser's own, unless a test says otherwise
+   * @param music the recording to play (data/music.ts), and how to make the element it streams through
+   */
+  constructor(
+    private readonly createContext: ContextFactory = browserContext,
+    private readonly music: { src: string | null; createTrack: TrackFactory } = { src: MUSIC?.src ?? null, createTrack: browserTrack },
+  ) {}
 
   get state(): AudioState {
     if (!this.enabled) return "off";
@@ -160,6 +210,12 @@ export class AudioEngine {
   /** The scene being heard: for the HUD. */
   get sceneKey(): string {
     return this.scene.key;
+  }
+
+  /** Whether the music is playing (it may still be fading in or out): for the HUD and tests. */
+  get musicPlaying(): boolean {
+    const element = this.graph?.track?.element;
+    return element !== undefined && !element.paused;
   }
 
   /** Calls `listener` whenever `state` may have changed. @returns how to stop listening */
@@ -183,6 +239,7 @@ export class AudioEngine {
       const graph = this.graph;
       this.graph = null;
       this.motor = null;
+      if (graph) this.dropTrack(graph);
       void graph?.context.close().catch(() => {});
       this.announce();
     }
@@ -200,6 +257,18 @@ export class AudioEngine {
     this.announce();
   }
 
+  /**
+   * The visitor's switch for the music. Turning it on is a gesture too: the recording may start
+   * inside it, as a phone asks.
+   */
+  setMusicEnabled(enabled: boolean): void {
+    if (this.musicOn === enabled) return;
+    this.musicOn = enabled;
+    const graph = this.graph;
+    if (graph) this.safely(() => this.applyMusic(graph));
+    this.announce();
+  }
+
   /** A hidden tab is silent. */
   setHidden(hidden: boolean): void {
     if (this.hidden === hidden) return;
@@ -209,14 +278,20 @@ export class AudioEngine {
 
   /**
    * To be called from inside a gesture of the visitor's (a click, a key): browsers start audio
-   * for nothing less. Safe to call on every gesture: once the sound is running it does nothing.
+   * for nothing less. Safe to call on every gesture: once the sound is running it does no more
+   * than see that the music is ready to start (primeMusic).
    */
   unlock(): void {
     if (!this.enabled || this.dead) return;
-    if (this.graph?.context.state === "running") return;
+    const running = this.graph;
+    if (running?.context.state === "running") {
+      this.safely(() => this.primeMusic(running));
+      return;
+    }
     this.safely(() => {
       if (!this.graph) this.graph = this.build();
       this.settle();
+      if (this.graph) this.primeMusic(this.graph);
     });
   }
 
@@ -254,6 +329,8 @@ export class AudioEngine {
     const effects = bus(master);
     const ui = bus(master, TRIM.ui);
     const film = bus(master, TRIM.film);
+    // Silent until the music is wanted: it fades in from nothing.
+    const music = bus(master, 0);
 
     const bank = createNoiseBank(context);
     const cityTone = context.createBiquadFilter();
@@ -269,7 +346,7 @@ export class AudioEngine {
       roomBed(context, layers.room, bank),
       humBed(context, layers.hum),
     ];
-    const graph: Graph = { context, master, ambience, effects, ui, film, layers, cityTone, sends: null, bank, beds };
+    const graph: Graph = { context, master, ambience, effects, ui, film, music, track: null, layers, cityTone, sends: null, bank, beds };
     this.nextCar = 0;
 
     // The rooms are the expensive part to make (seconds of noise, and a transform of each): not
@@ -305,9 +382,11 @@ export class AudioEngine {
       void context.resume().catch(() => {});
       master.gain.setTargetAtTime(0.9, context.currentTime, 0.12);
       this.applyScene(graph);
+      this.applyMusic(graph);
       return;
     }
     master.gain.setTargetAtTime(0, context.currentTime, 0.06);
+    this.applyMusic(graph);
     this.stopMotor();
     // Off, or out of sight: stop the clock too, so the tab costs nothing. If the visitor came
     // back in the meantime, start it again.
@@ -329,9 +408,15 @@ export class AudioEngine {
       scene.muffle !== this.scene.muffle ||
       LAYERS.some((layer) => scene.levels[layer] !== this.scene.levels[layer]);
     if (!changed) return;
+    const wasIndoors = indoors(this.scene.space);
     this.scene = scene;
     const graph = this.graph;
-    if (graph) this.safely(() => this.applyScene(graph));
+    if (graph)
+      this.safely(() => {
+        this.applyScene(graph);
+        // Through the doors the music comes in; back out on the plaza it leaves the air to the city.
+        if (indoors(scene.space) !== wasIndoors) this.applyMusic(graph);
+      });
   }
 
   private applyScene(graph: Graph): void {
@@ -357,8 +442,95 @@ export class AudioEngine {
     if (this.ducked === ducked) return;
     this.ducked = ducked;
     const graph = this.graph;
-    if (graph) this.safely(() => this.applyScene(graph));
+    if (graph)
+      this.safely(() => {
+        this.applyScene(graph);
+        this.applyMusic(graph);
+      });
   }
+
+  /** Whether the music should be heard right now: inside the building, and never over a film. */
+  private get musicWanted(): boolean {
+    return this.music.src !== null && this.musicOn && this.audible && indoors(this.scene.space) && !this.ducked && !this.filmHeard;
+  }
+
+  private makeTrack(graph: Graph, src: string): Track | null {
+    const element = this.music.createTrack(src);
+    if (!element) return null;
+    const source = graph.context.createMediaElementSource(element);
+    source.connect(graph.music);
+    graph.track = { element, source, blessed: false };
+    return graph.track;
+  }
+
+  /**
+   * Inside a gesture of the visitor's. A phone starts a recording only inside one, and the music
+   * starts later — when the visitor walks in — so the gesture is where its element is made and
+   * blessed: played and taken back at once, in silence. Should a phone refuse it all the same,
+   * every gesture after is another chance.
+   */
+  private primeMusic(graph: Graph): void {
+    const { src } = this.music;
+    if (src === null || !this.musicOn || !this.audible) return;
+    const track = graph.track ?? this.makeTrack(graph, src);
+    if (!track || !track.element.paused) return;
+    if (this.musicWanted) {
+      void track.element.play().catch(() => {});
+    } else if (!track.blessed) {
+      const started = track.element.play();
+      track.element.pause();
+      void started.catch(() => {});
+    }
+    track.blessed = true;
+  }
+
+  /** Brings the music in line with what is wanted: fades it in or out, and stops the file once it is out. */
+  private applyMusic(graph: Graph): void {
+    const { src } = this.music;
+    if (src === null) return;
+    const wanted = this.musicWanted;
+    const track = graph.track ?? (wanted ? this.makeTrack(graph, src) : null);
+    if (!track) return;
+    if (this.musicPause !== null) clearTimeout(this.musicPause);
+    this.musicPause = null;
+    const now = graph.context.currentTime;
+    if (wanted) {
+      graph.music.gain.setTargetAtTime(TRIM.music, now, MUSIC_FADE.in);
+      if (track.element.paused) void track.element.play().catch(() => {});
+      return;
+    }
+    graph.music.gain.setTargetAtTime(0, now, MUSIC_FADE.out);
+    this.musicPause = setTimeout(() => {
+      this.musicPause = null;
+      if (!this.musicWanted && this.graph === graph) track.element.pause();
+    }, MUSIC_PAUSE_AFTER);
+  }
+
+  /** Stops the music's file and lets it go with the graph it played into. */
+  private dropTrack(graph: Graph): void {
+    if (this.musicPause !== null) clearTimeout(this.musicPause);
+    this.musicPause = null;
+    const track = graph.track;
+    graph.track = null;
+    if (!track) return;
+    try {
+      track.element.pause();
+      track.element.removeAttribute("src");
+      track.element.load();
+      track.source.disconnect();
+    } catch {
+      // Already gone with its context.
+    }
+  }
+
+  /** A film's sound started, stopped or was muted: the music steps aside for it, or comes back. */
+  private readonly onFilm = (): void => {
+    const now = [...this.films].some(heard);
+    if (now === this.filmHeard) return;
+    this.filmHeard = now;
+    const graph = this.graph;
+    if (graph) this.safely(() => this.applyMusic(graph));
+  };
 
   private get live(): Graph | null {
     return !this.dead && this.graph && this.state === "running" ? this.graph : null;
@@ -507,14 +679,23 @@ export class AudioEngine {
   routeFilm(video: HTMLMediaElement): () => void {
     const graph = this.graph;
     if (!graph || this.dead) return () => {};
-    let source: MediaElementAudioSourceNode | null = null;
+    // Typed so: it is set inside the callback, which the compiler does not follow.
+    let source = null as MediaElementAudioSourceNode | null;
     this.safely(() => {
       source = graph.context.createMediaElementSource(video);
       source.connect(graph.film);
       // From here on how loud the film is belongs to the graph (a phone ignores `volume` anyway).
       video.volume = 1;
     });
+    if (!source) return () => {};
+    // While it is heard, the music waits.
+    this.films.add(video);
+    for (const name of FILM_EVENTS) video.addEventListener(name, this.onFilm);
+    this.onFilm();
     return () => {
+      for (const name of FILM_EVENTS) video.removeEventListener(name, this.onFilm);
+      this.films.delete(video);
+      this.onFilm();
       try {
         source?.disconnect();
       } catch {
@@ -552,6 +733,7 @@ export class AudioEngine {
     this.graph = null;
     this.motor = null;
     if (!graph) return;
+    this.dropTrack(graph);
     try {
       for (const bed of graph.beds) bed.stop(graph.context.currentTime);
     } catch {

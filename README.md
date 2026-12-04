@@ -294,9 +294,21 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   the wind outside, and next to silence past the glass; a room's own air on each floor; a foot
   for every foot that lands, on wet stone, stone or a cabin's floor; the doors, from the side
   they are on, letting the street in while they stand open; the lift's machine; one tuned note
-  for whatever answers (each stop of the lift has its own, rising to the office). No music.
+  for whatever answers (each stop of the lift has its own, rising to the office).
   It starts with the visitor's first gesture, has a switch in every corner menu and on the
   loading screen (key M), remembers the choice, and stops when the tab is hidden.
+- **Music**: "Late Night Radio" by Kevin MacLeod (CC BY 4.0, credited under its switch and in the
+  text version), chosen on 4 Dec 2026 for Rick's "a music when you go into the building, calm and
+  relaxing" (`data/music.ts`; the file is `public/audio/music/late-night-radio.m4a`, the original
+  MP3 less its trailing silence, AAC 128 kb/s, 4.3 MB). It is heard inside the building only: on
+  the plaza and under the portal the air is the city's, and through the doors the music comes in
+  (`indoors` in `soundscape.ts`). Its element is made inside the visitor's first gesture and
+  played and paused there in silence, so a phone lets it start later without one; a refused start
+  is tried again at the next gesture. It streams through the same master as the rest, fades in
+  slowly and out quickly, steps aside while any film is heard (the big screen's or a poster's), has
+  its own switch in the corner menu, remembers the choice, and stops its file when it is not heard.
+  Level: the recording measures -13.2 LUFS; `TRIM.music` 0.16 puts it near -29. The HUD reports
+  `data-music` (playing or silent) for the end-to-end suite.
 - **The building as a page of text**: the server writes every floor, every piece of work, the
   lounge's questions and answers and how to reach Rick into the HTML of each language
   (`SiteIndex`), under one heading and a first line that says who he is. A screen reader and a

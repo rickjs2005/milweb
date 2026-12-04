@@ -16,6 +16,8 @@ interface SettingsState {
   visitorName: string;
   /** Whether the building may make a sound; persisted. On until the visitor says otherwise. */
   sound: boolean;
+  /** Whether the music plays (under the sound's switch, which silences it too); persisted. */
+  music: boolean;
   /** What is actually running after detection and automatic step-downs; not persisted. */
   activeTier: QualityTier | null;
   /** One-visit override from `?quality=`; not persisted. */
@@ -26,6 +28,7 @@ interface SettingsState {
   /** Takes what is being typed: cleaned and cut as it goes. */
   setVisitorName: (name: string) => void;
   setSound: (sound: boolean) => void;
+  setMusic: (music: boolean) => void;
   setActiveTier: (tier: QualityTier) => void;
   setTierOverride: (tier: QualityTier | null) => void;
 }
@@ -39,6 +42,7 @@ export const useSettings = create<SettingsState>()(
       character: DEFAULT_CHARACTER,
       visitorName: "",
       sound: true,
+      music: true,
       activeTier: null,
       tierOverride: null,
 
@@ -46,6 +50,7 @@ export const useSettings = create<SettingsState>()(
       setCharacter: (character) => set({ character }),
       setVisitorName: (name) => set({ visitorName: typedVisitorName(name) }),
       setSound: (sound) => set({ sound }),
+      setMusic: (music) => set({ music }),
       setActiveTier: (activeTier) => set({ activeTier }),
       setTierOverride: (tierOverride) => set({ tierOverride }),
     }),
@@ -58,6 +63,7 @@ export const useSettings = create<SettingsState>()(
         character: state.character,
         visitorName: cleanVisitorName(state.visitorName),
         sound: state.sound,
+        music: state.music,
       }),
       // Stored values come from an older build or from someone's dev tools: trust nothing.
       merge: (persisted, current) => {
@@ -70,6 +76,7 @@ export const useSettings = create<SettingsState>()(
           character: isCharacterId(saved.character) ? saved.character : current.character,
           visitorName: cleanVisitorName(saved.visitorName),
           sound: typeof saved.sound === "boolean" ? saved.sound : current.sound,
+          music: typeof saved.music === "boolean" ? saved.music : current.music,
         };
       },
     },

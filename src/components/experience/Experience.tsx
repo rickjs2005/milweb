@@ -40,6 +40,7 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
   const entranceOpen = useWorld((state) => state.entranceOpen);
   const surface = useRef<HTMLElement>(null);
   const sound = useSettings((state) => state.sound);
+  const music = useSettings((state) => state.music);
   const audioState = useSyncExternalStore(
     audio.subscribe,
     () => audio.state,
@@ -51,6 +52,9 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
   useEffect(() => {
     audio.setEnabled(sound);
   }, [sound]);
+  useEffect(() => {
+    audio.setMusicEnabled(music);
+  }, [music]);
   useEffect(() => {
     const onVisibility = () => audio.setHidden(document.hidden);
     const onSwitch = (target: EventTarget | null) => target instanceof Element && target.closest('[data-testid="sound-toggle"]') !== null;

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CornerMenu } from "@/components/interface/CornerMenu";
 import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
 import { InteractPrompt } from "@/components/interface/play/InteractPrompt";
+import { MusicToggle } from "@/components/interface/MusicToggle";
 import { SoundToggle } from "@/components/interface/SoundToggle";
 import { audio } from "@/game/audio/AudioEngine";
 import { Panels } from "@/components/interface/play/Panels";
@@ -121,8 +122,9 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.heading = heading.toFixed(2);
       // yaw, pitch, distance from the character, distance asked for.
       element.dataset.camera = [cameraYaw, cameraPitch, cameraDistance, cameraWanted].map((value) => value.toFixed(3)).join(",");
-      // What is being heard, and how many feet have landed since the page opened.
+      // What is being heard, whether the music is playing, and how many feet have landed since the page opened.
       element.dataset.soundscape = audio.sceneKey;
+      element.dataset.music = audio.musicPlaying ? "playing" : "silent";
       element.dataset.steps = String(audio.steps);
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
       if (movedFor > 2.4) setGuideVisible(false);
@@ -247,6 +249,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
 
                   <div className="mt-4 border-t border-line pt-3">
                     <SoundToggle />
+                    <MusicToggle />
                   </div>
 
                   {/* The whole building as a page of text, over the scene. */}

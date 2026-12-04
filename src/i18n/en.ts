@@ -368,6 +368,7 @@ export const en: Dictionary = {
     },
   },
   sound: { label: "Sound", on: "on", off: "off" },
+  music: { label: "Music", on: "on", off: "off", credit: "Music:" },
   lab: {
     core: "Experimental Core",
   },
