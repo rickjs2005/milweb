@@ -2,7 +2,9 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PerspectiveCamera } from "three";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
+import { cameraSeat } from "@/game/camera/seatView";
 import { playerInput } from "@/game/input/InputState";
 import { withinReach } from "@/game/interaction/interactables";
 import { SocialPointer } from "@/game/interaction/SocialPointer";
@@ -18,14 +20,15 @@ import type { LiftDoors } from "./lifts/LiftDoors";
 import type { LiftSigns } from "./lifts/LiftSigns";
 import type { Greeter } from "./lobby/Greeter";
 import { ARRIVAL_PITCH } from "@/game/camera/follow";
-import { cabinSpot, LIFT_HEADING, type PlaceId } from "./places";
+import { coreView, studyView } from "./floors/study";
+import { cabinSpot, floorById, LIFT_HEADING, type PlaceId } from "./places";
 import type { PlaceStage } from "./PlaceStage";
-import type { SocialMarks } from "./social/SocialMarks";
 
 /** After the player has moved for this frame, before the camera looks at it. */
 const DIRECTOR_PRIORITY = -3;
 /** A ride is never shorter than this: a lift that arrives at once is a cut, not a ride. */
 const SHORTEST_RIDE = 1100;
+
 
 export interface DirectedStage {
   readonly exterior: ExteriorRuntime;
@@ -34,8 +37,6 @@ export interface DirectedStage {
   readonly signs: LiftSigns;
   readonly floors: FloorManager;
   readonly greeter: Greeter;
-  /** The mark of the reception's phone: the one social object on the ground. */
-  readonly phone: SocialMarks;
 }
 
 interface Props {
@@ -64,6 +65,7 @@ export function WorldDirector({ stage, places }: Props) {
   const camera = useThree((state) => state.camera);
   const phase = useExperience((state) => state.phase);
   const film = useInteraction((state) => state.film);
+  const paused = useInteraction((state) => state.paused);
   const sound = useSettings((state) => state.sound);
   const ride = useWorld((state) => (state.travel ? `${state.travel.from}>${state.travel.to}:${state.travel.cabin}` : null));
   // Which social object is pointed at, its mark and its cursor: kept by an object of its own.
@@ -75,6 +77,7 @@ export function WorldDirector({ stage, places }: Props) {
     return () => stage.greeter.listen(() => {});
   }, [stage]);
   useEffect(() => stage.floors.setFilm(film), [film, stage]);
+  useEffect(() => stage.floors.setPaused(paused), [paused, stage]);
   useEffect(() => stage.floors.setSound(sound), [sound, stage]);
 
   /** Shows what can be seen from a place and hides the rest. Only ever called in the dark. */
@@ -188,8 +191,56 @@ export function WorldDirector({ stage, places }: Props) {
     const visitor = onStage && !world.travel ? playerLink.position : null;
     if (world.place === "ground") stage.greeter.update(delta, visitor);
     else stage.floors.host?.update(delta, visitor);
+    // The conversation in a floor's lounge: while its panel is open the host comes and sits, the
+    // visitor's character is shown in the other armchair, and the camera sits down beside them.
+    const lounge = world.place === "ground" ? null : floorById(world.place).lounge;
+    const conversing = onStage && !world.travel && lounge !== null && interaction.panel?.kind === "lounge";
+    // The piece whose screen the visitor stands at, or has open: that screen shows more of it.
+    const looked = interaction.panel ?? interaction.target;
+    const looking = onStage && !world.travel && looked?.kind === "exhibit" && looked.place === world.place ? (looked.slug ?? null) : null;
+    // Whether that piece's panel is open, and not just its screen stood at.
+    const reading = looking !== null && interaction.panel !== null;
+    // The poster of the cinema's foyer the visitor stands at: it plays its film for them.
+    const poster = onStage && !world.travel && !interaction.panel && interaction.target?.kind === "clip" ? (interaction.target.slug ?? null) : null;
+    interaction.setHosted(stage.floors.tick(delta, visitor, conversing, looking, reading, interaction.frame, interaction.tech, poster));
+    interaction.setCore(stage.floors.coreFocus);
+    interaction.setStation(stage.floors.station);
+    interaction.setScreen(stage.floors.screening.frame);
+    const showing = stage.floors.cinema;
+    interaction.setCinema(showing.lights, showing.poster);
+    // The cinema of the media floor: while somebody watches, their character sits in its seat in
+    // the rows and the camera sits behind it, the screen and the boards before them.
+    const cinema = world.place === "ground" ? null : floorById(world.place).cinema;
+    const watching = onStage && !world.travel && (interaction.panel?.kind === "clip" || interaction.panel?.kind === "cinema");
+    if (watching && cinema) {
+      const level = playerLink.position.y;
+      // A phone held upright has the bar along the lower half of its picture: the screen goes above it.
+      const { position, target, fov } = (camera as PerspectiveCamera).aspect < 1 ? cinema.upright : cinema.camera;
+      cameraSeat.view = { position: [position[0], level + position[1], position[2]], target: [target[0], level + target[1], target[2]], fov };
+      stage.player.sit({ position: [cinema.seat.x, level, cinema.seat.z], heading: cinema.heading, fit: cinema.fit });
+      stage.player.stepAside(false);
+    } else if (conversing && lounge) {
+      const level = playerLink.position.y;
+      const { position, target, fov } = lounge.camera;
+      cameraSeat.view = { position: [position[0], level + position[1], position[2]], target: [target[0], level + target[1], target[2]], fov };
+      stage.player.sit({ position: [lounge.guest.stand.x, level, lounge.guest.stand.z], heading: lounge.guest.heading, fit: lounge.fit });
+      stage.player.stepAside(false);
+    } else {
+      // A piece of the sketch room, open: the camera steps up to its screen, and the visitor's
+      // character steps out of the picture — it is the visitor who looks.
+      const study = reading && world.place === "sketches" && interaction.panel ? studyView(world.place, interaction.panel.index) : null;
+      // The Lab's core asked about — from its panel, or a technology of a piece's sheet — is
+      // shown whole: the camera steps back to it, and the character steps out of the picture.
+      const asking = interaction.panel?.kind === "tech" || (interaction.panel?.kind === "exhibit" && interaction.tech !== null);
+      const core = onStage && !world.travel && asking && world.place !== "ground" ? coreView(world.place) : null;
+      const view = study ?? core;
+      cameraSeat.view = view;
+      stage.player.sit(null);
+      stage.player.stepAside(view !== null);
+    }
 
-    const marks = world.place === "ground" ? stage.phone : stage.floors.marks;
+    // The tokens of the floor on stage: they turn whether or not anybody is pointing.
+    const marks = stage.floors.tokens;
     const opened = interaction.opened?.count ?? 0;
     if (!onStage || world.travel || interaction.panel) {
       interaction.setTarget(null);
@@ -201,8 +252,8 @@ export function WorldDirector({ stage, places }: Props) {
     const { x, z } = playerLink.position;
     const target = withinReach(world.place, x, z, interaction.target);
     interaction.setTarget(target);
-    // What leads to one of Rick's networks can also be pointed at, from where one stands. Its
-    // mark is lit while it is pointed at; otherwise the mark of the one within reach is.
+    // What leads to one of Rick's networks can also be pointed at, from where one stands. The
+    // token that is pointed at answers; otherwise the one within reach does.
     const pointed = social.resolve(world.place, camera, playerLink.position, interaction.pointed, delta);
     interaction.setPointed(pointed);
     const marked = pointed ?? (target?.kind === "social" ? target : null);

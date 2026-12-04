@@ -1,5 +1,5 @@
 import { HQ, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
-import { chairFootprint, FLOORS, ROOM, sofaFootprint } from "@/game/world/places";
+import { chairFootprint, faceVector, FLOORS, ROOM, sofaFootprint, STATION_FIN } from "@/game/world/places";
 
 /**
  * solid   stops bodies and blocks the camera's line of sight
@@ -268,6 +268,17 @@ export function floorColliders(): BoxCollider[] {
     }
     for (const item of floor.boxes) {
       colliders.push(box(`${id}-${item.id}`, "solid", item.x0, item.x1, y + item.y0, y + item.y1, item.z0, item.z1));
+    }
+    for (const rack of floor.racks) {
+      colliders.push(box(`${id}-${rack.id}`, "solid", rack.x0, rack.x1, y, y + rack.height, rack.z0, rack.z1));
+    }
+    // The fins of steel that frame the Research Lab's stations, floor to ceiling, out of their wall.
+    for (const station of floor.stations) {
+      const [, nz] = faceVector(station.face);
+      const [z0, z1] = [station.z, station.z + nz * STATION_FIN].sort((a, b) => a - b) as [number, number];
+      for (const [end, x] of [["west", station.x0], ["east", station.x1]] as const) {
+        colliders.push(box(`${id}-${station.id}-fin-${end}`, "solid", x - 0.05, x + 0.05, y, y + floor.ceiling, z0, z1));
+      }
     }
     for (const pylon of floor.pylons) {
       const hw = pylon.width / 2;

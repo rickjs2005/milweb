@@ -14,6 +14,20 @@ const GESTURE_BLEND = 0.22;
  */
 const GESTURE_WEIGHT = 12;
 
+/**
+ * The seated cycle is played over the standing one, like a gesture, at the weight that makes the
+ * mixer's average come out where the figure is between the two: s of the way down takes
+ * s / (1 - s) against the standing cycle's 1. Fully seated it is held at this weight, and the
+ * standing cycle's part in the pose is a fraction of a percent.
+ */
+const SEATED_WEIGHT = 400;
+
+/** The weight of the seated cycle for a figure `seat` of the way down (0 standing, 1 seated). */
+export function seatedWeight(seat: number): number {
+  if (!(seat > 0)) return 0;
+  return seat >= 1 ? SEATED_WEIGHT : Math.min(SEATED_WEIGHT, seat / (1 - seat));
+}
+
 /** 0 before a gesture and after it, 1 in its middle, eased over GESTURE_BLEND at both ends. */
 export function gestureEnvelope(elapsed: number, duration: number, blend = GESTURE_BLEND): number {
   if (!(duration > 0) || elapsed <= 0 || elapsed >= duration) return 0;
@@ -34,6 +48,9 @@ export class CharacterAnimator {
   private current: LocomotionClip = "idle";
   /** The gesture under way: how long it has run, and when it is to be over (its clip's end, or sooner). */
   private playing: { action: AnimationAction; elapsed: number; end: number } | null = null;
+  /** The seated cycle, once the figure has been taught one, and how far down it is (0..1). */
+  private seated: AnimationAction | null = null;
+  private seat = 0;
 
   /**
    * @param scale factor from the file's units to metres, as applied to the model
@@ -64,6 +81,27 @@ export class CharacterAnimator {
       gesture.clampWhenFinished = true;
       this.gestures[name] = gesture;
     }
+  }
+
+  /** Gives the figure a seated cycle (see seat.ts): from then on it can be asked to sit. */
+  teachSeat(clip: AnimationClip): void {
+    if (this.seated) return;
+    const action = this.mixer.clipAction(clip);
+    action.setLoop(LoopRepeat, Infinity);
+    action.enabled = true;
+    action.setEffectiveWeight(0);
+    action.play();
+    this.seated = action;
+  }
+
+  /** True once the figure has a seated cycle. */
+  get canSit(): boolean {
+    return this.seated !== null;
+  }
+
+  /** How far down the figure is: 0 standing, 1 seated. Whoever asks moves it there over time. */
+  setSeat(seat: number): void {
+    this.seat = Math.min(1, Math.max(0, seat));
   }
 
   /** The gesture being made right now, or null. */
@@ -163,6 +201,7 @@ export class CharacterAnimator {
         playing.action.setEffectiveWeight(GESTURE_WEIGHT * gestureEnvelope(playing.elapsed, playing.end));
       }
     }
+    this.seated?.setEffectiveWeight(seatedWeight(this.seat));
     this.mixer.update(delta);
   }
 

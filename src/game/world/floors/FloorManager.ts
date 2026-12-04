@@ -9,7 +9,7 @@ import { fontsReady, siteFonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadFloor } from "./assets";
 import type { Host } from "@/game/world/office/Host";
-import type { SocialMarks } from "@/game/world/social/SocialMarks";
+import { loadTokens, type NetworkTokens } from "@/game/world/office/Tokens";
 import { FloorRuntime, type FilmRoute, type FloorWords } from "./FloorRuntime";
 
 export interface FloorManagerOptions {
@@ -21,6 +21,8 @@ export interface FloorManagerOptions {
   readonly probeSize: number;
   /** Where a film's sound goes (the building's own sound engine). */
   readonly routeFilm?: FilmRoute;
+  /** A film on the big screen has played to its end: whoever keeps the programme puts the next on. */
+  readonly onFilmEnd?: () => void;
   /** The building's one mirror pass: a floor that shines draws with it while it is on stage. */
   readonly mirror: PlanarReflection;
 }
@@ -42,6 +44,7 @@ export class FloorManager {
   private probe: WebGLRenderTarget | null = null;
   private fonts: Fonts | null = null;
   private film: string | null = null;
+  private paused = false;
   private sound = true;
   /** Fraction of the drawing buffer the mirror pass is drawn at; null when the quality has none. */
   private mirrorScale: number | null = null;
@@ -55,14 +58,52 @@ export class FloorManager {
     return this.current?.id ?? null;
   }
 
-  /** The marks of the social objects of the floor on stage, or null. */
-  get marks(): SocialMarks | null {
-    return this.current?.marks ?? null;
+  /** The tokens of Rick's networks on the floor on stage, or null. */
+  get tokens(): NetworkTokens | null {
+    return this.current?.tokens ?? null;
+  }
+
+  /**
+   * One frame of what moves by itself on the floor on stage. `visitor` is where they stand, or
+   * null; `conversing` whether they have asked to sit down in its lounge.
+   * @returns true once the host of the floor is seated with them
+   */
+  tick(
+    delta: number,
+    visitor: { x: number; z: number } | null,
+    conversing = false,
+    looking: string | null = null,
+    opened = false,
+    chosen: number | null = null,
+    tech: string | null = null,
+    poster: string | null = null,
+  ): boolean {
+    return this.current?.tick(delta, visitor, conversing, looking, opened, chosen, tech, poster) ?? false;
+  }
+
+  /** On the floor on stage: what its cinema is doing (the media floor; nothing anywhere else). */
+  get cinema(): { film: string | null; lights: "up" | "down" | "going"; poster: string | null } {
+    return this.current?.cinemaState ?? { film: null, lights: "up", poster: null };
+  }
+
+  /** On the floor on stage: what its core is lighting because somebody asked, or "". */
+  get coreFocus(): string {
+    return this.current?.coreFocus ?? "";
+  }
+
+  /** On the floor on stage: the station of the Research Lab the visitor is at, or "". */
+  get station(): string {
+    return this.current?.station ?? "";
   }
 
   /** Whoever receives on the floor on stage, or null. */
   get host(): Host | null {
     return this.current?.host ?? null;
+  }
+
+  /** On the floor on stage: the screen somebody stands at, and which of its pictures is up (0 is its own). */
+  get screening(): { slug: string | null; frame: number } {
+    return this.current?.screening ?? { slug: null, frame: 0 };
   }
 
   /**
@@ -95,6 +136,15 @@ export class FloorManager {
     // fetched before. The room stands without its host: a file that does not come is not a
     // ride that failed.
     const hostFile = spec.host ? loadCharacterModel(HOST.model, () => {}, signal).catch(() => null) : null;
+    // The same goes for the tokens a floor shows (the logos over the office's table of networks
+    // and in its shelving): one file, on the ride, and a room that stands without it.
+    const tokenFile =
+      spec.icons.length > 0 || spec.trophies.length > 0
+        ? loadTokens(signal).catch((error: unknown) => {
+            if (!signal.aborted) console.error("[hq] the office's tokens did not come:", error);
+            return null;
+          })
+        : null;
     let assets;
     try {
       [assets] = await Promise.all([
@@ -104,11 +154,13 @@ export class FloorManager {
       signal.throwIfAborted();
     } catch (error) {
       void hostFile?.then((model) => model?.dispose());
+      void tokenFile?.then((tokens) => tokens?.dispose());
       throw error;
     }
-    const host = await hostFile;
+    const [host, tokens] = await Promise.all([hostFile, tokenFile]);
     if (signal.aborted) {
       host?.dispose();
+      tokens?.dispose();
       assets.dispose();
       signal.throwIfAborted();
     }
@@ -120,8 +172,10 @@ export class FloorManager {
         words: this.options.words[place],
         fonts: this.fonts,
         routeFilm: this.options.routeFilm,
+        onFilmEnd: this.options.onFilmEnd,
       },
       host,
+      tokens,
     );
     if (signal.aborted) {
       next.dispose();
@@ -134,6 +188,7 @@ export class FloorManager {
     this.root.add(next.root);
     next.setSound(this.sound);
     next.setFilm(this.film);
+    next.setPaused(this.paused);
     // Before anything is compiled or photographed: the floor's shader is the one it will keep.
     next.setMirror(this.mirrorScale === null ? null : this.options.mirror);
 
@@ -183,6 +238,12 @@ export class FloorManager {
   setFilm(slug: string | null): void {
     this.film = slug;
     this.current?.setFilm(slug);
+  }
+
+  /** Holds the film on the big screen where it is, or lets it go on. */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.current?.setPaused(paused);
   }
 
   /** The visitor's sound switch, for the films. Remembered across floors. */

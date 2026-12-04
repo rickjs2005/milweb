@@ -2,7 +2,6 @@ import { Vector3, type Camera } from "three";
 import type { NetworkId } from "@/data/social";
 import { isNetworkId } from "@/data/social";
 import type { PlaceId } from "@/game/world/places";
-import type { SocialMarks } from "@/game/world/social/SocialMarks";
 import type { Interactable } from "./interactables";
 import { pointedAt, pointing } from "./pointing";
 
@@ -14,12 +13,22 @@ const LET_GO = 1.6;
  */
 const LINGER = 0.7;
 
+/**
+ * What shows, in the scene, which social object is offered and that one was used: the tokens of
+ * the office (the one offered turns to the visitor and takes its network's own colour).
+ */
+export interface SocialSigns {
+  setHot(network: NetworkId | null): void;
+  pulse(network: NetworkId): void;
+  update(delta: number): void;
+}
+
 const networkOf = (target: Interactable | null): NetworkId | null =>
   target?.kind === "social" && isNetworkId(target.slug) ? target.slug : null;
 
 /**
  * Works out, once a frame, which social object the visitor is pointing at, and keeps the
- * scene's side of it: the mark round the thing, the cursor over it, the answer when it is used.
+ * scene's side of it: the thing's own answer, the cursor over it, what happens when it is used.
  * A class, so that the component that hosts it mutates nothing of its own.
  */
 export class SocialPointer {
@@ -101,7 +110,7 @@ export class SocialPointer {
    * @returns true on the frame a thing was opened: the visitor's character reaches for it
    */
   show(
-    marks: SocialMarks | null,
+    marks: SocialSigns | null,
     canvas: HTMLElement,
     offered: Interactable | null,
     pointed: Interactable | null,
@@ -128,7 +137,7 @@ export class SocialPointer {
   }
 
   /** Nothing can be pointed at now (a panel is open, a lift is moving, nobody is playing). */
-  rest(marks: SocialMarks | null, canvas: HTMLElement, opened: number, delta: number): void {
+  rest(marks: SocialSigns | null, canvas: HTMLElement, opened: number, delta: number): void {
     this.tapped = null;
     this.left = null;
     pointing.tap = null;

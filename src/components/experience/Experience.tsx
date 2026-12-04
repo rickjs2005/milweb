@@ -17,8 +17,10 @@ import { preloadExterior } from "@/game/world/exterior/preload";
 import { probeWebGL } from "@/lib/webgl";
 import { useCamera } from "@/store/camera";
 import { isOnStage, useExperience } from "@/store/experience";
+import { DICTIONARIES } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { LocaleProvider } from "@/i18n/LocaleProvider";
+import { closeTextIndex, TEXT_INDEX_ID } from "@/lib/text-index";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 
@@ -59,7 +61,9 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
+      const typing =
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
       // M is the sound, everywhere: a page that makes a sound owes a key that stops it.
       if (event.code === "KeyM" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const next = !useSettings.getState().sound;
@@ -114,26 +118,58 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
 
   return (
     <LocaleProvider locale={locale}>
-    <main
-      ref={surface}
-      className="fixed inset-0 touch-none overflow-hidden bg-ink"
-      data-phase={phase}
-      data-tier={activeTier ?? undefined}
-      data-gpu={gpu}
-      data-entrance={entranceOpen ? "open" : "closed"}
-      data-audio={audioState}
-    >
-      {sceneMounted && <ExperienceCanvas key={attempt} />}
-      <SceneCurtain />
-      <CharacterSelect />
-      <TourOverlay />
-      <PlayHud surface={surface} />
-      <LoadingScreen key={`loading-${attempt}`} />
-      <SceneError />
-      <StaticFallback>{children}</StaticFallback>
-      {/* Last in the page's order: the keyboard reaches the building's own controls first. */}
-      {phase !== "unsupported" && <div className="hq-index">{children}</div>}
-    </main>
+      <main
+        ref={surface}
+        className="fixed inset-0 touch-none overflow-hidden bg-ink"
+        data-phase={phase}
+        data-tier={activeTier ?? undefined}
+        data-gpu={gpu}
+        data-entrance={entranceOpen ? "open" : "closed"}
+        data-audio={audioState}
+      >
+        {sceneMounted && <ExperienceCanvas key={attempt} />}
+        <SceneCurtain />
+        <CharacterSelect />
+        <TourOverlay />
+        <PlayHud surface={surface} />
+        <LoadingScreen key={`loading-${attempt}`} />
+        <SceneError />
+        <StaticFallback>{children}</StaticFallback>
+        {/* Last in the page's order: the keyboard reaches the building's own controls first. It
+          shows itself while the focus is in it; the "text version" links put the focus there. */}
+        {phase !== "unsupported" && (
+          <div
+            className="hq-index"
+            id={TEXT_INDEX_ID}
+            tabIndex={-1}
+            role="region"
+            aria-label={DICTIONARIES[locale].index.open}
+            data-testid="text-index"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              closeTextIndex();
+            }}
+          >
+            {/* Pinned over the text, its ground covering the page's top margin too (the 2.5rem of
+                `.hq-index:focus-within`), so nothing reads through above it. Without JavaScript
+                there is no building to go back to: HomePage's <noscript> hides it. */}
+            <div className="hq-index-bar sticky -top-10 z-10 -mt-10 flex w-full justify-end bg-ink pt-8 pb-2">
+              <div className="mx-auto flex w-full max-w-3xl justify-end">
+                <button
+                  type="button"
+                  className="hq-label hq-link inline-flex min-h-11 items-center"
+                  onClick={closeTextIndex}
+                  data-testid="index-close"
+                >
+                  {DICTIONARIES[locale].index.close} <span aria-hidden="true">&nbsp;×</span>
+                </button>
+              </div>
+            </div>
+            {children}
+          </div>
+        )}
+      </main>
     </LocaleProvider>
   );
 }

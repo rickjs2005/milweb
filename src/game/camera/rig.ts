@@ -6,6 +6,7 @@ import { clearPresence, setPresence } from "@/game/world/presence";
 import { CinematicDirector, type DirectorOptions } from "./director";
 import { FollowCamera, widening } from "./follow";
 import { verticalFov } from "./framing";
+import { cameraSeat } from "./seatView";
 import type { Shot } from "./shots";
 
 /** How far the view leans towards the pointer, as a fraction of the distance to the target. */
@@ -15,6 +16,10 @@ const LEAN_DAMPING = 2.2;
 const FOLLOW_FOV = 46;
 /** How quickly the view opens for a run and closes again (1 / seconds): felt, not watched. */
 const WIDENING_DAMPING = 3;
+/** How long the camera takes to sit down in a conversation's view, and to get up again (seconds). */
+const SEAT_SECONDS = 1.7;
+/** Seated, the camera is not behind the character: it is not what decides how solid the character is drawn. */
+const SEATED_DISTANCE = 6;
 
 type Mode = "cinematic" | "follow";
 
@@ -34,6 +39,9 @@ export class CameraRigController {
   private snapPending = false;
   /** Degrees the view is open beyond FOLLOW_FOV right now, for a run. */
   private wide = 0;
+  /** How far the camera has gone from behind the character to a conversation's view: 0..1. */
+  private seated = 0;
+  private readonly seat = { position: new Vector3(), target: new Vector3(), fov: FOLLOW_FOV };
 
   private readonly lean = { x: 0, y: 0 };
   private readonly right = new Vector3();
@@ -93,21 +101,47 @@ export class CameraRigController {
         playerInput.takeLook();
         playerInput.takeZoom();
       }
+      // In a conversation the camera has a view of its own to sit in (see seatView.ts), and what
+      // the pointer does is not for it; out of one, it is the visitor's to turn.
+      const view = cameraSeat.view;
       const look = playerInput.takeLook();
-      this.follow.orbit(look.x, look.y);
-      this.follow.zoom(playerInput.takeZoom());
+      const zoom = playerInput.takeZoom();
+      if (!view) {
+        this.follow.orbit(look.x, look.y);
+        this.follow.zoom(zoom);
+      }
       this.follow.update(playerLink.position, delta, playerLink.sight, this.pose);
       playerLink.cameraYaw = this.follow.yaw;
       playerLink.cameraPitch = this.follow.pitch;
       playerLink.cameraDistance = this.follow.actualDistance;
       playerLink.cameraWanted = this.follow.distance;
 
-      camera.position.copy(this.pose.position);
-      camera.lookAt(this.pose.target);
       // A run opens the view a little; somebody who asked for less motion keeps one view.
       const open = this.reducedMotion ? 0 : widening(playerLink.speed, PLAYER_MOTOR.walkSpeed, PLAYER_MOTOR.runSpeed);
       this.wide = MathUtils.damp(this.wide, open, WIDENING_DAMPING, delta);
       fov = FOLLOW_FOV + this.wide;
+
+      if (view) {
+        this.seat.position.fromArray(view.position);
+        this.seat.target.fromArray(view.target);
+        this.seat.fov = view.fov;
+      }
+      const towards = view ? 1 : 0;
+      if (this.seated !== towards) {
+        const step = this.reducedMotion ? 1 : delta / SEAT_SECONDS;
+        this.seated = towards > this.seated ? Math.min(1, this.seated + step) : Math.max(0, this.seated - step);
+      }
+      if (this.seated > 0) {
+        // From behind the character to the seat and back along the straight line between them,
+        // slowly at both ends: one move, no cut.
+        const along = MathUtils.smootherstep(this.seated, 0, 1);
+        this.pose.position.lerp(this.seat.position, along);
+        this.pose.target.lerp(this.seat.target, along);
+        fov = MathUtils.lerp(fov, this.seat.fov, along);
+        playerLink.cameraDistance = MathUtils.lerp(playerLink.cameraDistance, SEATED_DISTANCE, along);
+      }
+      camera.position.copy(this.pose.position);
+      camera.lookAt(this.pose.target);
     } else {
       this.director.setAspect(aspect);
       const { position, target } = this.director.pose;

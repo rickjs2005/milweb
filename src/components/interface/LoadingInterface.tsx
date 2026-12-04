@@ -8,6 +8,7 @@ import { LOCALE_COOKIE, LOCALES, PREFIX, type Locale } from "@/i18n/config";
 import { describeActivity } from "@/i18n";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { useExperience } from "@/store/experience";
+import { openTextIndex, TEXT_INDEX_ID } from "@/lib/text-index";
 
 interface Props {
   /** The world can be entered. */
@@ -32,7 +33,7 @@ function rememberLocale(locale: Locale): void {
  * the three languages, the way to the light site, and — when everything is in — the way in.
  */
 export function LoadingInterface({ ready, progress, activity, leaving, enterButton, onEnter }: Props) {
-  const words = useDictionary().loading;
+  const { loading: words, index } = useDictionary();
   const locale = useLocale();
   const percent = Math.round(progress * 100);
   const canEnter = ready || leaving;
@@ -71,6 +72,18 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
           >
             {words.lightSite} ↗
           </a>
+          {/* Everything the building shows, as text, over this screen: no need to wait for it. */}
+          <a
+            href={`#${TEXT_INDEX_ID}`}
+            onClick={(event) => {
+              event.preventDefault();
+              openTextIndex();
+            }}
+            className="hq-label hq-link inline-flex min-h-11 items-center"
+            data-testid="open-index"
+          >
+            {index.open}
+          </a>
         </div>
       </header>
 
@@ -98,14 +111,7 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
           {/* Its place is kept from the start: the building must not move when the way in appears. */}
           <div className="mt-5 flex h-[3.25rem] items-center">
             {canEnter && (
-              <button
-                ref={enterButton}
-                type="button"
-                className="hq-action"
-                onClick={onEnter}
-                disabled={leaving}
-                data-testid="enter"
-              >
+              <button ref={enterButton} type="button" className="hq-action" onClick={onEnter} disabled={leaving} data-testid="enter">
                 {words.enter}
                 <span aria-hidden="true">→</span>
               </button>

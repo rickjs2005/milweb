@@ -19,11 +19,11 @@ import "./globals.css";
  * root layout per language and none above them, so no layout wraps this page. It writes its own
  * document, with the styles and the typefaces every other page gets from its layout.
  */
-const { notFound: words, brand, meta } = DICTIONARIES[DEFAULT_LOCALE];
+const { notFound: words, brand, index } = DICTIONARIES[DEFAULT_LOCALE];
 const OTHER_LOCALES = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 
 export const metadata: Metadata = {
-  title: { absolute: `${words.title} — ${meta.title}` },
+  title: { absolute: `${words.title} — ${index.name}` },
   description: words.message,
 };
 
@@ -31,50 +31,50 @@ export default function GlobalNotFound() {
   return (
     <html lang={HTML_LANG[DEFAULT_LOCALE]} className={`${FONT_CLASS} h-full`}>
       <body className="min-h-full bg-ink text-paper">
-    <main className="flex min-h-dvh flex-col justify-between bg-ink px-6 py-7 sm:px-10 sm:py-9">
-      <header>
-        <Link href="/" aria-label={words.home}>
-          <Wordmark />
-        </Link>
-      </header>
+        <main className="flex min-h-dvh flex-col justify-between bg-ink px-6 py-7 sm:px-10 sm:py-9">
+          <header>
+            <Link href="/" aria-label={words.home}>
+              <Wordmark />
+            </Link>
+          </header>
 
-      <section className="py-16">
-        <p className="hq-label text-signal">{words.label}</p>
-        <h1 className="hq-wordmark mt-6 text-[clamp(5rem,26vw,22rem)] text-paper">404</h1>
-        <div className="mt-8 h-px w-full bg-line" />
-        <p className="mt-8 max-w-md text-lg text-ash">{words.message}</p>
-        <div className="mt-10 flex flex-wrap items-center gap-x-10 gap-y-5">
-          <Link href="/" className="hq-action">
-            {words.back}
-          </Link>
-          <a href={SITE.classicUrl} className="hq-label hq-link">
-            {brand.lightSite} ↗
-          </a>
-        </div>
+          <section className="py-16">
+            <p className="hq-label text-signal">{words.label}</p>
+            <h1 className="hq-wordmark mt-6 text-[clamp(5rem,26vw,22rem)] text-paper">404</h1>
+            <div className="mt-8 h-px w-full bg-line" />
+            <p className="mt-8 max-w-md text-lg text-ash">{words.message}</p>
+            <div className="mt-10 flex flex-wrap items-center gap-x-10 gap-y-5">
+              <Link href="/" className="hq-action">
+                {words.back}
+              </Link>
+              <a href={SITE.classicUrl} className="hq-label hq-link">
+                {brand.lightSite} ↗
+              </a>
+            </div>
 
-        {/* The same message for whoever arrived in English or in Spanish. */}
-        <div className="mt-12 max-w-md space-y-6 border-l border-line pl-4 text-sm text-ash">
-          {OTHER_LOCALES.map((locale) => {
-            const other = DICTIONARIES[locale].notFound;
-            return (
-              <div key={locale} lang={HTML_LANG[locale]}>
-                <p>{other.message}</p>
-                <Link
-                  href={PREFIX[locale]}
-                  hrefLang={HTML_LANG[locale]}
-                  className="hq-label hq-link inline-flex min-h-11 items-center gap-2"
-                >
-                  {other.back}
-                  <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+            {/* The same message for whoever arrived in English or in Spanish. */}
+            <div className="mt-12 max-w-md space-y-6 border-l border-line pl-4 text-sm text-ash">
+              {OTHER_LOCALES.map((locale) => {
+                const other = DICTIONARIES[locale].notFound;
+                return (
+                  <div key={locale} lang={HTML_LANG[locale]}>
+                    <p>{other.message}</p>
+                    <Link
+                      href={PREFIX[locale]}
+                      hrefLang={HTML_LANG[locale]}
+                      className="hq-label hq-link inline-flex min-h-11 items-center gap-2"
+                    >
+                      {other.back}
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
-      <footer className="hq-label text-smoke">{words.studio}</footer>
-    </main>
+          <footer className="hq-label text-smoke">{words.studio}</footer>
+        </main>
       </body>
     </html>
   );

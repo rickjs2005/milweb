@@ -9,8 +9,14 @@ interface PanelShellProps {
   label: string;
   title: string;
   testId: string;
-  /** A sheet down the right-hand side (reading), or a card in the middle (choosing). */
-  layout?: "sheet" | "card";
+  /**
+   * A sheet down the right-hand side (reading), a card in the middle (choosing), or a bar along
+   * the foot of the screen (watching: the scene above it is what the panel is about, and a click
+   * on it does not end anything).
+   */
+  layout?: "sheet" | "card" | "bar";
+  /** The scene behind is part of what the panel is about (a conversation): it is not dimmed. */
+  scene?: boolean;
   children: ReactNode;
 }
 
@@ -22,7 +28,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * button and on a click outside it, keeps Tab inside itself and gives the focus back to the
  * page when it goes.
  */
-export function PanelShell({ label, title, testId, layout = "sheet", children }: PanelShellProps) {
+export function PanelShell({ label, title, testId, layout = "sheet", scene = false, children }: PanelShellProps) {
   const close = useInteraction((state) => state.close);
   const words = useDictionary().interact;
   const box = useRef<HTMLDivElement>(null);
@@ -64,11 +70,12 @@ export function PanelShell({ label, title, testId, layout = "sheet", children }:
   }, [close]);
 
   const sheet = layout === "sheet";
+  const bar = layout === "bar";
   return (
     <div
-      className={`pointer-events-auto absolute inset-0 z-30 flex bg-ink/55 ${sheet ? "justify-end" : "items-center justify-center p-4"}`}
+      className={`pointer-events-auto absolute inset-0 z-30 flex ${scene ? "" : "bg-ink/55"} ${sheet ? "justify-end" : bar ? "items-end" : "items-center justify-center p-4"}`}
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.target === event.currentTarget && !bar) close();
       }}
       data-testid="panel-backdrop"
     >
@@ -80,14 +87,19 @@ export function PanelShell({ label, title, testId, layout = "sheet", children }:
         className={
           sheet
             ? "flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-coal/97 px-6 py-7 sm:px-8 sm:py-9"
-            : "flex max-h-full w-full max-w-md flex-col overflow-y-auto border border-line bg-coal/97 px-6 py-7 sm:px-8"
+            : bar
+              ? "flex max-h-[58%] w-full flex-col overflow-y-auto border-t border-line bg-coal/90 px-5 pb-5 pt-4 backdrop-blur-sm sm:px-8 sm:pb-6"
+              : "flex max-h-full w-full max-w-md flex-col overflow-y-auto border border-line bg-coal/97 px-6 py-7 sm:px-8"
         }
         data-testid={testId}
       >
         <header className="flex items-start justify-between gap-6">
           <div>
             <p className="hq-label text-signal">{label}</p>
-            <h2 id={titleId} className="mt-4 font-display text-2xl font-semibold leading-tight tracking-tight text-paper sm:text-3xl">
+            <h2
+              id={titleId}
+              className={`font-display font-semibold leading-tight tracking-tight text-paper ${bar ? "mt-2 text-xl sm:text-2xl" : "mt-4 text-2xl sm:text-3xl"}`}
+            >
               {title}
             </h2>
           </div>
@@ -101,7 +113,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", children }:
             ✕
           </button>
         </header>
-        <div className="mt-6 flex-1">{children}</div>
+        <div className={bar ? "mt-3 flex-1" : "mt-6 flex-1"}>{children}</div>
       </div>
     </div>
   );

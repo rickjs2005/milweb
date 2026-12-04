@@ -1,5 +1,5 @@
 {
-  "$comment": "The five floors the lifts go to, in metres. Read by the Blender build (tools/world/build_floors.py) and by the runtime. Every floor is one room over the lobby's footprint, with the two lifts where the lobby has them (hq-layout.json, lifts): only y changes. A floor's own level is y = base + spacing * (level - 1). Exhibits are screens on a wall: (x, z) is the centre of the screen on the wall's plane, face is the way it looks. Blocks are furniture a body walks round. Sofas have a back (the side named), chairs face the way named, shelving stands against the back wall with what each niche holds written tier by tier from the top (B books, S a stack, O an object, . nothing), a raft is a piece of ceiling hung low over what it gathers, planters carry a tree the runtime draws, props are small things on furniture that nobody bumps into (one with a screen has a lit face; one with a line carries a short line of the one colour on the face named: the back of the computer, seen from the room). The office is also where the building leads out to Rick's networks, through things of the room itself: the computer on the desk (a prop), a screen let into the shelving (shelving.screen: which bays and tiers it takes, counted from the west and from the top), photographs over the bench (photos: a grid of square frames on the back wall, under a bar of light) and a plate on the same wall (plaque). `social` says which thing is which network and from how near it is within reach (the computer from two places: the room's side of the desk, and beside the chair); what each shows is the runtime's. A floor marked mirror has a floor that shows what stands on it (the runtime draws that; the bake knows nothing of it). The words on the walls are the runtime's: nothing here is text.",
+  "$comment": "The five floors the lifts go to, in metres. Read by the Blender build (tools/world/build_floors.py) and by the runtime. Every floor is one room over the lobby's footprint, with the two lifts where the lobby has them (hq-layout.json, lifts): only y changes. A floor's own level is y = base + spacing * (level - 1). Exhibits are screens on a wall: (x, z) is the centre of the screen on the wall's plane, face is the way it looks. Blocks are furniture a body walks round. Sofas have a back (the side named), chairs face the way named, shelving stands against the back wall with what each niche holds written tier by tier from the top (B books, S a stack, O an object, . nothing), planters carry a tree the runtime draws, props are small things on furniture that nobody bumps into (one with a screen has a lit face). The office is also where the building leads out to Rick's networks: tokens of metal, one for each network, float in a row over a table of their own beside his desk and turn there (icons: which table, how far apart, how big, how high over the table, the little lamp under each, and from how far on either side of the table one uses them); which network is which is the runtime's (src/data/social.ts), from the left of whoever faces the table from the room. His desk is a console (console: three panes of light standing on it — the middle one and a wing folded towards him on each side —, keys drawn in light on its top in front of him, and a model that turns over a projector at one end); what the panes show is the runtime's. A block with a halo has a line of light all round the underside of its top. An alcove is let into the shelving (shelving.alcove: which bays and tiers it takes, counted from the west and from the top, and how deep): on its back, in steel, a sentence of his, and on the cabinet under it the tools he works with, as trophies on plinths (trophies: how many, how big, the plinth). In the corner by the window, beside his desk, a lounge for a first conversation takes the place of a tree: two armchairs facing each other across a small table, on a rug of their own, with a floor lamp and a small plant (they are a sofa each, a block, a lamp and a planter like the room's others). `lounge` says who sits where: for the host and for the guest, the armchair, where one stands in front of it and which way one then faces (degrees: 0 is +z, 90 is +x), how high the seat is and how far behind the feet the hips come to rest; the way the host walks there from his desk, point by point; where a visitor asks for the conversation and from how near; and where the camera sits while it lasts. Over the bench a field of steel carries his year on GitHub, a square of light for every day (commits: where the steel is, how big a square is and how far it is from one to the next, and how far under the top of the steel the first row of them is); which day was which is the runtime's (src/data/commits.json). A floor may have screens of its own size (`screen`: what it says there goes over the building's). The Projects floor is a gallery of bays: a nave down its middle, from the lifts to the floor's name, and on each side four bays between fins that stand out from the long walls (they are pylons: `against` names the face that is the wall's and is not built, `cove` lights the ceiling from the fin's top, `edge` draws a line of light down the end that faces the nave). A fin carries a screen on each of its faces, the walls carry two to a bay; `bays` says which bay is which, in the order one walks them, how many of the floor's pieces each holds (the next few of the list in src/data/portfolio.json) and where its name is written over its wall. The last bay holds no pieces: it is where a visitor asks for a quote (`pitch`: the sentence on the fin that faces the lifts, what is delivered on the wall, each washed from the ceiling, and where one stands at the counter). The Lab is a workshop: each of its pieces is a display on a wall over a bench (`bench-N`, a table with a halo), with two monitors standing on it (props with a screen: the runtime runs code on one and a trace on the other) and a chair; a row of server racks against the back wall (`racks`: from which x, how many, how wide each, how deep, how tall, the way their doors look — the bake makes the cabinets, the strip of light down each door and the plates of the machines; the runtime blinks their lights); a bench where things are made, with a robot arm on it (`arm`: its foot on the plan and its height above the floor, the way it faces at rest, the lengths of its two links — the arm is the runtime's, it moves); and in the middle of the room its core (`core`): over a table on one pedestal (`pedestal`: how far in from the edges) with a frame of light set into its top (`rim`), the map in light of what the building's pieces were made with (its middle above the floor, its radius, the table's height, and where one stands to ask about it); what it shows is the runtime's (src/data/tech.ts). Its ceiling is continuous lines (`ceilingRuns`), brighter over each display, with `extra` lines where the room needs crossing light of its own. The media floor is a cinema for films made upright, as a phone shows them: a foyer of posters by the lifts, and beyond it the big screen, upright too, on the wall opposite them (`bigScreen`), with a board on each side of it where the runtime writes what is on (`boards`: how wide and tall, how high its middle, and the z of the one nearer the front and of the one nearer the back). Rows of seats face it: a block with `seats` is a row of that many, facing the screen. `cinema` says where the visitor's character sits to watch (where it stands in front of its seat, the way it then faces, how high the seat is and how far behind the feet the hips come to rest), where the camera sits meanwhile — and where on a screen taller than it is wide (`upright`: a phone held upright, whose bar takes the lower half of the picture) —, and where one asks to sit down. A floor marked mirror has a floor that shows what stands on it (the runtime draws that; the bake knows nothing of it). The words on the walls are the runtime's: nothing here is text.",
   "base": 60.0,
   "spacing": 12.0,
   "room": {"west": -14.4, "east": 14.4, "back": -17.1, "front": 0.0},
@@ -10,21 +10,79 @@
       "level": 1,
       "ceiling": 4.5,
       "walls": "concrete",
+      "screen": {"width": 2.4, "height": 1.5, "panelWidth": 3.0, "panelHeight": 2.25},
       "exhibits": [
-        {"x": 5.4, "z": -17.1, "face": "+z"},
-        {"x": 0.0, "z": -17.1, "face": "+z"},
-        {"x": -5.4, "z": -17.1, "face": "+z"},
-        {"x": -10.8, "z": -17.1, "face": "+z"},
-        {"x": -10.8, "z": 0.0, "face": "-z"},
-        {"x": -5.4, "z": 0.0, "face": "-z"},
-        {"x": 0.0, "z": 0.0, "face": "-z"},
-        {"x": 5.4, "z": 0.0, "face": "-z"}
+        {"x": 7.605, "z": -3.6, "face": "+x"},
+        {"x": 9.3725, "z": 0.0, "face": "-z"},
+        {"x": 12.6325, "z": 0.0, "face": "-z"},
+        {"x": 7.065, "z": -3.6, "face": "-x"},
+        {"x": 5.2975, "z": 0.0, "face": "-z"},
+        {"x": 2.0375, "z": 0.0, "face": "-z"},
+        {"x": 0.27, "z": -3.6, "face": "+x"},
+        {"x": -0.27, "z": -3.6, "face": "-x"},
+        {"x": -2.0375, "z": 0.0, "face": "-z"},
+        {"x": -5.2975, "z": 0.0, "face": "-z"},
+        {"x": -7.065, "z": -3.6, "face": "+x"},
+        {"x": -7.605, "z": -3.6, "face": "-x"},
+        {"x": -9.3725, "z": 0.0, "face": "-z"},
+        {"x": -12.6325, "z": 0.0, "face": "-z"},
+        {"x": -14.4, "z": -3.6, "face": "+x"},
+        {"x": -14.4, "z": -13.5, "face": "+x"},
+        {"x": -12.6325, "z": -17.1, "face": "+z"},
+        {"x": -9.3725, "z": -17.1, "face": "+z"},
+        {"x": -7.605, "z": -13.5, "face": "-x"},
+        {"x": -7.065, "z": -13.5, "face": "+x"},
+        {"x": -5.2975, "z": -17.1, "face": "+z"},
+        {"x": -2.0375, "z": -17.1, "face": "+z"},
+        {"x": -0.27, "z": -13.5, "face": "-x"},
+        {"x": 0.27, "z": -13.5, "face": "+x"},
+        {"x": 2.0375, "z": -17.1, "face": "+z"},
+        {"x": 5.2975, "z": -17.1, "face": "+z"},
+        {"x": 7.065, "z": -13.5, "face": "-x"}
+      ],
+      "pylons": [
+        {"id": "fin-front-east", "x": 7.335, "z": -2.7, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "+z", "cove": 14, "edge": {"face": "-z", "strength": 14}},
+        {"id": "fin-front-mid", "x": 0.0, "z": -2.7, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "+z", "cove": 14, "edge": {"face": "-z", "strength": 14}},
+        {"id": "fin-front-west", "x": -7.335, "z": -2.7, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "+z", "cove": 14, "edge": {"face": "-z", "strength": 14}},
+        {"id": "fin-back-west", "x": -7.335, "z": -14.4, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "-z", "cove": 14, "edge": {"face": "+z", "strength": 14}},
+        {"id": "fin-back-mid", "x": 0.0, "z": -14.4, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "-z", "cove": 14, "edge": {"face": "+z", "strength": 14}},
+        {"id": "fin-back-east", "x": 7.335, "z": -14.4, "width": 0.54, "thickness": 5.4, "height": 3.42, "against": "-z", "cove": 14, "edge": {"face": "+z", "strength": 14}}
       ],
       "blocks": [
-        {"id": "bench-west", "x0": -8.1, "x1": -4.5, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true},
-        {"id": "bench-east", "x0": -0.9, "x1": 2.7, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true}
+        {"id": "bench-west", "x0": -5.47, "x1": -1.87, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true},
+        {"id": "bench-east", "x0": 1.87, "x1": 5.47, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true},
+        {"id": "quote-desk", "x0": 9.65, "x1": 12.35, "z0": -14.94, "z1": -14.22, "height": 0.92, "glow": true, "top": true, "halo": 9, "blotter": {"x0": 10.64, "x1": 11.36, "z0": -14.79, "z1": -14.37}}
       ],
-      "mural": {"z": -8.55, "width": 10.8, "height": 2.7, "centre": 2.25}
+      "rugs": [
+        {"x0": 8.5, "x1": 13.5, "z0": -4.5, "z1": -0.9},
+        {"x0": 1.17, "x1": 6.165, "z0": -4.5, "z1": -0.9},
+        {"x0": -6.165, "x1": -1.17, "z0": -4.5, "z1": -0.9},
+        {"x0": -13.5, "x1": -8.5, "z0": -4.5, "z1": -0.9},
+        {"x0": -13.5, "x1": -8.5, "z0": -16.2, "z1": -12.6},
+        {"x0": -6.165, "x1": -1.17, "z0": -16.2, "z1": -12.6},
+        {"x0": 1.17, "x1": 6.165, "z0": -16.2, "z1": -12.6},
+        {"x0": 8.5, "x1": 13.5, "z0": -16.2, "z1": -12.6}
+      ],
+      "mural": {"z": -8.55, "width": 6.3, "text": 5.4, "height": 2.7, "centre": 2.25},
+      "bays": {
+        "label": {"centre": 3.6, "width": 5.4, "height": 0.4},
+        "list": [
+          {"id": "highlights", "x": 11.0025, "wall": "front", "pieces": 3},
+          {"id": "tourism", "x": 3.6675, "wall": "front", "pieces": 4},
+          {"id": "shops", "x": -3.6675, "wall": "front", "pieces": 4},
+          {"id": "systems", "x": -11.0025, "wall": "front", "pieces": 4},
+          {"id": "services", "x": -11.0025, "wall": "back", "pieces": 4},
+          {"id": "brands", "x": -3.6675, "wall": "back", "pieces": 4},
+          {"id": "more", "x": 3.6675, "wall": "back", "pieces": 4},
+          {"id": "quote", "x": 11.0025, "wall": "back", "pieces": 0}
+        ]
+      },
+      "pitch": {
+        "statement": {"x": 7.605, "z": -14.4, "face": "+x", "width": 4.68, "height": 2.88, "centre": 1.8, "wash": {"offset": 1.35, "strength": 40}},
+        "delivers": {"x": 11.0025, "z": -17.1, "face": "+z", "width": 6.2, "height": 2.7, "centre": 2.07, "wash": {"offset": 1.35, "strength": 44}},
+        "stand": {"x": 11.0, "z": -13.3},
+        "reach": 1.7
+      }
     },
     {
       "id": "media",
@@ -32,19 +90,49 @@
       "mirror": true,
       "ceiling": 6.3,
       "walls": "blackstone",
+      "screen": {"width": 1.44, "height": 2.56, "centre": 2.25, "panelWidth": 1.72, "panelHeight": 2.84, "proud": 0.09, "wash": 1.35},
       "exhibits": [
-        {"x": 5.4, "z": -17.1, "face": "+z"},
-        {"x": 0.0, "z": -17.1, "face": "+z"},
-        {"x": -5.4, "z": -17.1, "face": "+z"},
-        {"x": -5.4, "z": 0.0, "face": "-z"},
-        {"x": 0.0, "z": 0.0, "face": "-z"},
-        {"x": 5.4, "z": 0.0, "face": "-z"}
+        {"x": 11.74, "z": -17.1, "face": "+z"},
+        {"x": 8.86, "z": -17.1, "face": "+z", "wide": true},
+        {"x": 5.98, "z": -17.1, "face": "+z"},
+        {"x": 3.1, "z": -17.1, "face": "+z", "wide": true},
+        {"x": 0.22, "z": -17.1, "face": "+z"},
+        {"x": -2.66, "z": -17.1, "face": "+z", "wide": true},
+        {"x": -5.54, "z": -17.1, "face": "+z"},
+        {"x": -8.42, "z": -17.1, "face": "+z", "wide": true},
+        {"x": -11.3, "z": -17.1, "face": "+z"}
+      ],
+      "stations": [
+        {"id": "creator", "face": "-z", "x0": 1.6, "x1": 12.6},
+        {"id": "technology", "face": "-z", "x0": -9.4, "x1": -2.2}
       ],
       "blocks": [
-        {"id": "row-front", "x0": -6.3, "x1": -5.4, "z0": -12.15, "z1": -4.95, "height": 0.45, "glow": true},
-        {"id": "row-back", "x0": -2.7, "x1": -1.8, "z0": -12.15, "z1": -4.95, "height": 0.45, "glow": true}
+        {"id": "desk-editing", "x0": -10.45, "x1": -9.65, "z0": -10.45, "z1": -6.65, "height": 0.78, "top": true, "halo": 6},
+        {"id": "desk-technology", "x0": -7.5, "x1": -4.1, "z0": -0.85, "z1": -0.05, "height": 0.78, "top": true, "halo": 6}
       ],
-      "bigScreen": {"z": -8.55, "width": 8.64, "height": 4.86, "centre": 3.15}
+      "chair": {"width": 0.56, "depth": 0.54, "seat": 0.47, "pad": 0.07, "rest": 0.64, "back": 0.96, "backDepth": 0.06, "base": 0.4},
+      "chairs": [
+        {"id": "desk-editing-chair", "x": -9.0, "z": -8.55, "facing": "-x"},
+        {"id": "desk-technology-chair", "x": -4.85, "z": -1.3, "facing": "+z"}
+      ],
+      "props": [
+        {"id": "desk-editing-stand-l", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -7.53, "z1": -7.47},
+        {"id": "desk-editing-monitor-l", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -8.0, "z1": -7.0, "screen": {"face": "+x", "strength": 3}},
+        {"id": "desk-editing-stand-m", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -8.58, "z1": -8.52},
+        {"id": "desk-editing-monitor-m", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -9.05, "z1": -8.05, "screen": {"face": "+x", "strength": 3}},
+        {"id": "desk-editing-stand-r", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -9.63, "z1": -9.57},
+        {"id": "desk-editing-monitor-r", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -10.1, "z1": -9.1, "screen": {"face": "+x", "strength": 3}},
+        {"id": "desk-editing-keys", "material": "steel", "x0": -9.95, "x1": -9.79, "y0": 0.78, "y1": 0.8, "z0": -8.9, "z1": -8.2},
+        {"id": "desk-editing-faders", "material": "steel", "x0": -9.98, "x1": -9.76, "y0": 0.78, "y1": 0.81, "z0": -7.6, "z1": -7.05},
+        {"id": "desk-technology-stand-l", "material": "steel", "x0": -4.58, "x1": -4.52, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-technology-monitor-l", "material": "blackstone", "x0": -4.86, "x1": -4.24, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-technology-stand-r", "material": "steel", "x0": -7.08, "x1": -7.02, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-technology-monitor-r", "material": "blackstone", "x0": -7.36, "x1": -6.74, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-technology-keys", "material": "steel", "x0": -6.12, "x1": -5.48, "y0": 0.78, "y1": 0.8, "z0": -0.54, "z1": -0.38}
+      ],
+      "bigScreen": {"z": -8.55, "width": 3.0375, "height": 5.4, "centre": 3.2},
+      "boards": {"width": 3.6, "height": 3.9, "centre": 3.2, "near": -4.05, "far": -13.05},
+      "cinema": {"seat": {"x": -9.4, "z": -8.55}, "facing": -90, "fit": {"seat": 0.47, "back": 0.4}, "camera": {"position": [-3.5, 1.8, -8.35], "target": [-14.4, 1.7, -8.55], "fov": 44}, "upright": {"position": [-4.0, 1.9, -8.4], "target": [-14.4, 1.0, -8.55], "fov": 28}, "stand": {"x": -7.2, "z": -8.55}, "reach": 1.4}
     },
     {
       "id": "sketches",
@@ -52,12 +140,17 @@
       "ceiling": 4.5,
       "walls": "concrete",
       "exhibits": [
-        {"x": 2.7, "z": -17.1, "face": "+z"},
-        {"x": -2.7, "z": -17.1, "face": "+z"},
-        {"x": -8.1, "z": -17.1, "face": "+z"},
-        {"x": -8.1, "z": 0.0, "face": "-z"},
-        {"x": -2.7, "z": 0.0, "face": "-z"},
-        {"x": 2.7, "z": 0.0, "face": "-z"}
+        {"x": 11.25, "z": -17.1, "face": "+z"},
+        {"x": 6.75, "z": -17.1, "face": "+z"},
+        {"x": 2.25, "z": -17.1, "face": "+z"},
+        {"x": -2.25, "z": -17.1, "face": "+z"},
+        {"x": -6.75, "z": -17.1, "face": "+z"},
+        {"x": -11.25, "z": -17.1, "face": "+z"},
+        {"x": -9.0, "z": 0.0, "face": "-z"},
+        {"x": -4.5, "z": 0.0, "face": "-z"},
+        {"x": 0.0, "z": 0.0, "face": "-z"},
+        {"x": 4.5, "z": 0.0, "face": "-z"},
+        {"x": 9.0, "z": 0.0, "face": "-z"}
       ],
       "blocks": [
         {"id": "table", "x0": -7.2, "x1": 0.0, "z0": -9.45, "z1": -7.65, "height": 0.9, "glow": true, "top": true, "paper": 0.09}
@@ -74,26 +167,69 @@
       "level": 4,
       "ceiling": 4.5,
       "walls": "blackstone",
+      "screen": {"width": 2.88, "height": 1.8, "centre": 2.3, "panelWidth": 3.0, "panelHeight": 1.92},
       "exhibits": [
-        {"x": 7.2, "z": -4.77, "face": "-z"},
-        {"x": 1.8, "z": -12.33, "face": "+z"},
-        {"x": -3.6, "z": -4.77, "face": "-z"},
-        {"x": -3.6, "z": -4.23, "face": "+z"},
-        {"x": 1.8, "z": -12.87, "face": "-z"},
-        {"x": 7.2, "z": -4.23, "face": "+z"}
+        {"x": 6.0, "z": -17.1, "face": "+z"},
+        {"x": 7.6, "z": 0.0, "face": "-z"},
+        {"x": 4.4, "z": 0.0, "face": "-z"},
+        {"x": -8.4, "z": -17.1, "face": "+z"},
+        {"x": -5.2, "z": -17.1, "face": "+z"},
+        {"x": -5.6, "z": 0.0, "face": "-z"}
       ],
-      "pylons": [
-        {"id": "pylon-1", "x": 7.2, "z": -4.5, "width": 3.96, "thickness": 0.54, "height": 3.42},
-        {"id": "pylon-2", "x": 1.8, "z": -12.6, "width": 3.96, "thickness": 0.54, "height": 3.42},
-        {"id": "pylon-3", "x": -3.6, "z": -4.5, "width": 3.96, "thickness": 0.54, "height": 3.42}
+      "stations": [
+        {"id": "development", "face": "+z", "x0": 2.6, "x1": 9.4},
+        {"id": "intelligence", "face": "-z", "x0": 2.6, "x1": 9.4},
+        {"id": "creative", "face": "+z", "x0": -10.2, "x1": -3.4},
+        {"id": "systems", "face": "-z", "x0": -10.2, "x1": -3.4}
       ],
-      "blocks": [],
+      "blocks": [
+        {"id": "desk-development", "x0": 4.3, "x1": 7.7, "z0": -17.05, "z1": -16.25, "height": 0.78, "top": true, "halo": 6},
+        {"id": "desk-intelligence", "x0": 4.3, "x1": 7.7, "z0": -0.85, "z1": -0.05, "height": 0.78, "top": true, "halo": 6},
+        {"id": "desk-creative", "x0": -8.5, "x1": -5.1, "z0": -17.05, "z1": -16.25, "height": 0.78, "top": true, "halo": 6},
+        {"id": "desk-systems", "x0": -7.2, "x1": -4.0, "z0": -0.85, "z1": -0.05, "height": 0.78, "top": true, "halo": 6},
+        {"id": "core-dais", "x0": -1.85, "x1": 0.85, "z0": -9.9, "z1": -7.2, "height": 0.3, "rim": 2.5}
+      ],
+      "racks": {"x0": -10.1, "count": 4, "width": 0.7, "z0": -1.05, "z1": -0.05, "height": 2.25, "face": "-z"},
+      "chair": {"width": 0.52, "depth": 0.5, "seat": 0.47, "pad": 0.07, "rest": 0.64, "back": 0.96, "backDepth": 0.06, "base": 0.4},
+      "chairs": [
+        {"id": "desk-development-chair", "x": 6.95, "z": -15.8, "facing": "-z"},
+        {"id": "desk-intelligence-chair", "x": 6.95, "z": -1.3, "facing": "+z"},
+        {"id": "desk-creative-chair", "x": -5.85, "z": -15.8, "facing": "-z"},
+        {"id": "desk-systems-chair", "x": -4.65, "z": -1.3, "facing": "+z"}
+      ],
+      "props": [
+        {"id": "desk-development-stand-l", "material": "steel", "x0": 4.72, "x1": 4.78, "y0": 0.78, "y1": 0.86, "z0": -16.74, "z1": -16.62},
+        {"id": "desk-development-monitor-l", "material": "blackstone", "x0": 4.44, "x1": 5.06, "y0": 0.84, "y1": 1.22, "z0": -16.7, "z1": -16.66, "screen": {"face": "+z", "strength": 3}},
+        {"id": "desk-development-stand-r", "material": "steel", "x0": 7.22, "x1": 7.28, "y0": 0.78, "y1": 0.86, "z0": -16.74, "z1": -16.62},
+        {"id": "desk-development-monitor-r", "material": "blackstone", "x0": 6.94, "x1": 7.56, "y0": 0.84, "y1": 1.22, "z0": -16.7, "z1": -16.66, "screen": {"face": "+z", "strength": 3}},
+        {"id": "desk-development-keys", "material": "steel", "x0": 5.68, "x1": 6.32, "y0": 0.78, "y1": 0.8, "z0": -16.52, "z1": -16.36},
+        {"id": "desk-intelligence-stand-l", "material": "steel", "x0": 4.72, "x1": 4.78, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-intelligence-monitor-l", "material": "blackstone", "x0": 4.44, "x1": 5.06, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-intelligence-stand-r", "material": "steel", "x0": 7.22, "x1": 7.28, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-intelligence-monitor-r", "material": "blackstone", "x0": 6.94, "x1": 7.56, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-intelligence-keys", "material": "steel", "x0": 5.68, "x1": 6.32, "y0": 0.78, "y1": 0.8, "z0": -0.54, "z1": -0.38},
+        {"id": "desk-creative-stand-l", "material": "steel", "x0": -8.08, "x1": -8.02, "y0": 0.78, "y1": 0.86, "z0": -16.74, "z1": -16.62},
+        {"id": "desk-creative-monitor-l", "material": "blackstone", "x0": -8.36, "x1": -7.74, "y0": 0.84, "y1": 1.22, "z0": -16.7, "z1": -16.66, "screen": {"face": "+z", "strength": 3}},
+        {"id": "desk-creative-stand-r", "material": "steel", "x0": -5.58, "x1": -5.52, "y0": 0.78, "y1": 0.86, "z0": -16.74, "z1": -16.62},
+        {"id": "desk-creative-monitor-r", "material": "blackstone", "x0": -5.86, "x1": -5.24, "y0": 0.84, "y1": 1.22, "z0": -16.7, "z1": -16.66, "screen": {"face": "+z", "strength": 3}},
+        {"id": "desk-creative-keys", "material": "steel", "x0": -7.12, "x1": -6.48, "y0": 0.78, "y1": 0.8, "z0": -16.52, "z1": -16.36},
+        {"id": "desk-systems-stand-l", "material": "steel", "x0": -6.78, "x1": -6.72, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-systems-monitor-l", "material": "blackstone", "x0": -7.06, "x1": -6.44, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-systems-stand-r", "material": "steel", "x0": -4.48, "x1": -4.42, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
+        {"id": "desk-systems-monitor-r", "material": "blackstone", "x0": -4.76, "x1": -4.14, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
+        {"id": "desk-systems-keys", "material": "steel", "x0": -5.92, "x1": -5.28, "y0": 0.78, "y1": 0.8, "z0": -0.54, "z1": -0.38},
+        {"id": "beam--10.2", "material": "steel", "x0": -10.27, "x1": -10.13, "y0": 4.3, "y1": 4.5, "z0": -17.1, "z1": 0.0},
+        {"id": "beam--3.4", "material": "steel", "x0": -3.47, "x1": -3.33, "y0": 4.3, "y1": 4.5, "z0": -17.1, "z1": 0.0},
+        {"id": "beam-+2.6", "material": "steel", "x0": 2.53, "x1": 2.67, "y0": 4.3, "y1": 4.5, "z0": -17.1, "z1": 0.0},
+        {"id": "beam-+9.4", "material": "steel", "x0": 9.33, "x1": 9.47, "y0": 4.3, "y1": 4.5, "z0": -17.1, "z1": 0.0}
+      ],
+      "core": {"x": -0.5, "z": -8.55, "centre": 2.45, "radius": 1.1, "plinth": 0.3, "hung": true, "stand": {"x": 1.75, "z": -8.55}, "reach": 1.5},
       "floorLines": [
-        {"z": -4.5, "x0": -12.6, "x1": 9.0},
-        {"z": -12.6, "x0": -12.6, "x1": 9.0}
+        {"z": -14.9, "x0": -13.2, "x1": 12.6},
+        {"z": -2.2, "x0": -13.2, "x1": 12.6}
       ],
-      "mural": {"z": -8.55, "width": 10.8, "height": 2.7, "centre": 2.25, "text": 6.3},
-      "ceilingRuns": {"x0": -10.8, "x1": 9.0, "width": 0.1, "rest": 16}
+      "mural": {"z": -13.2, "width": 6.6, "height": 2.7, "centre": 2.25, "text": 6.0},
+      "ceilingRuns": {"x0": -13.5, "x1": 12.6, "width": 0.1, "rest": 16, "extra": [-5.0, -12.1]}
     },
     {
       "id": "office",
@@ -104,26 +240,32 @@
       "window": true,
       "exhibits": [],
       "blocks": [
-        {"id": "desk", "x0": -9.9, "x1": -5.4, "z0": -4.5, "z1": -3.42, "height": 0.76, "glow": true, "top": true, "blotter": {"x0": -8.33, "x1": -6.98, "z0": -3.96, "z1": -3.51}},
+        {"id": "desk", "x0": -9.9, "x1": -5.4, "z0": -4.5, "z1": -3.42, "height": 0.76, "glow": true, "top": true, "halo": 9},
+        {"id": "holo-table", "x0": -3.5, "x1": -0.1, "z0": -4.5, "z1": -3.6, "height": 0.92, "glow": true, "glowStrength": 7},
         {"id": "low-table", "x0": -6.75, "x1": -4.95, "z0": -11.7, "z1": -9.9, "height": 0.36, "glow": true, "glowStrength": 5, "sheets": true},
         {"id": "meeting-table", "x0": 1.8, "x1": 7.2, "z0": -4.05, "z1": -2.7, "height": 0.74, "glow": true, "top": true},
-        {"id": "bench-back", "x0": 5.4, "x1": 9.0, "z0": -16.65, "z1": -15.75, "height": 0.45, "glow": true, "glowStrength": 6}
+        {"id": "bench-back", "x0": 5.4, "x1": 9.0, "z0": -16.65, "z1": -15.75, "height": 0.45, "glow": true, "glowStrength": 6},
+        {"id": "lounge-table", "x0": -12.38, "x1": -11.92, "z0": -2.59, "z1": -1.91, "height": 0.36, "glow": true, "glowStrength": 4}
       ],
       "host": {"x": -7.65, "z": -2.16},
       "mural": {"z": -8.55, "width": 10.8, "height": 2.7, "centre": 2.25, "wash": {"offset": 1.8, "strength": 124}, "text": 6.3},
       "general": 18,
       "rugs": [
         {"x0": -9.9, "x1": -1.8, "z0": -13.5, "z1": -8.1},
-        {"x0": 0.9, "x1": 8.1, "z0": -5.4, "z1": -1.35}
+        {"x0": 0.9, "x1": 8.1, "z0": -5.4, "z1": -1.35},
+        {"x0": -14.05, "x1": -10.25, "z0": -3.78, "z1": -0.72}
       ],
       "luminaires": [
         {"id": "over-desk", "x0": -9.45, "x1": -5.85, "z0": -3.87, "z1": -3.69, "y0": 3.54, "y1": 3.6, "role": "light_line", "strength": 75, "emitter": 0.06, "rods": [-9.0, -6.3]},
-        {"id": "over-meeting", "x0": 2.25, "x1": 6.75, "z0": -3.465, "z1": -3.285, "y0": 3.54, "y1": 3.6, "role": "light_line", "strength": 60, "emitter": 0.06, "rods": [2.7, 6.3]}
+        {"id": "over-meeting", "x0": 2.25, "x1": 6.75, "z0": -3.465, "z1": -3.285, "y0": 3.54, "y1": 3.6, "role": "light_line", "strength": 60, "emitter": 0.06, "rods": [2.7, 6.3]},
+        {"id": "over-lounge", "x0": -7.65, "x1": -4.05, "z0": -10.89, "z1": -10.71, "y0": 3.54, "y1": 3.6, "role": "light_line", "strength": 96, "emitter": 0.06, "rods": [-7.2, -4.5]}
       ],
       "sofa": {"seat": 0.42, "cushion": 0.1, "back": 0.86, "backDepth": 0.2},
       "sofas": [
         {"id": "sofa-west", "x0": -9.0, "x1": -8.1, "z0": -12.6, "z1": -9.0, "back": "-x"},
-        {"id": "sofa-east", "x0": -3.6, "x1": -2.7, "z0": -12.6, "z1": -9.0, "back": "+x"}
+        {"id": "sofa-east", "x0": -3.6, "x1": -2.7, "z0": -12.6, "z1": -9.0, "back": "+x"},
+        {"id": "armchair-host", "x0": -13.62, "x1": -12.9, "z0": -2.67, "z1": -1.83, "back": "-x"},
+        {"id": "armchair-guest", "x0": -11.4, "x1": -10.68, "z0": -2.67, "z1": -1.83, "back": "+x"}
       ],
       "chair": {"width": 0.52, "depth": 0.5, "seat": 0.47, "pad": 0.07, "rest": 0.64, "back": 0.96, "backDepth": 0.06, "base": 0.4},
       "chairs": [
@@ -138,38 +280,38 @@
       "lamp": {"height": 1.62, "post": 0.06, "strength": 26},
       "lamps": [
         {"id": "lamp-north", "x": -9.45, "z": -8.7, "toward": "+x"},
-        {"id": "lamp-south", "x": -2.25, "z": -12.9, "toward": "-x"}
+        {"id": "lamp-south", "x": -2.25, "z": -12.9, "toward": "-x"},
+        {"id": "lamp-lounge", "x": -13.9, "z": -1.12, "toward": "+x"}
       ],
-      "raft": {"x0": -9.9, "x1": -1.8, "z0": -13.5, "z1": -8.1, "y": 3.6, "thickness": 0.12, "cove": 20, "down": 26, "lines": [-12.15, -9.45], "rods": 0.45},
       "shelving": {
         "x0": -10.8, "x1": 3.6, "depth": 0.45, "height": 3.6, "base": 0.9, "bays": 8, "tiers": 3,
         "upright": 0.06, "shelf": 0.05, "niche": 8, "cove": 22,
         "holds": ["B.OB.BS.", ".B..OB.B", "BS..B.OB"],
-        "screen": {"bay": 2, "bays": 2, "row": 1, "rows": 2, "width": 3.3, "height": 1.62, "recess": 0.06, "strength": 4}
+        "alcove": {"bay": 1, "bays": 4, "row": 1, "rows": 2, "depth": 0.36, "light": 11}
       },
-      "photos": {"x": 7.2, "centre": 2.25, "frame": 0.84, "gap": 0.18, "columns": 3, "rows": 2, "proud": 0.035, "border": 0.025, "lamp": {"rise": 0.15, "off": 0.3, "strength": 36}},
-      "plaque": {"x": 10.2, "centre": 1.62, "width": 1.2, "height": 0.72, "proud": 0.03, "lamp": {"rise": 0.2, "off": 0.22, "strength": 26}},
-      "social": {
-        "github": {"props": ["monitor", "monitor-foot", "keyboard"], "stands": [{"x": -9.3, "z": -5.25, "reach": 1.5}, {"x": -8.5, "z": -2.7, "reach": 1.3}]},
-        "youtube": {"stand": 1.6, "reach": 2.2},
-        "instagram": {"stand": 2.25, "reach": 2.2},
-        "linkedin": {"stand": 1.5, "reach": 1.7}
-      },
+      "commits": {"x": 7.2, "centre": 2.1, "width": 6.9, "height": 1.56, "proud": 0.035, "cell": 0.094, "pitch": 0.12, "top": 0.5},
+      "icons": {"count": 5, "table": "holo-table", "spacing": 0.62, "size": 0.36, "rise": 0.3, "base": {"size": 0.2, "strength": 5}, "stand": 0.62, "reach": 0.9},
+      "console": {"panes": {"x": -7.65, "z": -4.06, "width": 1.26, "height": 0.72, "rise": 0.09, "wing": 0.92, "fold": 28}, "keys": {"x0": -8.35, "x1": -6.95, "z0": -3.86, "z1": -3.5}, "model": {"x": -5.75, "z": -3.96, "size": 0.8, "rise": 0.16, "base": 0.32}},
+      "trophies": {"count": 8, "size": 0.42, "plinth": {"width": 0.38, "depth": 0.24, "height": 0.08}},
       "planter": {"height": 0.45, "lamp": 8},
       "planters": [
-        {"id": "tree-nw", "x": -12.6, "z": -1.9, "size": 1.35, "tree": 4.2},
+        {"id": "plant-lounge", "x": -13.72, "z": -3.42, "size": 0.5, "tree": 1.25},
         {"id": "tree-ne", "x": 12.6, "z": -1.9, "size": 1.35, "tree": 4.2},
         {"id": "tree-sw", "x": -12.6, "z": -15.2, "size": 1.35, "tree": 4.2},
         {"id": "tree-se", "x": 12.6, "z": -15.2, "size": 1.35, "tree": 4.2}
       ],
       "props": [
-        {"id": "monitor-foot", "material": "steel", "x0": -9.36, "x1": -9.24, "y0": 0.76, "y1": 0.88, "z0": -3.74, "z1": -3.66},
-        {"id": "monitor", "material": "steel", "x0": -9.72, "x1": -8.88, "y0": 0.86, "y1": 1.33, "z0": -3.715, "z1": -3.685, "screen": {"face": "+z", "strength": 5}, "line": {"face": "-z", "width": 0.14, "y": 0.93}},
-        {"id": "keyboard", "material": "steel", "x0": -9.52, "x1": -9.08, "y0": 0.76, "y1": 0.775, "z0": -3.6, "z1": -3.47},
-        {"id": "desk-book-1", "material": "plaster", "x0": -6.42, "x1": -6.1, "y0": 0.76, "y1": 0.81, "z0": -4.2, "z1": -3.96},
-        {"id": "desk-book-2", "material": "steel", "x0": -6.41, "x1": -6.115, "y0": 0.81, "y1": 0.858, "z0": -4.2, "z1": -3.96},
-        {"id": "desk-book-3", "material": "plaster", "x0": -6.4, "x1": -6.13, "y0": 0.858, "y1": 0.906, "z0": -4.2, "z1": -3.96}
-      ]
+        {"id": "lounge-book-1", "material": "plaster", "x0": -12.33, "x1": -12.07, "y0": 0.36, "y1": 0.398, "z0": -2.5, "z1": -2.32},
+        {"id": "lounge-book-2", "material": "steel", "x0": -12.32, "x1": -12.085, "y0": 0.398, "y1": 0.43, "z0": -2.49, "z1": -2.33}
+      ],
+      "lounge": {
+        "seat": 0.52, "back": 0.42,
+        "host": {"chair": "armchair-host", "stand": {"x": -12.78, "z": -2.25}, "facing": 90},
+        "guest": {"chair": "armchair-guest", "stand": {"x": -11.52, "z": -2.25}, "facing": -90},
+        "walk": [{"x": -9.0, "z": -1.45}, {"x": -12.7, "z": -1.3}],
+        "approach": {"x": -11.3, "z": -3.55, "reach": 1.5},
+        "camera": {"position": [-9.3, 1.68, -0.68], "target": [-12.2, 1.0, -2.65], "fov": 42}
+      }
     }
   ]
 }

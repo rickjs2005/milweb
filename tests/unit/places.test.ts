@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CLIPS, isGallery, OFFICE, worksOf } from "@/data/portfolio";
+import { CLIPS, FOYER, isGallery, OFFICE, worksOf } from "@/data/portfolio";
 import { INTERACTABLES, interactablesAt, withinReach } from "@/game/interaction/interactables";
 import { exteriorColliders, floorColliders, liftDoorCollider, overlapsBody } from "@/game/physics/colliders";
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
@@ -138,7 +138,8 @@ describe("floor colliders", () => {
 describe("what the floors show", () => {
   it("has a piece for every screen and a screen for every piece", () => {
     for (const floor of FLOORS) {
-      const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? CLIPS : [];
+      // The cinema's foyer hangs a poster for some of its films: the rest are chosen in the bar.
+      const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? FOYER : [];
       expect(floor.exhibits.length, floor.id).toBe(pieces.length);
     }
   });
@@ -158,14 +159,28 @@ describe("what the floors show", () => {
   it("keeps every screen on a wall of its room, clear of its neighbours", () => {
     for (const floor of FLOORS) {
       floor.exhibits.forEach((spot, index) => {
-        expect(spot.x - SCREEN.panelWidth / 2).toBeGreaterThanOrEqual(ROOM.west);
-        expect(spot.x + SCREEN.panelWidth / 2).toBeLessThanOrEqual(ROOM.east);
+        // A screen runs along x on a wall that looks along z, and along z on one that looks along x.
+        const alongX = spot.face.endsWith("z");
+        const [at, lo, hi] = alongX ? [spot.x, ROOM.west, ROOM.east] : [spot.z, ROOM.back, ROOM.front];
+        expect(at - floor.screen.panelWidth / 2, floor.id).toBeGreaterThanOrEqual(lo);
+        expect(at + floor.screen.panelWidth / 2, floor.id).toBeLessThanOrEqual(hi);
         for (const other of floor.exhibits.slice(index + 1)) {
-          if (other.face !== spot.face || other.z !== spot.z) continue;
-          expect(Math.abs(other.x - spot.x)).toBeGreaterThanOrEqual(SCREEN.panelWidth);
+          if (other.face !== spot.face || (alongX ? other.z !== spot.z : other.x !== spot.x)) continue;
+          expect(Math.abs((alongX ? other.x : other.z) - at)).toBeGreaterThanOrEqual(floor.screen.panelWidth);
         }
       });
-      expect(SCREEN.centre + SCREEN.panelHeight / 2).toBeLessThan(floor.ceiling);
+      expect(floor.screen.centre + floor.screen.panelHeight / 2).toBeLessThan(floor.ceiling);
+      if (floor.bigScreen) {
+        // The cinema's posters are upright, as its films are: nine wide to sixteen tall.
+        expect(floor.screen.width / floor.screen.height, floor.id).toBeCloseTo(9 / 16, 6);
+        continue;
+      }
+      // A floor's own screens are the building's, smaller: the same shape, on the same line —
+      // but in the Lab, a display over a bench, high enough for the monitors on the bench under it.
+      expect(floor.screen.width / floor.screen.height).toBeCloseTo(SCREEN.width / SCREEN.height, 6);
+      if (floor.id === "lab") expect(floor.screen.centre).toBeGreaterThan(SCREEN.centre);
+      else expect(floor.screen.centre).toBe(SCREEN.centre);
+      expect(floor.screen.width).toBeLessThanOrEqual(SCREEN.width);
     }
   });
 
@@ -182,11 +197,15 @@ describe("what the floors show", () => {
         const clear = pylon.z - pylon.thickness / 2 > north || pylon.z + pylon.thickness / 2 < south;
         expect(clear, `${floor.id} ${pylon.id}`).toBe(true);
       }
-      // And both doorways look straight at them.
-      for (const z of HQ.lifts.centersZ) {
-        expect(z, floor.id).toBeLessThan(north);
-        expect(z, floor.id).toBeGreaterThan(south);
-      }
+      // And both doorways look straight at them — except where something hangs on the room's
+      // middle line (the Research Lab's core): there the words are beside it, clear of it, and
+      // one doorway looks straight at them.
+      const facing = HQ.lifts.centersZ.filter((z) => z < north && z > south);
+      if (floor.core?.hung) {
+        expect(facing.length, floor.id).toBeGreaterThanOrEqual(1);
+        const frame = floor.core.radius * 1.16;
+        expect(north < floor.core.z - frame || south > floor.core.z + frame, floor.id).toBe(true);
+      } else expect(facing, floor.id).toEqual([...HQ.lifts.centersZ]);
     }
   });
 
@@ -208,7 +227,7 @@ describe("things within reach", () => {
     }
   });
 
-  it("offer a lift in every cabin of every stop, the desk, its phone and the four sentences on the ground", () => {
+  it("offer a lift in every cabin of every stop, the desk and the four sentences on the ground", () => {
     for (const place of PLACES) {
       expect(interactablesAt(place).filter((item) => item.kind === "lift")).toHaveLength(CABINS);
     }
@@ -216,7 +235,7 @@ describe("things within reach", () => {
       interactablesAt("ground")
         .map((item) => item.kind)
         .sort(),
-    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception", "social"]);
+    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception"]);
     // The memorial's own, and one for each sentence on the other walls.
     expect(
       interactablesAt("ground")
@@ -225,7 +244,7 @@ describe("things within reach", () => {
         .sort(),
     ).toEqual(["huang", "jobs", "ng", "turing"]);
     expect(interactablesAt("office").some((item) => item.kind === "contact")).toBe(true);
-    expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(CLIPS.length);
+    expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(FOYER.length);
     for (const floor of ["projects", "sketches", "lab"] as const) {
       expect(
         interactablesAt(floor)
@@ -285,24 +304,49 @@ describe("the ride, as the stores tell it", () => {
     expect(world().place).toBe("ground");
   });
 
-  it("opens a panel for everything but a film, which it plays and stops", () => {
+  it("opens a panel for everything; in the cinema, sitting down puts a film on and getting up ends it", () => {
     const interaction = useInteraction.getState;
     interaction().reset();
     const desk = interactablesAt("ground").find((item) => item.kind === "reception")!;
     interaction().use(desk);
     expect(interaction().panel).toBe(desk);
+    expect(interaction().film).toBeNull();
     interaction().close();
     expect(interaction().panel).toBeNull();
 
+    // A poster: its own film.
     const [first, second] = interactablesAt("media").filter((item) => item.kind === "clip");
-    interaction().use(first!);
-    expect(interaction().panel).toBeNull();
-    expect(interaction().film).toBe(first!.slug);
     interaction().use(second!);
+    expect(interaction().panel).toBe(second);
     expect(interaction().film).toBe(second!.slug);
-    interaction().use(second!);
+    // The programme goes on, and round again at its ends; held, it is let go by a change of film.
+    const at = CLIPS.findIndex((clip) => clip.slug === second!.slug);
+    interaction().setPaused(true);
+    interaction().nextFilm(1);
+    expect(interaction().film).toBe(CLIPS[at + 1]!.slug);
+    expect(interaction().paused).toBe(false);
+    interaction().nextFilm(-(at + 2));
+    expect(interaction().film).toBe(CLIPS[CLIPS.length - 1]!.slug);
+    interaction().nextFilm(1);
+    expect(interaction().film).toBe(CLIPS[0]!.slug);
+    // The first poster is the Content Wall's first film.
+    expect(first!.slug).toBe(FOYER[0]!.slug);
+    // Any film of the programme can be chosen by name; a name that is not one changes nothing.
+    interaction().chooseFilm(CLIPS[CLIPS.length - 2]!.slug);
+    expect(interaction().film).toBe(CLIPS[CLIPS.length - 2]!.slug);
+    interaction().chooseFilm("nothing");
+    expect(interaction().film).toBe(CLIPS[CLIPS.length - 2]!.slug);
+    interaction().close();
+    expect(interaction().panel).toBeNull();
     expect(interaction().film).toBeNull();
+
+    // The seats: the programme from its first film.
+    const seats = interactablesAt("media").find((item) => item.kind === "cinema")!;
+    interaction().use(seats);
+    expect(interaction().panel).toBe(seats);
+    expect(interaction().film).toBe(CLIPS[0]!.slug);
     interaction().reset();
+    expect(interaction().film).toBeNull();
   });
 });
 

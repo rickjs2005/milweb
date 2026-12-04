@@ -163,6 +163,10 @@ for (const action of (args.do ?? "").split(";").filter(Boolean)) {
     await page.mouse.down({ button: "right" });
     await page.mouse.move(width / 2 + dx, height / 2 + dy, { steps: 16 });
     await page.mouse.up({ button: "right" });
+  } else if (verb === "move") {
+    // move:x,y puts a free mouse over a point of the page (CSS pixels): what hovering shows.
+    const [mx, my] = rest[0].split(",").map(Number);
+    await page.mouse.move(mx, my, { steps: 8 });
   } else if (verb === "wheel") {
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.wheel(0, Number(rest[0]));

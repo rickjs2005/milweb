@@ -1,9 +1,10 @@
-import { Group } from "three";
+import { Group, Vector3 } from "three";
 import type { CharacterDefinition } from "@/data/characters";
 import { closeUpOpacity, REST_PITCH } from "@/game/camera/follow";
 import type { CharacterModel } from "@/game/characters/assets";
 import { CharacterAvatar } from "@/game/characters/CharacterAvatar";
 import type { CharacterModelId } from "@/game/characters/contract";
+import type { SeatFit } from "@/game/characters/seat";
 import { Locomotion } from "@/game/characters/locomotion";
 import { playerInput, type MoveIntent } from "@/game/input/InputState";
 import type { Vec3 } from "@/game/world/layout";
@@ -16,6 +17,15 @@ import { PLAYER_MOTOR, PlayerMotor, shortestAngle, type Displacement } from "./m
 const HEAD_FOLLOWS_TILT = 0.7;
 /** A gesture is for somebody standing: walking off faster than this (m/s) drops it. */
 const GESTURE_HOLDS_BELOW = 0.6;
+/** The character goes out where it stands, and comes back where it sits, in this long each (seconds). */
+const VEIL_SECONDS = 0.38;
+
+/** A chair the character is shown sitting in: where it stands in front of it, and the way it then faces. */
+export interface PlayerSeat {
+  readonly position: Vec3;
+  readonly heading: number;
+  readonly fit: SeatFit;
+}
 
 /** What the player needs from whoever resolves collisions. */
 export interface CharacterBody {
@@ -53,6 +63,14 @@ export class PlayerSystem {
   private zoneListener: (zone: ZoneId | null) => void = () => {};
   /** Whether the legs were walking in reverse on the last frame. */
   private reversed = false;
+  /** The chair the character is asked to be in, or null; and whether it is drawn there yet. */
+  private chair: PlayerSeat | null = null;
+  private sitting: PlayerSeat | null = null;
+  /** How solid the character is drawn on its way into a chair or out of one: 1 there, 0 between. */
+  private veil = 1;
+  /** Whether the character has stepped out of the picture (see `stepAside`). */
+  private away = false;
+  private readonly here = new Vector3();
 
   constructor(
     private readonly models: Readonly<Record<CharacterModelId, CharacterModel>>,
@@ -94,8 +112,43 @@ export class PlayerSystem {
     this.avatar = next;
   }
 
+  /**
+   * Shows the character sitting in a chair, or — with null — standing where it stood again. Its
+   * body stays where it was: only what is drawn of it moves, going out where it stands and
+   * coming back seated (it does not walk to the chair: it is the visitor's to walk, and the
+   * visitor has asked to sit). A character whose skeleton cannot sit is shown standing by it.
+   */
+  sit(chair: PlayerSeat | null): void {
+    // Asked every frame for as long as the conversation lasts: the same chair is the same request.
+    const same =
+      chair !== null &&
+      this.chair !== null &&
+      chair.heading === this.chair.heading &&
+      chair.position.every((value, axis) => value === this.chair!.position[axis]);
+    if (!same) this.chair = chair;
+  }
+
+  /** Puts what is drawn of the character back on its feet, where its body is. */
+  /**
+   * Takes the character out of the picture, or lets it back in: it dissolves where it stands and
+   * its body stays. For a moment in which the camera looks at something from where the
+   * character is (a piece of the sketch room, open): the visitor is then the one looking.
+   */
+  stepAside(away: boolean): void {
+    this.away = away;
+  }
+
+  private unseat(): void {
+    this.sitting = null;
+    this.chair = null;
+    this.veil = 1;
+    this.avatar.root.position.set(0, 0, 0);
+    this.avatar.setSeat(0);
+  }
+
   /** Stands the character somewhere, at rest. `controlled` decides whether input moves it. */
   place(position: Vec3, heading: number, controlled: boolean): void {
+    this.unseat();
     this.controlled = controlled;
     this.motor.reset(heading);
     this.locomotion.reset();
@@ -137,6 +190,7 @@ export class PlayerSystem {
 
   /** Takes the character off stage (the tour shows the building alone). */
   withdraw(): void {
+    this.unseat();
     this.controlled = false;
     this.root.visible = false;
     playerLink.onStage = false;
@@ -161,12 +215,31 @@ export class PlayerSystem {
     if (!playerLink.onStage) return;
     const { motor, avatar } = this;
 
-    avatar.setHeading(motor.heading);
+    // Into a chair, or out of one: the character goes out where it is drawn, is put where it is
+    // to be, and comes back.
+    const wanted = this.controlled ? this.chair : null;
+    if (wanted !== this.sitting) {
+      this.veil = Math.max(0, this.veil - delta / VEIL_SECONDS);
+      if (this.veil === 0) {
+        this.sitting = wanted;
+        avatar.setSeat(wanted && avatar.learnToSit(wanted.fit) ? 1 : 0);
+        if (!wanted) avatar.root.position.set(0, 0, 0);
+      }
+    } else if (this.controlled && this.away) this.veil = Math.max(0, this.veil - delta / VEIL_SECONDS);
+    else if (this.veil < 1) this.veil = Math.min(1, this.veil + delta / VEIL_SECONDS);
+    const seated = this.sitting;
+    if (seated) {
+      // Where the chair is, from where the body stands: the body has not moved.
+      this.root.getWorldPosition(this.here);
+      avatar.root.position.set(seated.position[0] - this.here.x, seated.position[1] - this.here.y, seated.position[2] - this.here.z);
+    }
+
+    avatar.setHeading(seated ? seated.heading : motor.heading);
     const state = this.locomotion.update(motor.speed, delta);
     avatar.setState(state);
     avatar.update(delta, motor.speed, motor.grounded ? 0 : (this.body?.groundDistance() ?? 0), motor.backward);
     // Only the follow camera gets close enough to matter; composed shots keep their distance.
-    if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance));
+    if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance) * this.veil);
 
     // The head looks where the view looks, a little ahead of the body: round to it while the
     // body is still turning or is walking sideways, and up or down with the view's tilt. A

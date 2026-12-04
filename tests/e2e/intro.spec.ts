@@ -119,7 +119,7 @@ test.describe("the loading screen", () => {
       await page.goto(path);
       await waitForPhase(page, "ready");
       const viewport = page.viewportSize()!;
-      for (const id of ["enter", "loading-percent", "loading-state", "loading-picture", "light-site", "locale-switch"]) {
+      for (const id of ["enter", "loading-percent", "loading-state", "loading-picture", "light-site", "locale-switch", "open-index"]) {
         const box = (await page.getByTestId(id).boundingBox())!;
         expect(box.x, `${path} ${id}`).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, `${path} ${id}`).toBeLessThanOrEqual(viewport.width + 0.5);

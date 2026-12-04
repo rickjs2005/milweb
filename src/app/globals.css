@@ -190,3 +190,68 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* A block of a sheet coming in: up a little and out of nothing, each a moment after the one
+   before it (the delay is set on the element). Whoever asked for less motion gets it whole. */
+.hq-reveal {
+  animation: hq-reveal 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes hq-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hq-reveal {
+    animation: none;
+  }
+}
+
+/* How far into a film it is (the cinema's bar): a hairline the length of the film, lit in the
+   signal colour up to now (--along), with a small square to take hold of. */
+.hq-seek {
+  --along: 0%;
+  appearance: none;
+  height: 1.75rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hq-seek::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--color-signal) var(--along), rgb(236 231 222 / 0.2) var(--along));
+}
+
+.hq-seek::-moz-range-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--color-signal) var(--along), rgb(236 231 222 / 0.2) var(--along));
+}
+
+.hq-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: calc(-0.375rem + 1px);
+  background: var(--color-signal);
+  border: 0;
+}
+
+.hq-seek::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--color-signal);
+  border: 0;
+  border-radius: 0;
+}
+
+.hq-seek:focus-visible {
+  outline: 1px solid var(--color-signal);
+  outline-offset: 4px;
+}

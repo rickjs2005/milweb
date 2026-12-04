@@ -1,7 +1,7 @@
-import { CLIPS, isGallery, worksOf } from "@/data/portfolio";
+import { CLIPS, FOYER, isGallery, worksOf } from "@/data/portfolio";
 import { HQ, type Vec3 } from "@/game/world/layout";
 import { SENTENCE_PLACES, SENTENCES } from "@/game/world/lobby/sentences";
-import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, socialAt, type PlaceId } from "@/game/world/places";
+import { cabinSpot, CABINS, creatorCards, CREATOR, faceVector, FLOORS, floorLevel, PLACES, SKILL_BOARD, socialAt, type PlaceId } from "@/game/world/places";
 
 /**
  * Everything in the building a visitor can do something with, as points on its plan. The
@@ -13,12 +13,32 @@ import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, socialAt, ty
  *   memorial    in front of a wall with a sentence on it: read it, and where it comes from
  *               (the slab with the memorial's, and the three on the lobby's other walls)
  *   exhibit     in front of a screen: the piece of work it shows
- *   clip        in front of a poster of the media floor: play that film on the big screen
+ *   clip        in front of a poster of the media floor: sit down and watch that film on the big screen
+ *   cinema      behind the seats of the media floor: sit down and watch the programme
  *   contact     at the desk of the office: talk to Rick
- *   social      by a thing that leads to one of Rick's networks (the office's computer, screen,
- *               photographs and plate; the reception's phone): open it, in another tab
+ *   lounge      by the armchairs of the office's lounge: sit down with Rick and ask
+ *   quote       at the counter of the Projects floor: ask for a quote, and see how a project goes
+ *   tech        by the core of the Lab: every technology the building's pieces were made with
+ *   social      by one of the tokens over the office's table of networks, each the logo of one
+ *               of Rick's: open it, in another tab
+ *   creator     by a card of the Media Studio's Creator Station: one of Rick's channels, its
+ *               address and the room's films in its shape
+ *   skill       by the Media Studio's Editing Technology station: the skill the films are made with
  */
-export type InteractionKind = "lift" | "reception" | "memorial" | "exhibit" | "clip" | "contact" | "social";
+export type InteractionKind =
+  | "lift"
+  | "reception"
+  | "memorial"
+  | "exhibit"
+  | "clip"
+  | "cinema"
+  | "contact"
+  | "lounge"
+  | "quote"
+  | "tech"
+  | "social"
+  | "creator"
+  | "skill";
 
 export interface Interactable {
   readonly id: string;
@@ -70,19 +90,19 @@ function build(): Interactable[] {
     list.push({ id: `memorial:${id}`, place: "ground", kind: "memorial", position: stand, radius: reach, index: index + 1, slug: id });
   });
 
-  // The things that lead out to a network, wherever the layouts put them. One that is within
-  // reach from more than one place (the computer, from both sides of the desk) is listed once
-  // for each: the same thing, by the same name, with a number after it.
+  // The things that lead out to a network, wherever the layouts put them: each is used from
+  // where one stands in front of it. One that is within reach from more than one place (a token
+  // over a table, from either side of the table) is listed once for each: the same thing, by
+  // the same name, with a number after it.
   for (const place of PLACES) {
     socialAt(place).forEach((thing, index) => {
-      const stands = [{ ...thing.stand, reach: thing.reach }, ...thing.also];
-      stands.forEach((stand, nth) => {
+      [thing.stand, ...thing.also].forEach((stand, nth) => {
         list.push({
           id: nth === 0 ? `social:${thing.network}` : `social:${thing.network}:${nth + 1}`,
           place,
           kind: "social",
           position: [stand.x, floorLevel(place), stand.z],
-          radius: stand.reach,
+          radius: thing.reach,
           index,
           slug: thing.network,
         });
@@ -91,7 +111,8 @@ function build(): Interactable[] {
   }
 
   for (const floor of FLOORS) {
-    const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? CLIPS : [];
+    // The cinema's foyer hangs a poster for some of its films; the rest are chosen in the bar.
+    const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? FOYER : [];
     const kind: InteractionKind = floor.id === "media" ? "clip" : "exhibit";
     floor.exhibits.forEach((spot, index) => {
       const piece = pieces[index];
@@ -107,6 +128,51 @@ function build(): Interactable[] {
         slug: piece.slug,
       });
     });
+    if (floor.host && floor.lounge) {
+      const { approach } = floor.lounge;
+      list.push({
+        id: `lounge:${floor.id}`,
+        place: floor.id,
+        kind: "lounge",
+        position: [approach.x, floorLevel(floor.id), approach.z],
+        radius: approach.reach,
+        index: 0,
+      });
+    }
+    // The Media Studio's south wall: a card for each channel, and the skill's station.
+    for (const station of floor.stations) {
+      const [, nz] = faceVector(station.face);
+      if (station.id === "creator") {
+        for (const card of creatorCards(station)) {
+          list.push({
+            id: `creator:${card.channel}`,
+            place: floor.id,
+            kind: "creator",
+            position: [card.x, floor.y, card.z + nz * CREATOR.stand.out],
+            radius: CREATOR.stand.reach,
+            index: CREATOR.channels.indexOf(card.channel),
+            slug: card.channel,
+          });
+        }
+      }
+      if (station.id === "technology") {
+        const middle = (station.x0 + station.x1) / 2;
+        list.push({ id: "skill", place: floor.id, kind: "skill", position: [middle, floor.y, station.z + nz * 2.1], radius: SKILL_BOARD.reach, index: 0 });
+      }
+    }
+    if (floor.core) {
+      const { stand, reach } = floor.core;
+      list.push({ id: `tech:${floor.id}`, place: floor.id, kind: "tech", position: [stand.x, floor.y, stand.z], radius: reach, index: 0 });
+    }
+    if (floor.cinema && CLIPS[0]) {
+      // Sitting down from here starts the programme at its first film.
+      const { stand, reach } = floor.cinema;
+      list.push({ id: `cinema:${floor.id}`, place: floor.id, kind: "cinema", position: [stand.x, floor.y, stand.z], radius: reach, index: 0, slug: CLIPS[0].slug });
+    }
+    if (floor.pitch) {
+      const { stand, reach } = floor.pitch;
+      list.push({ id: `quote:${floor.id}`, place: floor.id, kind: "quote", position: [stand.x, floor.y, stand.z], radius: reach, index: 0 });
+    }
     const desk = floor.blocks.find((block) => block.id === "desk");
     if (floor.host && desk) {
       // On the room's side of the desk: the host stands between it and the window.

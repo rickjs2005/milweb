@@ -1,5 +1,6 @@
-import { CLIPS, OFFICE, worksOf, type Work } from "@/data/portfolio";
+import { CLIPS, FILM_SECTIONS, FILMS, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import { SITE } from "@/data/site";
+import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
 import { SOCIAL } from "@/data/social";
 import { FLOORS } from "@/game/world/places";
 import { DICTIONARIES } from "@/i18n";
@@ -18,7 +19,7 @@ const two = (value: number) => String(value).padStart(2, "0");
  */
 export function SiteIndex({ locale }: { locale: Locale }) {
   const words = DICTIONARIES[locale];
-  const { exhibit, contact, floors, lift, memorial, sentences, index, social } = words;
+  const { exhibit, contact, floors, lift, memorial, sentences, index, social, lounge } = words;
   const light = `${SITE.classicUrl}${PREFIX[locale]}`;
   const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(""))}`;
 
@@ -28,17 +29,27 @@ export function SiteIndex({ locale }: { locale: Locale }) {
       <p className="hq-label mt-2 text-smoke">
         {work.client === true ? exhibit.unnamedClient : work.client ? exhibit.client(work.client) : (work.kind ?? "")}
         {work.year ? ` · ${work.year}` : ""}
+        {/* What the light site says the piece is: delivered, a proposal, a demo, a study. */}
+        {work.status ? ` · ${work.status[locale]}` : ""}
       </p>
       <p className="mt-3 text-paper">{work.tagline[locale]}</p>
+      {work.note && <p className="mt-3 border-l border-signal-deep pl-4 text-sm text-ash">{work.note[locale]}</p>}
+      {/* A fan's or an independent concept about somebody else's brand says so, as its screen does. */}
+      {work.unofficial && <p className="mt-3 border-l border-signal-deep pl-4 text-sm text-ash">{exhibit.concept}</p>}
+      {work.summary && <p className="mt-3 text-sm leading-relaxed">{work.summary[locale]}</p>}
       <dl className="mt-4 space-y-3 text-sm leading-relaxed">
-        <div>
-          <dt className="hq-label text-smoke">{exhibit.problem}</dt>
-          <dd className="mt-1">{work.problem[locale]}</dd>
-        </div>
-        <div>
-          <dt className="hq-label text-smoke">{exhibit.result}</dt>
-          <dd className="mt-1">{work.result[locale]}</dd>
-        </div>
+        {work.problem && (
+          <div>
+            <dt className="hq-label text-smoke">{exhibit.problem}</dt>
+            <dd className="mt-1">{work.problem[locale]}</dd>
+          </div>
+        )}
+        {work.result && (
+          <div>
+            <dt className="hq-label text-smoke">{exhibit.result}</dt>
+            <dd className="mt-1">{work.result[locale]}</dd>
+          </div>
+        )}
         <div>
           <dt className="hq-label text-smoke">{exhibit.stack}</dt>
           <dd className="mt-1 font-mono text-xs text-paper">{work.stack.join(" · ")}</dd>
@@ -50,16 +61,22 @@ export function SiteIndex({ locale }: { locale: Locale }) {
             {exhibit.visit} ↗
           </a>
         )}
-        <a href={`${light}/work/${work.slug}`} className="hq-label hq-link inline-flex min-h-11 items-center">
-          {exhibit.caseStudy} ↗
-        </a>
+        {work.page && (
+          <a href={`${light}/work/${work.slug}`} className="hq-label hq-link inline-flex min-h-11 items-center">
+            {exhibit.caseStudy} ↗
+          </a>
+        )}
       </p>
     </li>
   );
 
   return (
     <article className="mx-auto w-full max-w-3xl text-ash" data-testid="site-index">
-      <h1 className="font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl">{SITE.name}</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl">{index.name}</h1>
+      {/* Who, what and where, before anything else: the answer to "who is behind this?". */}
+      <p className="mt-4 text-paper" data-testid="index-who">
+        <strong className="font-semibold">{SITE.person}</strong> · {OFFICE.role[locale]} · {OFFICE.location[locale]} · {index.founder}
+      </p>
       <p className="mt-4 text-lg leading-relaxed">{words.meta.description}</p>
       <p className="mt-3 leading-relaxed">{index.intro}</p>
       <p className="mt-6">
@@ -102,28 +119,45 @@ export function SiteIndex({ locale }: { locale: Locale }) {
           </h3>
           <p className="mt-2">{floors[floor.id].line}</p>
 
-          {floor.id === "sketches" && <p className="mt-3 text-sm">{exhibit.concept}</p>}
           {(floor.id === "projects" || floor.id === "sketches" || floor.id === "lab") && (
             <ul className="mt-2">{worksOf(floor.id).map(piece)}</ul>
           )}
 
           {floor.id === "media" && (
-            <ul className="mt-2">
-              {CLIPS.map((clip) => (
-                <li key={clip.slug} className="border-b border-line py-6">
-                  <h4 className="font-display text-lg font-semibold tracking-tight text-paper">{clip.title[locale]}</h4>
-                  <p className="hq-label mt-2 text-smoke">{clip.tags.map((tag) => tag[locale]).join(" · ")}</p>
-                  <p className="mt-3 text-sm leading-relaxed">{clip.description[locale]}</p>
-                  {clip.video && (
-                    <p className="mt-3">
-                      <a href={clip.video} className="hq-label hq-link inline-flex min-h-11 items-center">
-                        {index.watch} ↗
-                      </a>
-                    </p>
-                  )}
-                </li>
+            <>
+              {/* The skill the films are made with, public on GitHub. */}
+              <p className="mt-3 text-sm">
+                {words.film.skill}{" "}
+                <a href={FILMS.skill.url} className="hq-link text-paper">
+                  {FILMS.skill.name}
+                </a>
+                : {FILMS.skill.description[locale]}
+              </p>
+              {FILM_SECTIONS.map((section) => (
+                <section key={section} className="mt-6">
+                  <h4 className="hq-label text-signal">{words.film.sections[section]}</h4>
+                  <ul className="mt-2">
+                    {CLIPS.filter((clip) => clip.section === section).map((clip) => (
+                      <li key={clip.slug} className="border-b border-line py-6">
+                        <h4 className="font-display text-lg font-semibold tracking-tight text-paper">{clip.title[locale]}</h4>
+                        {clip.tags.length > 0 && (
+                          <p className="hq-label mt-2 text-smoke">{clip.tags.map((tag) => tag[locale]).join(" · ")}</p>
+                        )}
+                        <p className="mt-3 text-sm leading-relaxed">{clip.description[locale]}</p>
+                        {clip.unofficial && <p className="mt-3 border-l border-signal-deep pl-4 text-sm text-ash">{exhibit.concept}</p>}
+                        {clip.video && (
+                          <p className="mt-3">
+                            <a href={clip.video} className="hq-label hq-link inline-flex min-h-11 items-center">
+                              {index.watch} ↗
+                            </a>
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </>
           )}
 
           {floor.id === "office" && (
@@ -173,29 +207,38 @@ export function SiteIndex({ locale }: { locale: Locale }) {
                   </li>
                 ))}
               </ul>
+
+              {/* What the lounge answers, as the light site says it; a question it has not answered
+                  is not written here. */}
+              <h4 className="hq-label mt-8 text-smoke">{index.questions}</h4>
+              <div className="mt-2" data-testid="index-questions">
+                {LOUNGE_QUESTIONS.map((question) => {
+                  const { text, steps } = LOUNGE_ANSWERS[question];
+                  if (!text && steps.length === 0) return null;
+                  return (
+                    <section key={question} className="border-b border-line py-4" data-question={question}>
+                      <h5 className="font-display font-semibold tracking-tight text-paper">{lounge.questions[question]}</h5>
+                      {text && <p className="mt-2 text-sm leading-relaxed">{text[locale]}</p>}
+                      {steps.length > 0 && (
+                        <ol className="mt-2 space-y-2 text-sm leading-relaxed">
+                          {steps.map((step) => (
+                            <li key={step.n}>
+                              <span className="font-mono text-xs text-signal">{step.n}</span>{" "}
+                              <span className="text-paper">{step.title[locale]}</span>
+                              {" — "}
+                              {step.description[locale]}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
       ))}
     </article>
   );
-}
-
-/**
- * Who is behind the building, as structured data. The address of this site goes in only once
- * it has one; no street address is given, because the studio works remotely and has none.
- */
-export function personJsonLd(locale: Locale): string {
-  const data = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: SITE.person,
-    description: OFFICE.subtitle[locale],
-    email: `mailto:${OFFICE.email}`,
-    sameAs: [OFFICE.github, OFFICE.linkedin],
-    worksFor: { "@type": "Organization", name: SITE.studio, url: SITE.classicUrl },
-    ...(SITE.url ? { url: `${SITE.url}${PREFIX[locale]}` } : {}),
-  };
-  // A "<" inside the JSON must not be able to close the script element it sits in.
-  return JSON.stringify(data).replace(/</g, "\\u003c");
 }

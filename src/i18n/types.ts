@@ -1,10 +1,11 @@
 import type { CharacterId } from "@/data/characters";
+import type { LoungeQuestion } from "@/data/lounge";
 import type { NetworkId } from "@/data/social";
 import type { ShotId } from "@/game/camera/shots";
 import type { InteractionKind } from "@/game/interaction/interactables";
 import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
 import type { SentenceId } from "@/game/world/lobby/sentences";
-import type { FloorId } from "@/game/world/places";
+import type { BayId, FloorId } from "@/game/world/places";
 import type { ZoneId } from "@/game/world/zones";
 import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
 
@@ -172,8 +173,6 @@ export interface Dictionary {
     /** The button that stands in for the key on a touch screen. */
     button: string;
     prompts: Record<InteractionKind, string>;
-    /** In place of the clip's prompt while that film is the one playing. */
-    stopFilm: string;
     close: string;
   };
 
@@ -202,8 +201,14 @@ export interface Dictionary {
     concept: string;
     /** Under work that was ordered and delivered. */
     client: string;
-    /** On the big screen of the media floor while nothing plays. */
+    /** On the big screen of the media floor while nothing plays: what to do to see something. */
     idle: string;
+    /** What a sheet of the sketch room is called, before its number: "Sketch 03". */
+    sketch: string;
+    /** What a piece of the Lab is called, before its number: "Experiment 03". */
+    experiment: string;
+    /** Over each bay of the gallery of projects: what hangs there, in a word or two. */
+    bays: Record<BayId, string>;
   };
 
   /** The sentence on the slab in the lobby, and the panel that says where it comes from. */
@@ -248,6 +253,33 @@ export interface Dictionary {
     concept: string;
     client: (name: string) => string;
     unnamedClient: string;
+    /** The way from a piece to a project of one's own: WhatsApp, with the piece named. */
+    quote: string;
+    /** What that message starts as: who writes, if they said, and the piece they saw. */
+    message: (visitor: string, title: string) => string;
+    /** One of a piece's screens, by its number: what the button that puts it on the wall is called. */
+    frame: (number: string) => string;
+    /** The piece as each kind of screen shows it: over the pictures, and the name of each device. */
+    devices: { title: string; desktop: string; tablet: string; phone: string };
+  };
+
+  /** The core of the Lab, and its panel: every technology the building's pieces were made with. */
+  technologies: {
+    title: string;
+    lead: string;
+    /** "38 projects · 34 technologies": under the core, and over the list. */
+    total: (pieces: number, techs: number) => string;
+    /** How many pieces use one: "in 12 projects". */
+    used: (count: number) => string;
+  };
+
+  /** The counter of the Projects floor, where a quote is asked for. */
+  quote: {
+    title: string;
+    /** Over the steps of a project. */
+    process: string;
+    /** Where the rest is answered: the office, at the top of the building. */
+    office: string;
   };
 
   /** The office: the desk, and how to reach Rick. */
@@ -281,6 +313,49 @@ export interface Dictionary {
     hello: (visitor: string) => string;
   };
 
+  /**
+   * The conversation in the office's lounge. The questions are worded here; what is answered is
+   * data (src/data/lounge.ts), and is the light site's own words.
+   */
+  lounge: {
+    /** Over the title: where this is. */
+    label: string;
+    title: (host: string) => string;
+    /** While the host walks over and sits down. */
+    coming: (host: string) => string;
+    /** Over the list of questions. */
+    lead: string;
+    questions: Record<LoungeQuestion, string>;
+    /** Over a question that has been asked. */
+    asked: string;
+    back: string;
+    end: string;
+    /** The last step: asking for a quote, on WhatsApp. */
+    quote: string;
+  };
+
+  /** What the office says of Rick himself. */
+  office: {
+    /**
+     * A sentence of his, in the first person, on the steel of the shelving's alcove, over the
+     * tools he works with: what he is as a programmer. One short sentence, set as large as the
+     * steel lets it be.
+     */
+    statement: string;
+    /**
+     * On the wall of commits: whose year it is, how many contributions it had (`count` comes
+     * already written in the language's own way, and the sentence begins with it), the two
+     * ends of the scale of shades, and the day the picture was taken.
+     */
+    commits: {
+      label: string;
+      total: (count: string) => string;
+      less: string;
+      more: string;
+      asOf: (date: string) => string;
+    };
+  };
+
   /** The building as a page of text (SiteIndex): what is read where the 3D is not seen. */
   index: {
     title: string;
@@ -289,6 +364,15 @@ export interface Dictionary {
     light: string;
     /** The link to a film's own file. */
     watch: string;
+    /** The building's name, as the page's one heading. */
+    name: string;
+    /** What Rick is to the studio. */
+    founder: string;
+    /** The questions asked before hiring, and his answers (the lounge's). */
+    questions: string;
+    /** The link that brings this page of text up over the scene, and the one that puts it away. */
+    open: string;
+    close: string;
   };
 
   /** The switch for the building's sound. */
@@ -298,8 +382,68 @@ export interface Dictionary {
     off: string;
   };
 
-  /** The line that says which film is on, on the media floor. */
+  /** The Research Lab: its core's name (a name: the same in every language). */
+  lab: {
+    core: string;
+  };
+
+  /** The Media Studio: its main station's name, the channels' cards and panel, the skill's board and panel. */
+  studio: {
+    suite: string;
+    /** Each channel's shape and kind, on its card. */
+    channels: { youtube: string; instagram: string; tiktok: string };
+    /** What a channel without an address says instead of its handle. */
+    noAddress: string;
+    /** Over the room's films in a channel's shape, in its panel. */
+    inRoom: string;
+    open: (name: string) => string;
+    watch: string;
+    flow: string;
+    tools: string;
+    does: string;
+    install: string;
+    github: string;
+    licence: (licence: string) => string;
+  };
+
+  /** The stations of the building (the Research Lab's four, the Media Studio's two): each one's name — a name, the same in every language — and what it does. */
+  stations: Record<"development" | "intelligence" | "creative" | "systems" | "creator" | "technology", { name: string; line: string }>;
+
+  /** The cinema of the media floor: its boards, and the bar of whoever sits there watching. */
   film: {
+    /** Which film is on, in a line. */
     playing: (title: string) => string;
+    /** Over what is on, on the board and the bar: "Now showing". */
+    onNow: string;
+    /** What a frame is called, before its number. */
+    frame: string;
+    /** How many films the room has: "6 films". */
+    count: (films: number) => string;
+    previous: string;
+    next: string;
+    pause: string;
+    play: string;
+    /** Getting up: what ends the film. */
+    leave: string;
+    /** Said of a film that was made without sound. */
+    silent: string;
+    /** The bar that says how far into the film it is, and moves it. */
+    seek: string;
+    /** The parts of the programme, by name. */
+    sections: { code: string; milweb: string; sites: string; gojinho: string; music: string };
+    /** What the room is, on the board beside the screen at rest: a title, the words lit after it, a line under them. */
+    room: { title: string; highlight: string; sub: string };
+    /** Over the far board's timeline of the film on: "Timeline". */
+    timeline: string;
+    /** How many cuts the film has; a film without one is one take. */
+    cuts: (count: number) => string;
+    /** The button that opens the whole programme in the bar, and its list's name. */
+    programme: string;
+    /** Over the name of the skill the films are made with. */
+    skill: string;
+    /** The link to the skill's repository. */
+    skillLink: string;
+    /** The keys, in a line: arrows change the film, space holds it, Escape gets up. */
+    keys: string;
   };
 }

@@ -31,13 +31,18 @@ npm run dev          # http://localhost:3210
 | `npm run floors:build` | Rebuilds the five floors in Blender, bakes and packs them |
 | `npm run content:sync` | Copies what the floors show from the light site (`../milweb`) |
 | `npm run characters:pack` | Packs the character sources and writes their manifest |
+| `npm run commits:sync` | Brings Rick's public year on GitHub up to date for the office's wall of commits |
+| `npm run devices:capture` | Photographs each piece that is online as a desktop, a tablet and a phone show it (system Chrome; look at every picture before keeping it) |
+| `npm run icons:build` | Gives the logos in `tools/icons/source` a thickness in Blender and packs them as the office's tokens |
 
 After moving or adding a route, `npx next typegen` refreshes the generated route types that
 `npm run typecheck` reads.
 
 `NEXT_PUBLIC_SITE_URL` (no slash at the end) is this site's own address, once it has one: with
 it the pages get a `metadataBase`, a share image, a sitemap and a robots file that points at
-it; without it none of those is written, and nothing is invented.
+it, the structured data gains its `WebSite` and `WebPage` addresses and `/llms.txt` links
+absolutely; without it none of those is written, and nothing is invented
+(`tests/unit/seo-address.test.ts` turns it on with an example address).
 
 Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one visit and
 `?shot=approach|threshold|terrace|signage|monolith` opens the tour on a given view.
@@ -51,7 +56,7 @@ Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one
 | Look and turn | click the scene once, then just move the mouse; Esc gives the cursor back. Or drag with the right button, without handing the mouse over | drag on the scene (a second finger works while the first holds the stick) |
 | Closer / further | scroll | — |
 | Use what is within reach | E, or click the prompt | the "Use" button that appears |
-| Open what leads to one of Rick's networks | E beside it; or, with the mouse free, point at it and click (with the mouse held by the scene, a click opens the one within reach) | tap it, then the link on the card that comes up; or walk up to it and tap that link |
+| Open one of Rick's networks (the tokens over their table in his office) | E in front of it; or, with the mouse free, point at it and click (with the mouse held by the scene, a click opens the one within reach) | tap it, then the link on the card that comes up; or walk up to it and tap that link |
 | Close a panel | Esc, its ✕, or a click outside it | its ✕, or a tap outside it |
 | Change character, go straight to a floor, graphics | Menu, top right | Menu, top right |
 | Sound on / off | M, or the switch in a corner | the switch in a corner, or in the menu |
@@ -59,8 +64,8 @@ Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one
 Keys are read by physical position (`event.code`), so W-A-S-D sits where the hand expects it
 on any keyboard layout. At most one thing is within reach at a time, and the line at the foot
 of the screen says what the key will do there. Nobody has to walk to the lift: the menu lists
-every stop. Nor does anybody have to find the five things that lead to Rick's networks: the
-menu lists those too, as plain links.
+every stop. Nor does anybody have to go up to the office to reach Rick's networks: the menu
+lists the five, as plain links.
 
 ### End-to-end tests and the GPU
 
@@ -108,7 +113,7 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   looks at the visitor from the moment they come through the doors, waves once when they are
   near enough to be spoken to, says hello — by the name they gave, if they gave one — and at
   the desk says what is on each floor. At the end of the desk nearer the lifts lies a
-  telephone: it starts a WhatsApp conversation with Rick. On the left the memorial: a slab with a
+  telephone, which is a telephone and nothing more. On the left the memorial: a slab with a
   sentence about learning to program, its original and its source. On the right the lifts, in
   a band of dark stone as tall as the memorial: the two dark masses face each other at one
   height and give the room its measure. The room is furnished to be waited in: by the glass,
@@ -136,31 +141,149 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   number) and opens the doors on it. If the floor does not load the ride ends where it began,
   and says so — or in the lobby, if the floor it left has already been let go.
 - **Five floors**, each a room of its own with its own baked light:
-  1. **Projects** — commercial sites, landing pages and the studio's CRM, on eight screens.
-  2. **Media** — a dark room with a big screen, which its polished floor shows again; six
-     posters on the walls, each plays its film.
-  3. **Sketch room** — six concept studies, each labelled as an unofficial concept, round a
-     long table with a sheet of paper on it and a bar of light hung low over it.
-  4. **Lab** — six experiments on three pylons that stand off the room's axis, on two rails of
-     the one colour in the floor; the ceiling's four lines burn brighter over each screen.
+  1. **Projects** — commercial sites, landing pages and the studio's CRM: twenty-seven pieces
+     in a gallery of bays. A nave runs from the lifts to the floor's name, and on each side
+     four bays open off it, between fins that stand out from the long walls. Seven bays hold the work, each by what it has in common, its name and the numbers
+     of its pieces written over its wall: the **highlights** first, then **tourism**,
+     **shops**, **systems**, **services**, **brands** and **more projects**. A fin carries a
+     screen on each face, the walls two to a bay, the far wall one in each of its two bays;
+     the screens of this floor are a size smaller than the building's, so that this many fit
+     (a floor may have its own: `screen` in `floors.json`).
+     The screen that faces whoever steps out of the lifts is the highlight Rick chose:
+     **Terral**. The eighth bay, by the lifts, is where a visitor **asks for a quote**: the
+     light site's headline on the fin that faces the lifts, with the four guarantees it lists
+     where somebody decides (a contract, support after delivery, the code is the client's, the
+     quote is free), what it says is delivered on the wall, and a counter.
+  2. **Media** — the MilWeb Media Studio (Rick's brief, 3 Dec 2026, night: not a cinema and not a
+     gallery of videos on walls, a studio where video is made; it has to show that he edits and
+     produces video, that he builds his own editing tools — the skill on GitHub — and that he
+     makes content for YouTube, TikTok and Instagram). Four areas round a free middle:
+     - **Editing Suite**, at the back (the west wall, the main station): the main screen
+       (`game/world/floors/Cinema.ts`, upright 5.4 m, turning on its side for a film made wide)
+       between its two boards — what is on, and the film as its editor's timeline shows it
+       (frames counted, its picture's colour as it goes with a hair at each hard cut, its
+       loudness, a playhead) — and in front of it an editing desk with three monitors facing the
+       editor (`MediaStudio.ts`: `EditBay`): the preview (whatever the main screen shows), the
+       timeline of that film, and its sound (its loudness and two meters that move with it). At
+       rest the main screen goes through the Content Wall's posters and the timeline runs through
+       each poster's film while it is up. The four rows of seats are gone: one sits in the
+       editor's chair ("Sentar na ilha de edição"), the camera behind it — the screen, both
+       boards and the three monitors in the picture.
+     - **Content Wall**, on the right as one comes in (the north wall): nine films in the shape
+       they were made in, upright (9:16) and wide (16:9) in turn, each with its own wash of light
+       — the showreel, Terral filmed whole, the Kavita commercial, the Nvidia soap opera, Cosmos,
+       the iPhone shop with music, Gojinho's voice, the logic summary, Cinnamon Girl in code
+       (`FOYER` in `tools/content/films.ts`; a spot is `wide` in `floors.json`, its screen the
+       floor's turned on its side, its poster in the film's shape). Stood at, a poster plays its
+       film with its sound; its key sits the visitor at the editing desk with the film on.
+     - **Creator Station**, on the left near the lifts (the south wall, framed like the Research
+       Lab's stations): a card for each channel — YouTube (@rickjs2000), Instagram (@milweb01),
+       TikTok (no address written anywhere in his projects: the card says so, and links nowhere) —
+       each with a few of the room's films in that channel's shape (`src/data/channels.ts`: the
+       long talks for YouTube, MilWeb's reels for Instagram, Gojinho Dev's verticals and the
+       songs for TikTok, as his own plans give each; "in the room, in the channel's shape", never
+       a claim that a film was posted there). Its key opens the channel's panel: its address and
+       those films, one chosen going on the main screen. No followers or views: none is known.
+     - **Editing Technology**, on the left by the main station: a desk with two monitors (the
+       skill's code, the shape of its flow) under a board of the skill — MilWeb Video Studio,
+       v0.7.0, MIT, what kind of thing it is, the order it works in (briefing, research,
+       direction, script, scenes, editing, audio, review), its tools, its address — everything
+       from its own repository's README and LICENSE (`SKILL` in `films.ts`). Its key opens its
+       panel: six things it does in its README's words, its flow, its tools, how to install it,
+       the way to GitHub.
+     The stations light up for whoever comes to one (`Research.ts`: their name, the light of
+     their fins, a pool on the floor). The programme is the 47 films in five parts, chosen in the
+     bar while watching.
+  3. **Sketch room** — a drawing board, not a gallery: eleven pieces along its two long
+     walls, round a long table with a sheet of paper on it and a bar of light hung low over
+     it — fans' concepts about somebody else's film, club or series, each labelled as an
+     unofficial concept, and pieces of Rick's own (a game, an atlas). Round every screen the
+     wall is marked in pencil: its corners, always; for whoever stops at it, the sheet's
+     number and what the piece is, ruled in over it, and a measure under it; and while the
+     piece is open, the tools it was made with, noted over the rule one after another. The
+     marks are drawn as one watches and rubbed out when one walks on
+     (`game/world/floors/SketchMarks.ts`). Opened, a sketch is not a case: the camera leaves
+     the visitor's back for a view square to the screen (`game/world/floors/study.ts`), the
+     visitor's character steps out of the picture, and a sheet comes in block by block — what
+     the piece is, what was tried in it, its screens to pick from (the one picked is the one
+     the wall shows) and the way to it. Nothing on it sells: no guarantees, and the way to a
+     quote is a plain link at its foot.
+  4. **Lab** — the MilWeb Research Lab (Rick's brief, 3 Dec 2026, night: where ideas are
+     tested, built and programmed; the sketch room is where they are born). Four stations, no
+     more, framed in the room's architecture — at each end two fins of steel from floor to
+     ceiling with a line of the one colour down their inner face, joined to the fins across the
+     room by beams of steel under the ceiling; a dark panel the station's screens are set into;
+     a header of steel whose underside is the station's own warm lamp — and in each a desk with
+     two monitors and a chair (`stations` in `floors.json`, `game/world/floors/Research.ts`).
+     01 Development Station (application code and architecture): LLM Interview Academy, voice
+     training for AI-evaluation interviews. 02 Intelligence Center (AI agents, automation and
+     data): My Company AI, a company of AI agents in a pixel-art office, and Rick Clone, a
+     digital clone that speaks with his face and voice. 03 Creative Engineering (WebGL, shaders
+     and 3D experiences): Buraco Negro, a black hole ray-traced in WebGL2, and the film about
+     Daniel Vorcaro whose timeline is the scroll. 04 Systems (APIs, databases and integrations):
+     MilClip, live streams cut into captioned vertical clips, beside four server racks whose
+     machines' lights blink (one draw call worked out on the GPU, `Workshop.ts`). The six were
+     chosen by Rick on 3 Dec 2026 and hang on no other floor. A station whoever comes to lights
+     up, as a lamp is switched on at a bench: its name over its screens comes up from a whisper,
+     the light of its fins and a pool of warm light on the floor in front of it come up, and its
+     monitors wake — each showing the kind of work done there, with no words and no numbers:
+     code going by and the shape of an application (Development), a queue of agents at work and
+     a signal (Intelligence), two shaders running live (Creative Engineering), a log of requests
+     and a signal (Systems). The robot arm and the bench it worked at are gone (the brief: no
+     robots); the floor's name moved off the room's middle line, beside the core rather than
+     behind it.
+     In the middle of the room, hung from the ceiling on a rod and three cables over a low dais
+     edged with a line of the one colour, **the Experimental Core**: what every piece in the
+     building was made with, as a map in light that turns slowly inside a frame (the edges of an
+     icosahedron, turning the other way, its corners points of the one colour), pulses of light
+     running along its lines from the pieces to what they were made with. It answers whoever
+     comes near — from seven metres to two and a half the frame opens a little and comes up, it
+     turns faster, and the pulses run brighter and quicker
+     (`game/world/floors/TechCore.ts`, from `src/data/tech.ts`). The technologies are an inner
+     sphere, each as large as the number of pieces that use it, the pieces an outer one, and a
+     line ties each piece to each technology it was made with; under it, how many of each
+     there are. By itself it goes from one technology to the next, lighting where each is
+     used; at a screen of the Lab it lights that piece and what it was made with. In front of
+     it the key opens every technology of the house, the most used first: one asked about is
+     lit with every piece made with it — the camera steps back to show the core whole — and
+     the pieces are named. A piece of the Lab opens as an experiment's sheet, not a case: what
+     it was made with as modules that say how much of the house uses each (one clicked lights
+     the core the same way), how it was built, its screens to pick from, and the way to it;
+     nothing on it sells.
   5. **Office** — the tallest room, a wall of glass over the city (and the city again in the
      floor), furnished as a room to sit and talk in. By the glass, Rick's desk (a lamp over it,
-     a chair pushed back, a screen with work on it) and, nearer the lifts, a meeting table for
-     six under its own lamp, on a wool rug. In the middle, two sofas with pale cushions and a
-     low table on a second rug, under a raft of ceiling hung low over them, lit round its back
-     and by two lines beneath. Along the back wall, shelving from the floor to the height of
-     that raft: bays of niches lit from above, most with books, some with a stack or an object
-     and a third of them empty, and a line of light on top that washes the wall. A tree in a
-     planter in each corner, two of them framing the floor's name; a bench by the lifts. And
-     how to reach him: WhatsApp, e-mail, LinkedIn, GitHub. The strip of floor in front of the
+     a chair pushed back, and a console of light: see below) and, nearer the lifts, a meeting
+     table for six under its own lamp, on a wool rug. In the middle, two sofas with pale
+     cushions and a low table on a second rug, under a third bar of light hung at the height of
+     the other two — and nothing else: the slab of ceiling that used to hang over them is gone.
+     Along the back wall, shelving from the floor to that height: bays of niches lit from
+     above, most with books, some with a stack or an object and a third of them empty, and a
+     line of light on top that washes the wall. A tree in a planter in three of the corners;
+     in the fourth, by the window beside his desk, **a lounge**: two armchairs facing each
+     other across a small table, on a rug of their own, with a floor lamp and a small plant. A
+     bench by the lifts. And how to reach him: WhatsApp, e-mail, LinkedIn, GitHub. The strip of floor in front of the
      lifts and the way from them to the desk are kept clear.
 
      Behind the desk stands **Rick** — a figure that stands for him: it looks at whoever comes
-     out of the lifts, waves once, and says hello by the visitor's name. And four things of the
-     room lead out of the building, each to one of his networks: the **computer** on the desk
-     (GitHub), a **screen** let into the shelving (YouTube), six **photographs** of delivered
-     work over the bench (Instagram) and a **plate** of steel with his name on the same wall
-     (LinkedIn). The fifth is the reception's telephone, downstairs (WhatsApp).
+     out of the lifts, waves once, and says hello by the visitor's name. His desk is a
+     **console**: nothing lies on it but light. Three panes of smoked glass stand between him
+     and the room — code on one, the building's own elevation on the middle one, how things
+     are going on the third —, keys are drawn in light on the desk's top in front of him, and
+     at the end nearer the lifts the building itself turns over a projector, a hand high, in
+     lines of the one colour. A line of light runs all round the underside of the desk's top.
+
+     Between the desk and the meeting table, along the same glass, a **table of its own** for
+     his networks: five **tokens** float over it and turn slowly, each in the beam of a lamp
+     set into the table under it — the logos of GitHub, YouTube, Instagram, WhatsApp and
+     LinkedIn as pieces of metal. Each leads out of the building, to that network.
+
+     In the middle of the shelving, where the sofas look, an **alcove** as wide as four bays:
+     on the steel at its back **a sentence of his** about how he works, and under it, each on
+     a plinth with its name over it, eight **trophies** — the logos of the tools his résumé
+     leads with: Python, FastAPI, Django, PostgreSQL, React, TypeScript, AWS, Docker. Over the
+     bench by the lifts, on a field of steel seven metres long, **his year on GitHub**: a
+     square of light for every day, the brighter the more that day had, with the number of
+     contributions over it and the months under it.
   A screen shows the project's picture and name; the key opens its panel (the problem, what
   was delivered, the technology, links). The wall opposite the lifts carries the floor's
   number and name, written where the two doorways frame it (on the lab and the office, which
@@ -174,25 +297,82 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   for whatever answers (each stop of the lift has its own, rising to the office). No music.
   It starts with the visitor's first gesture, has a switch in every corner menu and on the
   loading screen (key M), remembers the choice, and stops when the tab is hidden.
-- **The building as a page of text**: the server writes every floor, every piece of work and
-  how to reach Rick into the HTML of each language (`SiteIndex`), with a `Person` in JSON-LD.
-  A screen reader and a search engine read it; a keyboard that walks into it sees it; without
-  JavaScript it is the page; without WebGL the fallback shows it under its message.
+- **The building as a page of text**: the server writes every floor, every piece of work, the
+  lounge's questions and answers and how to reach Rick into the HTML of each language
+  (`SiteIndex`), under one heading and a first line that says who he is. A screen reader and a
+  search engine read it; anyone opens it with "Text version" (loading screen and game menu;
+  Escape or "Back to the building" closes it, `lib/text-index.ts`); a keyboard that walks into
+  it sees it; without JavaScript it is the page; without WebGL the fallback shows it.
+- **Search and answer engines**: the title names Rick; hreflang with `x-default`; `googlebot`
+  allows large previews; JSON-LD is one graph (`structuredData.ts`): the studio under the light
+  site's own `@id` (`https://milweb.com.br/#milweb`), Rick (`#rick-januario`, with the light
+  site's spelling as `alternateName`, his title, profiles and the technologies in five or more
+  of his projects) and the projects floor as an `ItemList`, nothing invented (no rating, price
+  or address). `/llms.txt` (`lib/llms.ts`) is the building in Markdown for a language model.
 - **Character selection** on the steps of the building: two people, Rafa and Nina, swapped on
   the spot as the choice changes, and a field for what the visitor wants to be called. The name
   is optional and never leaves the browser: the receptionist says it, the menu shows it, and
   the message the visitor may choose to send from the office starts with it.
-- **Five things that lead to Rick's networks** — furniture, not icons: a computer, a screen,
-  photographs, a plate, a telephone. Standing by one, or pointing at it with a free mouse (or
-  a finger's tap), four corners of the one colour arrive round it and a small card comes up
-  at the foot of the screen: the network's name, what one does there, and the way out. The
-  key, a click on the thing, a click with the mouse held, or the card's own link open the
-  address in another tab — with no opener and no referrer — and the visitor's character
-  reaches out a hand. The card goes when the visitor moves on; nothing is left on screen.
-  Every address comes from one file, `src/data/social.ts`, which takes them from the light
-  site; a network with no confirmed address (**YouTube, today**) is a placeholder there: its
-  thing says the address is on its way and opens nothing, and the menu and the page of text
-  leave it out. No address is ever made up.
+- **Five tokens that lead to Rick's networks**, over a table of their own: each network's
+  logo, a hand high and a fifth as thick, in satin metal, turning once in nine seconds —
+  slowly as it faces the room, quickly through its back, and each a little ahead of the one
+  beside it. Standing in front of one (on either side of the table), or pointing at it with
+  a free mouse (or a finger's tap), it comes round to face whoever it is, rises a little and
+  takes **its owner's own colour** — YouTube's red, WhatsApp's green, LinkedIn's blue, the
+  run of colours Instagram's mark is filled with, and for GitHub, whose mark has no colour,
+  white — and its beam with it; a small card comes up at the foot of the screen: the
+  network's name, what one does there, and the way out. Those colours are the only ones in
+  the building that are not its own, and they are there only while somebody points. The key, a click on the token, a click with the mouse held, or the card's own link
+  open the address in another tab — with no opener and no referrer — the token swells once
+  and the visitor's character reaches out a hand. The card goes when the visitor moves on;
+  nothing is left on screen. A visitor who asked the system for less motion gets tokens that
+  stand still, face on. Every address comes from one file, `src/data/social.ts`: the light
+  site's own, and for YouTube the channel Rick gave (the light site does not list it yet). A
+  network with no address would say so on its card and open nothing, and the menu and the
+  page of text would leave it out: no address is ever made up.
+- **From a piece to a project of one's own.** The panel of every piece of work now says what
+  the light site says the piece is — delivered for a client, a commercial proposal, a demo, a
+  study —, the one line it sums it up in, and, under a demo made for a real company, that it
+  is not that company's own site. Its first action, before the reading, is WhatsApp, with the
+  piece named in the message ("I want a project like this"), and under it the light site's
+  four guarantees; the piece's own address comes next. Then the reading: the problem, what
+  was delivered, how it was built (the light site's few lines on the making of it) and up to
+  three more screens of the piece, each with what is on it — fetched only when scrolled to.
+  The case on the light site, and the way to WhatsApp again, close it. At the counter of the
+  Projects floor the key offers a quote: the headline, the line the light site puts where
+  somebody decides, the guarantees, how a project goes step by step, what is said of the
+  quote and of the payment, who is being hired — all the light site's — and WhatsApp and e-mail.
+- **A piece on every screen.** The panel of a piece that is online shows it as a desktop, a
+  tablet and a phone show it — three screenshots of its live address, one at a time, each in
+  the outline of its device — and offers that address ("open the site"). A piece that is
+  not online has neither: its panel shows what the light site kept of it.
+- **A screen shows more to whoever stops at it.** On the three floors of work, the screen a
+  visitor stands at (or has open in a panel) goes through the piece's other screens — the
+  same three the panel shows — a picture every four seconds or so, each change a short dip of
+  the screen's light, and goes back to its own picture when they walk on. Only that one
+  screen ever holds more than its first picture, and it fetches the others once somebody has
+  stopped there (`game/world/floors/ScreenShow.ts`): the room costs the GPU its seventeen
+  pictures and three more, never sixty-eight. A visitor who asked for less motion gets walls
+  that stay as they are.
+- **A conversation in the lounge.** By the armchairs the key offers to sit down and talk.
+  Rick then leaves his desk, walks round his chair to the armchair, turns his back to it and
+  sits; the visitor's character is shown in the armchair across from him; and the camera
+  leaves its place behind the visitor for a view over their shoulder, in one slow move. When
+  he is seated a panel asks nothing of the visitor but to choose: eight questions somebody
+  asks before hiring (how a project goes, how long, with what, how the quote and the payment
+  work, support, maintenance, how to hire). Each has the answer Rick has already written, a
+  way back to the list, and — offered last, from everywhere — WhatsApp, to ask for a quote.
+  It is not a chat: nothing is typed, nothing is generated. Ending it (the button, the cross,
+  Escape, a click outside) gives the room back at once: the camera returns, the visitor is on
+  their feet where they stood, and Rick gets up and walks back to his desk.
+- **The wall of commits** is a picture of a day: `npm run commits:sync` reads the public
+  contribution calendar of the account the portfolio names and writes it to
+  `src/data/commits.json`; the site itself asks GitHub for nothing. The year lights up from
+  its oldest week to its newest as the visitor arrives, once.
+- **What the office says of Rick himself**: one sentence, in the first person and in the
+  visitor's language (dictionary: `office.statement`), and the tools he works with
+  (`src/data/office.ts`, with where the list comes from). The trophies do nothing: they are
+  there to be seen.
 - **A playable character**: walks and runs relative to the camera, climbs the stairs, is
   stopped by stone, glass, water and furniture, cannot leave the grounds. Doors open for it.
   It turns with the view, as in a first-person game seen from behind: standing, it faces where
@@ -238,10 +418,12 @@ src/
                             fallback screens
       loading/              the building's outline as the loading itself
       play/                 what the game opens: the prompt, the panels (lift, piece of work,
-                            reception, memorial, contact), the ride
+                            reception, memorial, contact, the lounge's conversation), the ride
     ui/                     wordmark
   data/                     site constants, the roster, portfolio.json (generated) and its types,
-                            and social.ts: the address of each of Rick's networks, in one place
+                            social.ts (the address of each of Rick's networks, in one place),
+                            office.ts (his tools, his year on GitHub: commits.json, generated)
+                            and lounge.ts (what is asked in the lounge, and what he answers)
   i18n/                     config, the Dictionary type, pt / en / es, the provider
   game/
     assets/                 downloads with byte progress and typed failures, and the early
@@ -255,7 +437,7 @@ src/
     characters/             asset contract, loader, avatar, animator, locomotion, manifest
     input/                  InputState (what the visitor is asking for) and its bindings
     interaction/            everything that can be used, as points on the plan, and which
-                            one is within reach; pointing at the things that lead to a
+                            one is within reach; pointing at the tokens that lead to a
                             network (a ray against a handful of boxes), and opening them
     player/                 PlayerSystem (input → motor → collisions → animation)
     physics/                colliders derived from the two layouts, groups, the character body
@@ -270,8 +452,10 @@ src/
       facade/               what the façade has beyond the baked stone: the wing's glass, the trees
                             (the same trees stand in the lobby's planters and in the office's)
       lobby/                the greeter at the desk, the memorial's words
-      office/               the host of the office: the figure that stands for Rick
-      social/               the marks round the things that lead to a network
+      office/               the host of the office (the figure that stands for Rick, who
+                            walks to the lounge and sits), the console of light on his desk,
+                            the wall of commits, and the tokens: the logos of his networks,
+                            which turn over their table, and the trophies
       lifts/                the doors, the strip of stops over them and the cabins' directory
       floors/               loader, FloorRuntime (a room and what hangs in it), FloorManager
                             (one floor at a time), manifest.json
@@ -330,9 +514,52 @@ text except the name on the plaza; captions, the floors' names and the memorial 
 
 `npm run content:sync` (`tools/content/sync.mts`) imports the light site's own data modules and
 writes `src/data/portfolio.json`, resizes each project's picture to 960 × 600 into
-`public/portfolio/` and copies the six films and Rick's picture. The list of which piece hangs
-on which floor is at the top of that script. A link to a project's own site is kept only when
-the light site says that address answers. Nothing in `portfolio.json` is typed by hand, and a
+`public/portfolio/` and copies Rick's picture. The first six films are the light site's whole
+cuts, with their sound, made lighter for a page to stream (ffmpeg, which the sync then needs:
+540 × 960 at the rate each was made at, 60 frames a second at most, the index at the head of
+the file) into `public/portfolio/films/`, and measured as they come out (rate, frames, how long
+the picture is); their posters are upright, the light site's own or — where `FILM_POSTERS` in
+`tools/content/floors.ts` says so — a frame of the film itself. After them come the films of
+Rick's own the light site does not show — every finished one (3 Dec 2026) —: `tools/content/films.ts`
+says where each finished file is under `projetos/` (`remotion-video/out/`, `milweb-conteudos/`,
+`gojinho-*/entrega/`, `kavita-comercial/entrega/`) or, written `~/…`, under the home folder
+(`Videos/TERRAL/` for the sites on film, `Downloads/` and `OneDrive/` for reels and short
+ads), its part of the programme, its words —
+written from its own folder's notes, README, title file or narration, nothing added, credits
+for whatever in it is somebody else's — and the frame its poster is; which films hang in the
+Content Wall (`FOYER`), and the skill they are made with (`SKILL`: its description, version,
+licence, what it does, its flow and tools, from its repository). A film made wide is made 960 × 540,
+and so is its poster;
+one longer than a minute and a half is squeezed harder; a sound track that holds only silence
+counts as none. That file also says what was left out and why (the Halloween film, whose
+finished file is gone; the portfolio showreel, which shows a name the building does not show;
+a shorter cut of a film that is here; a comic with two footballers' faces; somebody else's
+meme, only cropped; screen recordings with the desktop in them; five-second tests of a video
+model). The three lyrics films no longer on disk were rendered again from their compositions,
+and each lyrics film plays with its song, laid from the moment its spec says the song comes in
+(`remotion-video/out/lyric/…-com-musica.mp4`; Star Shopping's was made so on 29 Nov). Each film
+is also measured for the far board's timeline: where it cuts (the frames FFmpeg scores as a
+change of scene, 0.3 or more, on a small copy of the picture; two within a quarter of a second
+are one cut) and how loud it is in 240 stretches (RMS, from 48 dB under full), kept in
+`node_modules/.cache/hq-films/` until the film changes. A machine without those folders
+keeps the films made from them before; one without either leaves them out. The list of which piece hangs
+on which floor is `tools/content/floors.ts`; on the Projects floor its order is the order of
+the bays (`bays` in `floors.json` says how many of the list each bay takes). Rick chose
+which pieces hang where on 2 Dec 2026. Six of them the light site has no page for: those
+are written in `tools/content/extras.ts` from nothing but what each repository says of itself
+(its description, its README, its page's title, its dependencies), with a picture that is
+the repository's own, and claim no client, no problem solved and no result; their panels
+offer no case on the light site, there being none. `npm run devices:capture`
+(`tools/content/devices.mts`) opens each piece that is online in the system's Chrome at three
+sizes and keeps what the screen shows (`public/portfolio/devices/`: 30 pictures, 1181 KB,
+none asked for before a panel shows it); the sync lists them for the pieces that have them. A link to a
+project's own site is kept only when the light site says that address answers; and where the
+light site's status says a piece is live while its address has stopped answering, those words
+are left out of the status (the rest of it — whose project it is — stays). For each piece it
+also brings the light site's lines on how it was built and up to three more of its screens
+(resized like the first, as `<slug>-2.webp` and so on: 65 pictures, 1.4 MB, none of them
+asked for before a panel shows it), and for the place where a quote is asked for, the light
+site's call, its guarantees and what it says of who is hired. Nothing in `portfolio.json` is typed by hand, and a
 unit test fails if a screen has no piece, a piece has no screen, or a file is missing.
 
 ### Sound
@@ -485,6 +712,97 @@ notices from further off, because his room is longer and he stands at the far en
 nowhere in the room is far enough to be greeted twice. A lamp of his own hangs where the bar
 of light over his desk does (`CharacterLights`), dark except while the visitor is on his floor.
 
+### The office's tokens
+
+The logos in the office — five networks, eight tools — are flat drawings given a thickness.
+`npm run icons:build` (`tools/icons/build.mjs`) hands each file of `tools/icons/source` to
+Blender (`build_icons.py`): the path is filled, extruded to a fifth of its square and
+chamfered on both faces (the chamfer is what catches the light as a token turns); curves are
+cut finely and then every run that turns less than nine degrees is made one piece, so a
+circle stays round and a straight side costs two points; the two faces are shaded flat and
+the wall round the logo smooth. The script then packs the thirteen into one file,
+`public/models/props/icons.glb` (Meshopt), and writes `src/game/world/office/icons.json`:
+where the file is, what it weighs, and how much of its square each logo fills.
+
+| | Triangles | Size |
+| --- | --- | --- |
+| `icons.glb` — thirteen tokens | 23,404 (from 292 for FastAPI's bolt to 4,111 for PostgreSQL's elephant) | 253 KB, 172 KB as the server sends it |
+
+It travels like the host: asked for on the ride to the office (`FloorManager.show`), never
+before, and a ride whose tokens do not arrive still arrives — the bases and the plinths are
+part of the room, and the menu still has the links. `game/world/office/Tokens.ts` reads the
+file into plain shapes once. `NetworkTokens` is the five that turn: one mesh and one material
+each (a material apiece, because each takes its colour on its own), their five beams one mesh
+between them (each beam's colour is in its vertices), nothing allocated per frame. A token
+whose mark is filled with a run of colours — Instagram's — has the run painted on its
+vertices while it is pointed at, and a three-line shader patch makes its glow follow them.
+`Trophies` is the eight that stand: put where the layout says and joined into a single mesh,
+one draw call. Both are metal the bake knows nothing of: they show the room's own reflections
+(the probe every floor photographs behind the curtain) and are lit by lamps like the ones
+that light the people — one over the tokens' table, one in the alcove where the baked line
+of light is (`CharacterLights`).
+
+### The console on the desk
+
+`game/world/office/HoloDesk.ts`. Nothing of it is a thing: no glass, no screen, no keyboard
+was modelled or baked (the bake only knows the steel rail the panes stand in and the
+projector under the model). The three panes are pictures painted on a canvas — smoked glass
+with light drawn on it — standing as flat quads, so the city, the room and Rick are seen
+through them a little darker; the keys and the model are light added to what is behind. The
+middle pane draws the building from the same outline the loading screen draws
+(`layout/massing.ts`), and the model is that outline again, twice, joined at its corners:
+about seventy line segments. Nothing is written on any of it: it says what kind of desk this
+is, not what is being worked on. Five draw calls, and one frame of work a frame: the model's
+turn and the panes' slow breathing — neither of which happens for a visitor who asked the
+system for less motion.
+
+Where the panes stand, where the keys lie and where the model turns is the layout's
+(`console` in `floors.json`); the look is taken from desks whose instruments are projected
+rather than placed — a waist-high table one works over, glass one sees through, light in
+thin lines — and from nothing that has an owner: no film's shapes, names or colours are in it.
+
+### Sitting down
+
+The characters' files carry twenty-four clips and none of them is sitting: they are a
+library's walkers and fighters. Nor is the skeleton one a sitting clip from elsewhere would
+fit without work: its feet are not the shins' children but bones of their own under the
+root — what is left of the rig's leg solver.
+
+So the seated pose is worked out from the skeleton itself, once for each figure
+(`game/characters/seat.ts`), the way a body does it. The feet stay where they stand. The hips
+go back and down until they are over the seat. With the hip and the foot both fixed, the
+knee can be in one place only — two bones of known length between two points — and that is
+where it is put: thigh and shin are turned to pass through it, and are never stretched (a
+test measures every thigh and shin of the four figures standing and seated: the same to the
+millimetre). The hands are laid over the thighs the same way, shoulder and wrist fixed and
+the elbow where the arm's two lengths put it. The trunk leans back a little. Nothing else is
+touched, so the seated pose is not a frozen frame: it is the standing clip with fifteen
+tracks replaced, and the chest, the neck and the head go on breathing with it.
+
+Sitting down and getting up are the mixer's blend between the two cycles, eased, over a
+second and a quarter; the feet do not slide, because they are in the same place in both.
+`CharacterAvatar.learnToSit` builds the clip the first time a figure is asked to sit, and
+`setSeat` moves it between standing and seated.
+
+The host (`game/world/office/Host.ts`) walks a way the layout gives him (`lounge.walk`), at an
+unhurried pace and with his walking cycle played at the rate of the ground he covers; a test
+walks that way with a body his width and meets no furniture. The visitor's character does
+not walk to its armchair: it is the visitor's to walk, and the visitor has asked to sit — it
+goes out where it stands and comes back seated, its body in the physics never moving. The
+camera's part is `game/camera/seatView.ts`: a view written by whoever runs the conversation,
+which the rig travels to and from along a straight line, slowly at both ends.
+
+What is asked and answered is data, apart from the panel that shows it (`src/data/lounge.ts`).
+The eight questions are worded in the dictionaries; the answers are the light site's own
+sentences — its questions and answers, its line about how a price is worked out, its steps of
+a project — brought over whole by `npm run content:sync`. A question the light site does not
+answer has no answer here: the panel then says what the light site says of a question that
+depends on the project, and offers WhatsApp. Nothing commercial is written in this project.
+
+The logos are Simple Icons' drawings (CC0 1.0), version 9.21.0 — a version that still has the
+ones later releases dropped. Each remains the mark of whoever owns it; here they say "this
+network" and "this tool", which is what they are for.
+
 Each file carries five of its source's clips: standing, walking, running, a wave and a reach of
 the hand. The last two are gestures: `CharacterAnimator.play` makes one once, over whatever
 cycle is running, at many times the cycle's weight — the mixer averages by weight, so the arm
@@ -568,8 +886,8 @@ bakes.
 
 | | |
 | --- | --- |
-| Total | 4,465 KB (about 2.9 MB on Low, which takes the half-size lightmap) |
-| JavaScript | 1,379 KB in 16 requests — 812 KB of it the physics chunk |
+| Total | 4,606 KB (about 2.9 MB on Low, which takes the half-size lightmap) — 3 Dec 2026, night, with the 47 films, their timelines, the channels and the skill in the page's text |
+| JavaScript | 1,444 KB in 16 requests — 812 KB of it the physics chunk |
 | 3D assets | 2,484 KB lightmap, 139 KB, 147 KB and 139 KB for the three people, 25 KB building; all `immutable`, each asked for once |
 | Fonts, CSS, HTML | 120 KB, 9 KB, 24 KB (the HTML carries the whole building as text) |
 
@@ -578,15 +896,15 @@ pictures are cached for a day:
 
 | Floor | Room | Light (full / half) | Pictures | Triangles · draw calls of the room |
 | --- | --- | --- | --- | --- |
-| Projects | 17 KB | 680 / 253 KB | 233 KB (8) | 254 · 9 |
-| Media | 15 KB | 558 / 212 KB | 37 KB (6 posters); a film streams when asked for, 0.6 to 3.7 MB | 240 · 8 |
-| Sketch room | 18 KB | 666 / 247 KB | 115 KB (6) | 256 · 10 |
-| Lab | 16 KB | 582 / 220 KB | 107 KB (6) | 248 · 9 |
-| Office | 63 KB | 1,063 / 397 KB | 211 KB (six photographs — the Projects floor's own files, so often cached — and a still); 225 KB for its host | 2,446 · 13 (its four trees are one more call, as the plaza's are, and its host another) |
+| Projects | 25 KB | 865 / 336 KB | 696 KB (27) | 614 · 10 |
+| Media | 26 KB | 653 / 252 KB | the Content Wall's nine posters, upright and wide (47 are made, each in its film's shape), and nine more as the channels' cards' films; a film streams when asked for, 0.6 to 35 MB with its sound (253 MB the 47; the two long talks 35 and 24, the sites on film 5 to 11 each) | 642 · 10 (the rows of seats are gone: the desk, its chair and the stations are baked; the main screen, its band, two boards and the light on the floor five more calls, the editing desk's monitors four, each station four, the cards and the board a few) |
+| Sketch room | 19 KB | 660 / 251 KB | 201 KB (11) | 316 · 10 |
+| Lab | 38 KB | 859 / 329 KB | 118 KB (6) | 1,332 · 10 (its core is eight more calls: two of instances, its lines, its ring, its frame and its corners, its rigging, its pulses and its caption, and one for each technology's label; each station four — its name, its pool, its two fins — and its two monitors; the racks' lights one) |
+| Office | 60 KB | 1,075 / 408 KB | none of its own; 225 KB for its host and 253 KB for its tokens (172 KB compressed) | 2,224 · 13 (its three trees and the lounge's plant are one more call, as the plaza's trees are, its host another, the five tokens five, their beams one, the trophies one, the console five and the wall of commits two) |
 
-From asking for a floor in the menu to standing on it: 1.9 to 2.3 s for every floor, the
-Office (which also brings the city back on stage, and since it was furnished has the heaviest
-light of the five) included, on a local server.
+From asking for a floor in the menu to standing on it: 1.9 to 2.3 s for the four galleries, 2.3 to 2.8 s for the
+Office (which also brings the city back on stage, has the heaviest light of the five, and now
+fetches its host and its tokens on the way), on a local server.
 
 **Frame rate** — 1440 × 810 at pixel ratio 1, five seconds per reading
 (`node .audit/perf.mjs --base=http://localhost:3211`):
@@ -595,7 +913,40 @@ light of the five) included, on a local server.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Low | 60 fps | 60 | 60 | 60 | 60 | 60 | 60 |
 | Medium | 60 fps | 60 | 60 | 60 | 60 | 60 | 60 |
-| High | 54 – 60 fps | 55 – 60 | 54 – 57 | 57 – 60 | 60 | 60 | 59 – 60 |
+| High | 54 – 60 fps | 55 – 60 | 54 – 57 | 57 – 60 | 60 | 60 | 51 – 60 |
+
+With a film on the media floor's big screen, seen from the seats: 60 on Low and Medium, 59 on
+High. What a film costs is its frames, sent to the GPU as they come; the counter beside it is
+glyphs from an atlas painted once (a board painted again twelve times a second cost High nine
+frames a second), and the colour the screen throws on the floor is measured from the file when
+the content is synced, not read back from the screen while it plays (that cost High five).
+
+With ten films (3 Dec 2026, midday, after twenty-five minutes of end-to-end tests) this machine
+read 56 frames a second in every scene measured, the untouched plaza and Lab included on Low,
+where they read 60 before: that is the machine's ceiling that hour, not the room's. Against it
+the media floor read the same 56 on all three tiers, standing and walking among the ten posters,
+and seated with Cosmos, the Vingadores scroll or the 60-frame "Fala comigo" on the big screen
+(p95 18.6 to 18.8 ms everywhere). The ride: 1.8 to 2.1 s.
+
+The cinema with its 27 films (3 Dec 2026, late afternoon): seated with the ten-minute wide
+film on the screen turned on its side, 60 on High and on Low (p95 16.9 and 16.7 ms). With its 47
+and the far board drawing each film's timeline, its playhead moving (3 Dec 2026, evening): the
+same film, 60 on High and on Low (p95 16.8 ms); a site filmed at 60 frames a second, 59 on High
+(p95 16.8 ms, one frame of 33 ms).
+
+The Lab as a workshop (3 Dec 2026, afternoon, the machine cool again): 60 on all three tiers,
+standing in the cabin and walking out into the room (p95 16.8 ms), with the twelve monitors
+running, the racks blinking and the arm at work. The ride: 1.9 s on Low, 2.1 on Medium, 3.0 on
+High, which takes the full lightmap (897 KB, was 597).
+
+The media floor as the Media Studio (3 Dec 2026, night): 60 on all three tiers, standing in the
+cabin and walking out (p95 16.8 ms); seated at the editing desk with the ten-minute wide film on
+and its three monitors following it, 60 on High and on Low (p95 16.9 and 16.8 ms). The ride: 1.9 s
+on Low, 2.0 on Medium, 2.1 on High.
+
+The Lab as the Research Lab (3 Dec 2026, night): 60 on all three tiers, standing in the cabin
+and walking out (p95 16.8 ms); standing at the Experimental Core, with its pulses at their
+quickest, 60 on High and on Low (p95 16.8 ms). The ride: 2.1 s on Low and Medium, 2.2 on High.
 
 On Low and Medium 95% of frames take 16.9 ms or less in every scene. The floors of the media
 room and the office mirror the room on Medium and High (a second drawing of it every frame),
@@ -619,21 +970,57 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 335 unit tests, six of them the character's body in the real physics engine on
+**Tests** — 398 unit tests, six of them the character's body in the real physics engine on
 the building's real colliders, seven the three people's real files (head, wave, the
 receptionist noticing a visitor), ten the office's furniture (solid, nothing standing in
 anything else, the ways from the lifts to the desk open, the trees clear of walls, glass,
-ceiling and raft) and sixteen the networks (five, each with an address or none; every thing in
-its room with a free spot to use it from; a ray finds the thing it goes to and nothing through
-bare wall; the marks; the host on his real file); end to end, 67 on the desktop project
-against the production build (two more skip themselves by design; against the dev server one
-fewer runs, the content security policy being a production header) and 6 on the phone
-project, all passing. The five new desktop ones open each network by the key, by a click on the
-thing, by a click with the mouse held, from the card and from the menu — with the networks
-themselves answered by the test, so nothing goes out — and one does it with fingers. On the walk from
+and ceiling; a bar of light and no slab over the sofas) and twenty the networks and the
+office's tokens (five networks, each with an address and its owner's colour; a token for each
+over its table, clear of the others, with a free spot to use it from on either side; a ray
+finds the token it goes to and nothing through empty air; the console's panes, keys and
+model over the desk; the tools and their plinths in the alcove; the real file, turning,
+facing whoever points, taking each colour, answering, standing still for less motion, joined
+into trophies; the host on his real file), four the wall of commits (the year's days, how they
+are laid out, where on the wall), eight how a figure sits (the joint between two fixed ends;
+the four real files seated, no bone longer or shorter) and ten the lounge (its furniture and
+who sits where; the host's way to his chair, walked with a body his width; the camera's
+seat; the eight questions and where each answer comes from; the host going, sitting, rising
+and returning, and changing his mind on the way) and nineteen the gallery of projects and the
+sketch room (the nave and its eight bays; the highlight facing the lifts; twelve pieces along
+the sketch room's walls, the fans' concepts told from his own; the marks drawn and rubbed
+out; the camera of an open sketch in the room, square to its screen, with the screen and its
+marks in the part of the picture the sheet leaves; a picked screen shown and kept; the map of
+technologies — one name for each, every piece once, most used first —, the Lab's core on its
+plinth clear of the pylons and of the way from the lifts, what it lights for a piece and for a
+technology, and the camera's view of it; every piece in a bay, in the order one walks them; each screen whole on a
+wall or a fin; the piece offered in front of a screen is that screen's, in a bay's corners
+too; the way from either lift to every screen and to the counter, walked with a body's
+width; clients first; no piece said to be live whose address does not answer; the bay of the
+quote and its words; the extra screens, each a file in the site; the lines on how a piece was
+built; the guarantees, none of them a price) and seven a screen somebody stops at (nothing
+fetched for whoever walks past; the piece's other screens in turn and round to its own; back
+to its own, and the others let go, when they walk on; a picture that arrives late or not at
+all; one screen at a time; still for less motion); end to end, 73 on the desktop project against the production build
+(four more skip themselves by design; against the dev server one fewer runs, the content
+security policy being a production header) and 8 on the phone project, all passing. Two of
+the desktop ones and one on the phone are the gallery's: a client's piece and a proposal
+opened, read and taken to WhatsApp with the piece named — its screen moving on to the next
+picture while the visitor stands at it, and back when they leave —, and the quote asked for
+at the counter, by key and by finger. Two of the desktop ones and one on the phone are the lounge's: the
+conversation asked for, waited for, read, gone back from, taken to WhatsApp (answered by the
+test) and ended, by key, pointer and finger. Five of the desktop ones open each network by the key, by a
+click on its token, by a click with the mouse held, from the card and from the menu — with
+the networks themselves answered by the test, so nothing goes out — and one does it with fingers. On the walk from
 the plaza into the lobby the page never held the browser for 50 ms in a build, and the policy
 was not broken once. On the dev server that walk is noisier: under 165 ms run on its own, and
 once 473 ms at the end of a long sequence of suites.
+
+The office at High read 51 to 57 on the night of 1 Dec 2026, after the tokens and the console
+went in — and 51 to 57 on the same build with the tokens' file taken away, in the same hour,
+at the end of twenty-five minutes of suites: the tokens are not what the readings differ by
+(twenty-three thousand triangles, drawn small), the machine's temperature is. Low and Medium
+hold 60 there, standing and walking. What the console and the room without its slab cost at
+High has not been measured apart from that.
 
 Not measured: the composed views at pixel ratio 2, a slow network, and any real phone.
 
@@ -688,18 +1075,84 @@ Known and not done:
   The receptionist's hello is written on the screen, not spoken: nobody in the building has a
   voice. Rick's figure is dressed as he is in his picture and is otherwise nobody in
   particular; it stands in one place, and what it says is one line written for it.
-- **YouTube has no address yet.** `src/data/social.ts` holds a marked placeholder; the light
-  site's `src/data/social.ts` is where the channel's address goes (`npm run content:sync`
-  brings it over). Until then the screen in the shelving says the address is on its way.
-- What the things that lead to a network say on their cards (two lines each, three languages)
-  was written here, not taken from the light site; the six "photographs" are captures of
-  delivered sites, the same files the Projects floor shows.
-- Pointing does not know what stands in between: a thing behind a piece of furniture, or
-  behind the visitor's own character, can still be pointed at. A mouse the scene holds has no
-  cursor to point with: there the thing within reach is the one a click opens. From across
-  the room the computer is seen from behind, as on any desk: its screen faces the chair.
+- **The YouTube channel's address is here and not in the light site.** Rick gave it on
+  1 Dec 2026; `src/data/social.ts` holds it until the light site lists the channel
+  (`youtube` in its `src/data/social.ts`, then `npm run content:sync`), whose address then
+  goes first.
+- What the tokens' cards say (two lines each, three languages) and Rick's sentence in the
+  alcove were written here, not taken from the light site. The sentence is drawn from what
+  his résumé says of how he works; it is one line of each dictionary.
+- **Which pieces hang on the Projects floor and in the sketch room is Rick's choice** (2 Dec
+  2026), from a numbered list of all his repositories; which bay each is in and the bays'
+  names were decided here. Six of the pieces have no page on the light site
+  (`tools/content/extras.ts`). One of them, on the Projects floor, carries the name of what
+  looks like a real business (a boutique), and nothing here says whether it was made for
+  that business, proposed to it or made on his own — the repository does not say; and its
+  picture is the photograph its page opens on, not a view of the page. Rick should confirm
+  it before the building is published. (Two more, a dairy and an architecture office, hung
+  in the sketch room for an afternoon: Rick took them down — their pictures were
+  photographs of a business, not of a site.)
+- The Lab's core counts what the pages say a piece was made with: up to six names for each
+  (the light site's first six, or what a repository lists). A technology a page leaves out is
+  not on the map, and one written two ways is one only where `src/data/tech.ts` knows both.
+- **Five of the Lab's six pieces run on Rick's machine, not at an address** (MilClip, Rick
+  Clone, My Company AI, Buraco Negro, and the film is online): their screens are captures of
+  each running, made for the building (`tools/content/extras/pictures/`), and there is no
+  "open the site" for them. My Company AI's is a capture of MilWeb HQ, which it is the public
+  version of. Milsaca, which hung only in the Lab, is in the building no more.
+- In the sketch room the visitor's character steps out of the picture while a piece is open,
+  and back when it is closed: the camera looks at the wall from where the character stood.
+  Three of its pieces (two fans' concepts and a film made for a fan) have only the one
+  picture their repositories keep, and nothing to pick from.
+- **Only a piece that is online is shown on three screens and offers its address**: ten of
+  the thirty-nine pieces on the two floors today. Fifteen addresses the light site keeps have
+  stopped answering; republishing a piece and running `npm run devices:capture` and then
+  `npm run content:sync` gives it both. The film is online and is shown as one screen only:
+  it is a fixed stage, not a page that fits a phone. The outline round a phone's screenshot
+  is a phone of the present kind drawn here, not any maker's model.
+
+- What the panel of a piece and the counter add of their own is two sentences in each
+  language: the button ("I want a project like this") and the message it starts on WhatsApp.
+- Everything the floors show is in the page's first download as text (it is also the building
+  in text, for whoever cannot draw it): with the lines on how each piece was built and the
+  captions of its extra screens, in three languages, that is 20 KB more than before.
+- A panel shows three more screens of a piece at most; the CRM has sixteen on the light site,
+  and its panel shows the first three. The rest is a click away, on its case.
+- On the Projects floor, a visitor who stands close to a fin with their back to it and has
+  not turned the camera sees their character as a cloud of dots: that is the camera, squeezed
+  against the fin, letting the character go so as not to look through it. Turning to face
+  the screen brings it back.
+- **One of the lounge's eight questions has no answer yet**: how maintenance works. The
+  light site says there are maintenance plans and not how they work, and nothing commercial
+  is made up here: until it is written there (and synced), the lounge says the question
+  depends on the project and offers WhatsApp. How the eight questions are worded, in three
+  languages, was written here.
+- The wall of commits shows what the public profile shows: private contributions appear only
+  if the account shows them, and work in repositories that are not on GitHub (this one, so
+  far) is not on it. It is as old as the last `npm run commits:sync`, and says which day.
+- In the lounge the visitor's character does not walk to its armchair and sit: it fades out
+  standing and in seated. The seated pose is computed, not animated by hand: it is a plain,
+  upright way of sitting, the same for everybody, and the hands rest where these figures'
+  short arms reach. Rick is not a body in the physics: on his way to the armchair a visitor
+  could walk through him (while the conversation is being asked for, the visitor stands still).
+- The lounge's furniture is the room's own stone, wool and steel: the dark wood and aged
+  bronze its brief asked for are not in the building's palette, and were left out.
+- At rest the tokens are one metal: the logos are told apart by their shapes, and each takes
+  its owner's colour only while somebody points at it (GitHub's mark has none: it goes
+  white). A token's back is its logo mirrored, as any cut-out's is. Whoever stands right in
+  front of a token hides it with their own character, the camera being behind them: the card
+  says which one it is.
+- The console on the desk is a picture of a desk at work, not one: what its panes show is
+  drawn once and does not change, and nothing on it can be used. The camera goes through its
+  panes (they stop nothing), so from some places a pane fills a corner of the view.
+- The tokens and the trophies cast no shadow and take none: the bake knows the bases and the
+  plinths, not what stands on them.
+- Pointing does not know what stands in between: a token behind the visitor's own character
+  can still be pointed at. A mouse the scene holds has no cursor to point with: there the
+  token within reach is the one a click opens.
 - The phone on the reception's desk is metal the bake knows nothing of (it was added without
-  re-baking the building): it takes the lobby's reflections and casts no shadow.
+  re-baking the building): it takes the lobby's reflections and casts no shadow. It led to
+  WhatsApp for an afternoon; now every network is in the office, and it is furniture.
 - The floors are far above a building 28 m tall: nothing outside says so, and only the office
   has a window. Inside a cabin the camera has no room, so the character thins out.
 - The lobby's own reflections are for its stone, its steel, the lifts' doors, its glass and
@@ -714,12 +1167,27 @@ Known and not done:
 - The rooms behind the wing's glass are drawn, not built: on the ground floor they stand in
   front of the west half of the real lobby, which the plaza therefore never sees.
 - Furniture is slabs and blocks — a sofa is a block, a cushion and a back, a chair a plate,
-  a stem and two pads, a book a box — and nobody can sit on it; the screen on the office's
-  desk shows lines of code as bars, not anybody's code; the trees are faceted lumps, and the
+  a stem and two pads, a book a box — and nobody can sit on it; the trees are faceted lumps, and the
   office's four do not move (the plaza's and the lobby's lean with the air); the city is boxes with windows
   drawn on them. Seen from where a visitor stands it holds; it would not stand a close camera.
-- The media floor plays the short, looping cut of each film; the full cuts are on the light
-  site.
+- The media floor plays each film whole, with its sound where it has one (those without: two of
+  the light site's, AI Evolution, the four Vingadores films — their song is laid on in the app
+  that posts them — and the sites on film, recorded silent). Most of Rick's are narrated
+  in Portuguese whatever the visitor's language (their descriptions say so in English and
+  Spanish), and "Fala comigo" shows the light site as it was in August 2026.
+- **Some films carry somebody else's material**, credited in their descriptions and labelled
+  as unofficial pieces: the Vingadores films (a fan's site about Marvel's film; the v1 shows
+  the film's official site), the Ultron film (scenes of Marvel's and the opening of another
+  creator's TikTok edit), Barba Negra (scenes of One Piece and the audio of another creator's
+  edit, with a song by O Rappa) and the four lyrics films (other artists' songs, heard from the
+  moment each spec says, as the app would lay them). The Gojinho trend film uses the trend's
+  audio; the iPhone shop's film has music whose source its file does not say.
+  "Um resumo honesto de HTML e CSS" swears, as its format does (its description says so).
+  Whether all of them should be public on a site that sells Rick's work is his call; the site
+  has no licence for that material. Playwright's own Chromium does not decode H.264: in the end-to-end suite the
+  cinema opens, dims and changes films, and what the film itself does (its frames, the poster
+  that plays it) is checked only where the browser decodes it (`--gpu` captures, system
+  Chrome).
 - Without GPU acceleration the scene runs at about two frames a second. The loading screen
   says so and offers the light site, but does not stop anybody.
 - The physics engine is the heaviest thing a first visit downloads after the lightmap; its

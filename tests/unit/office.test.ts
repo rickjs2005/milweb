@@ -34,14 +34,18 @@ const contact = interactablesAt("office").find((item) => item.kind === "contact"
 
 describe("the office's furniture", () => {
   it("is a room to sit and talk in: sofas, a meeting table with its chairs, shelving, trees", () => {
-    expect(sofas.map((item) => item.id)).toEqual(["sofa-west", "sofa-east"]);
+    // Two sofas, and the two armchairs of the lounge (a sofa one seat wide).
+    expect(sofas.map((item) => item.id)).toEqual(["sofa-west", "sofa-east", "armchair-host", "armchair-guest"]);
     expect(chairs).toHaveLength(7);
-    expect(lamps).toHaveLength(2);
+    expect(lamps).toHaveLength(3);
     expect(planters).toHaveLength(4);
     expect(shelving).not.toBeNull();
-    expect(raft).not.toBeNull();
     expect(block("meeting-table")).toBeDefined();
-    expect(screens.map((screen) => screen.id)).toEqual(["monitor"]);
+    // Nothing hangs over the sofas but a bar of light, and the desk has no screen that is a thing:
+    // what stands on it is light (the console).
+    expect(raft).toBeNull();
+    expect(screens).toEqual([]);
+    expect(office.console).not.toBeNull();
   });
 
   it("is solid: sofas, chairs, lamps, planters and the shelving stop a body", () => {
@@ -99,6 +103,7 @@ describe("the office's furniture", () => {
     }
     // A chair is drawn up to its table: its seat goes a hand under the top. Nothing else meets.
     const drawnUp = (a: string, b: string) => [a, b].some((id) => id.startsWith("chair-")) && [a, b].some((id) => id === "meeting-table" || id === "desk");
+    expect(pieces.map((piece) => piece.id)).toContain("holo-table");
     pieces.forEach((a, index) => {
       for (const b of pieces.slice(index + 1)) {
         const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1e-6;
@@ -138,24 +143,26 @@ describe("the office's furniture", () => {
     expect(hits(office.host!.x, office.host!.z)).toEqual(["office-host"]);
   });
 
-  it("hangs the raft over the sofas: above every head, in the camera's way and in nobody else's", () => {
-    const slab = byId("raft");
-    const under = slab.center[1] - slab.halfExtents[1];
-    expect(under - y).toBeGreaterThan(HEIGHT + 1.2);
-    expect(under - y).toBeLessThan(office.ceiling - 1.5);
-    expect(slab.kind).toBe("solid");
-    for (const item of sofas) {
-      expect(item.x0).toBeGreaterThanOrEqual(raft!.x0);
-      expect(item.x1).toBeLessThanOrEqual(raft!.x1);
-      expect(item.z0).toBeGreaterThanOrEqual(raft!.z0);
-      expect(item.z1).toBeLessThanOrEqual(raft!.z1);
+  it("hangs a bar of light over each place where people gather, and nothing else over the sofas", () => {
+    const bars = (rawFloors.floors.find((floor) => floor.id === "office") as unknown as { luminaires: { id: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }[] }).luminaires;
+    expect(bars.map((bar) => bar.id)).toEqual(["over-desk", "over-meeting", "over-lounge"]);
+    // All three hang at one height, above every head and the camera behind it.
+    for (const bar of bars) {
+      expect(bar.y0).toBeGreaterThan(HEIGHT + 1.2);
+      expect(bar.y1).toBeCloseTo(bars[0]!.y1, 6);
     }
-    expect(hits((raft!.x0 + raft!.x1) / 2, raft!.z1 - 0.3)).toEqual([]);
-    // It stops short of the wall with the floor's name on it, and of what washes that wall.
-    expect(raft!.x0 - ROOM.west).toBeGreaterThan(office.mural!.height);
+    // The lounge's is over the low table, between the sofas.
+    const low = block("low-table");
+    const lounge = bars.find((bar) => bar.id === "over-lounge")!;
+    expect((lounge.x0 + lounge.x1) / 2).toBeCloseTo((low.x0 + low.x1) / 2, 6);
+    expect((lounge.z0 + lounge.z1) / 2).toBeCloseTo((low.z0 + low.z1) / 2, 6);
+    expect(lounge.x0).toBeGreaterThan(sofas[0]!.x1);
+    expect(lounge.x1).toBeLessThan(sofas[1]!.x0);
+    // No slab of ceiling hangs there any more: nothing of the room is in the camera's way.
+    expect(colliders.some((collider) => collider.id === "office-raft")).toBe(false);
   });
 
-  it("stands its trees clear of the walls, the glass, the ceiling and the raft", () => {
+  it("stands its trees clear of the walls, the glass and the ceiling", () => {
     const spots = floorTreeSpots(office);
     expect(spots).toHaveLength(planters.length);
     planters.forEach((pot, index) => {
@@ -168,8 +175,6 @@ describe("the office's furniture", () => {
       expect(pot.z - radius, pot.id).toBeGreaterThan(ROOM.back);
       expect(pot.z + radius, pot.id).toBeLessThan(ROOM.front);
       expect(planter.height + top, pot.id).toBeLessThan(office.ceiling);
-      const clearOfRaft = pot.x + radius < raft!.x0 || pot.x - radius > raft!.x1 || pot.z + radius < raft!.z0 || pot.z - radius > raft!.z1;
-      expect(clearOfRaft, pot.id).toBe(true);
       // Its lamp is in its planter's top, on the side of the room's middle.
       expect(Math.abs(spot.lamp[2] - pot.z)).toBeLessThan(pot.size / 2);
       expect(Math.sign(spot.lamp[2] - pot.z)).toBe(pot.z < (ROOM.back + ROOM.front) / 2 ? 1 : -1);
@@ -183,18 +188,25 @@ describe("the office's furniture", () => {
     const all = raw.holds.join("");
     expect(all.split(".").length - 1).toBeGreaterThanOrEqual(Math.floor(all.length / 4));
     expect(all.split("B").length - 1).toBeGreaterThanOrEqual(Math.floor(all.length / 3));
-    // As tall as the datum the room hangs its lights at: the raft's underside.
-    expect(shelving!.height).toBeCloseTo(raft!.y, 6);
+    // As tall as the datum the room hangs its lights at: the top of its bars of light.
+    const bars = (rawFloors.floors.find((floor) => floor.id === "office") as unknown as { luminaires: { y1: number }[] }).luminaires;
+    expect(shelving!.height).toBeCloseTo(bars[0]!.y1, 6);
   });
 
   it("is the office's alone: the galleries stay rooms for looking at walls", () => {
     for (const floor of FLOORS) {
       if (floor.id === "office") continue;
       const f = floor.furniture;
-      expect([f.sofas.length, f.chairs.length, f.lamps.length, f.planters.length, f.screens.length], floor.id).toEqual([0, 0, 0, 0, 0]);
+      // The Lab is a research lab: a chair at the desk of each station, and two monitors on each.
+      // The Media Studio has two desks with a chair each: the editing desk's three monitors, the
+      // Editing Technology's two.
+      const desks = floor.id === "lab" || floor.id === "media" ? floor.blocks.filter((block) => block.id.startsWith("desk-")).length : 0;
+      const monitors = floor.id === "media" ? 5 : desks * 2;
+      expect([f.sofas.length, f.chairs.length, f.lamps.length, f.screens.length], floor.id).toEqual([0, desks, 0, monitors]);
       expect(f.shelving).toBeNull();
       expect(f.raft).toBeNull();
-      expect(floorTreeSpots(floor)).toEqual([]);
+      // Trees are the office's: a gallery's walls are for its screens.
+      expect(floorTreeSpots(floor), floor.id).toEqual([]);
     }
   });
 });

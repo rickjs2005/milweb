@@ -34,6 +34,11 @@ ALBEDO, LIGHT_COLOR, LIFT = hq.ALBEDO, hq.LIGHT_COLOR, hq.LIFT
 
 # Strength of the line of light in the ceiling that washes one screen's panel.
 WASH = 62
+# A research lab's station: the lamp under its header, the line of the one colour down each fin,
+# and how deep a fin stands out of the wall.
+STATION_LAMP = 14
+STATION_LINE = 2.4
+STATION_FIN = 0.45
 
 
 def parse_args():
@@ -74,7 +79,8 @@ def proud_panel(piece, face, at, a0, a1, y0, y1, proud, edge=0.4):
 def design_floor(L, F, spec):
     """Returns the pieces of one floor, grouped by what happens to them."""
     static, lights, glass, frames = [], [], [], []
-    room, S, LF = F["room"], F["screen"], L["lifts"]
+    # A floor's screens are the building's, unless the floor says otherwise (`screen`).
+    room, S, LF = F["room"], {**F["screen"], **spec.get("screen", {})}, L["lifts"]
     Y = F["base"] + F["spacing"] * (spec["level"] - 1)
     top = Y + spec["ceiling"]
     w, e, back, front = room["west"], room["east"], room["back"], room["front"]
@@ -154,11 +160,24 @@ def design_floor(L, F, spec):
         surface("plaster", 0.6).rect("-y", cab_top, cab_x0, cab_x1, cz0, cz1)
         light("light_interior", 46).rect("-y", cab_top - LIFT, cab_x0 + 0.54, cab_x1 - 0.54, zc - 0.72, zc + 0.72)
 
-    # -- pylons: free-standing walls that carry a screen on each face -----------------------
+    # -- pylons: free-standing walls that carry a screen on each face. One that stands out from
+    #    a wall of the room is a fin (`against` names the face that is the wall's: it is not
+    #    built). A fin can light the ceiling from its top (`cove`) and carry a line of light down
+    #    the end that faces the room (`edge`): from the nave, that line is where a bay begins. --
     for pylon in pylons:
         hw, ht = pylon["width"] / 2, pylon["thickness"] / 2
         px, pz = pylon["x"], pylon["z"]
-        surface("steel", 0.9).box(px - hw, px + hw, Y, Y + pylon["height"], pz - ht, pz + ht, skip="-y")
+        ptop = Y + pylon["height"]
+        against = pylon.get("against")
+        surface("steel", 0.9).box(px - hw, px + hw, Y, ptop, pz - ht, pz + ht, skip=f"-y {against}" if against else "-y")
+        if pylon.get("cove"):
+            light("light_cove", pylon["cove"]).rect("+y", ptop + LIFT, px - hw + 0.12, px + hw - 0.12, pz - ht + 0.3, pz + ht - 0.3)
+        edge = pylon.get("edge")
+        if edge:
+            sign = 1 if edge["face"][0] == "+" else -1
+            light("light_line", edge["strength"]).rect(
+                edge["face"], pz + sign * (ht + LIFT), px - 0.012, px + 0.012, Y + 0.45, ptop - 0.09
+            )
 
     # -- the screens' panels, each washed from the ceiling --------------------------------
     hw = S["panelWidth"] / 2
@@ -174,6 +193,17 @@ def design_floor(L, F, spec):
     for exhibit in spec["exhibits"]:
         face = exhibit["face"]
         sign = 1 if face[0] == "+" else -1
+        # A screen turned on its side (the media floor's Content Wall): its panel and its wash, wide.
+        if exhibit.get("wide"):
+            hw = S["panelHeight"] / 2
+            y0 = Y + S["centre"] - S["panelWidth"] / 2
+            y1 = y0 + S["panelWidth"]
+            reach = S["height"] / 2
+        else:
+            hw = S["panelWidth"] / 2
+            y0 = Y + S["centre"] - S["panelHeight"] / 2
+            y1 = y0 + S["panelHeight"]
+            reach = S["width"] / 2
         if face[1] == "z":
             proud_panel(surface(panel_material, 1.2), face, exhibit["z"], exhibit["x"] - hw, exhibit["x"] + hw, y0, y1, S["proud"])
             zc = exhibit["z"] + sign * S["wash"]
@@ -196,6 +226,33 @@ def design_floor(L, F, spec):
                 cursor = b
             if runs["x1"] - cursor > 0.05:
                 light("light_interior", runs["rest"]).rect("-y", top - LIFT, cursor, runs["x1"], zc - half, zc + half)
+        # Lines with no screen under them, where the room needs crossing light of its own.
+        for zc in runs.get("extra", []):
+            light("light_interior", runs["rest"]).rect("-y", top - LIFT, runs["x0"], runs["x1"], zc - half, zc + half)
+
+    # -- the stations of a research lab (the lab): each framed in the room's architecture. The
+    #    panel its screens are set into, dark and a hair proud, from the desk up to a header of
+    #    steel whose underside is the station's own lamp, thrown down its screens; and at each end
+    #    a fin of steel from floor to ceiling, a line of the one colour down its inner face. The
+    #    beams over the room that join the fins across it are props. -------------------------------
+    for station in spec.get("stations", []):
+        face = station["face"]
+        sign = 1 if face[0] == "+" else -1
+        wall_z = back if sign > 0 else front
+        x0, x1 = station["x0"], station["x1"]
+        proud_panel(surface("blackstone", 1.3), face, wall_z, x0 + 0.12, x1 - 0.12, Y + 0.95, Y + 3.95, 0.03)
+        header = surface("steel", 0.8)
+        h0, h1 = sorted((wall_z, wall_z + sign * 0.28))
+        header.box(x0 + 0.05, x1 - 0.05, Y + 3.95, Y + 4.1, h0, h1)
+        lz0, lz1 = sorted((wall_z + sign * 0.16, wall_z + sign * 0.22))
+        light("light_interior", STATION_LAMP).rect("-y", Y + 3.95 - LIFT, x0 + 0.3, x1 - 0.3, lz0, lz1)
+        fin = surface("steel", 0.9)
+        f0, f1 = sorted((wall_z, wall_z + sign * STATION_FIN))
+        g0, g1 = sorted((wall_z + sign * (STATION_FIN - 0.08), wall_z + sign * (STATION_FIN - 0.04)))
+        for fx, inner in ((x0, "+x"), (x1, "-x")):
+            fin.box(fx - 0.05, fx + 0.05, Y, top, f0, f1, skip="-y +y")
+            at = fx + (0.05 + LIFT) * (1 if inner == "+x" else -1)
+            light("light_window", STATION_LINE).rect(inner, at, g0, g1, Y + 0.12, top - 0.14)
 
     # -- a rug: a field of pale, matt wool under whatever stands on it. Its own surface: seen
     #    low across a polished floor, that floor mirrors the lit wall and a rug of the ceiling's
@@ -206,11 +263,38 @@ def design_floor(L, F, spec):
     # -- furniture: benches that float on a line of light, tables that are a slab on two legs --
     for block in spec.get("blocks", []):
         x0, x1, z0, z1, height = block["x0"], block["x1"], block["z0"], block["z1"], block["height"]
+        if block.get("seats"):
+            # A row of a cinema's seats, facing the screen (the west wall: -x), x0 its front and
+            # x1 its back: a dark riser the length of the row; on it, for each seat, a pale
+            # cushion and a pale back, and between seats an arm of steel; and at each end of the
+            # row, low on the riser, the small light a cinema puts there for whoever finds the
+            # way in the dark.
+            count = block["seats"]
+            width = (z1 - z0) / count
+            riser = 0.30
+            surface("blackstone", 1.0).box(x0 + 0.06, x1 - 0.04, Y, Y + riser, z0, z1, skip="-y")
+            for index in range(count):
+                s0, s1 = z0 + index * width, z0 + (index + 1) * width
+                surface("rug", 0.6).box(x0, x1 - 0.11, Y + riser, Y + 0.46, s0 + 0.035, s1 - 0.035, skip="-y")
+                surface("rug", 0.6).box(x1 - 0.11, x1, Y + riser, Y + height, s0 + 0.025, s1 - 0.025, skip="-y")
+            arms = surface("steel", 0.5)
+            for index in range(count + 1):
+                b = z0 + index * width
+                arms.box(x0 + 0.06, x1 - 0.08, Y + riser, Y + 0.64, max(z0, b - 0.03), min(z1, b + 0.03), skip="-y")
+            step = light("light_ground", 6)
+            step.rect("-z", z0 - LIFT, x0 + 0.16, x1 - 0.2, Y + 0.08, Y + 0.14)
+            step.rect("+z", z1 + LIFT, x0 + 0.16, x1 - 0.2, Y + 0.08, Y + 0.14)
+            continue
         if block.get("top"):
             slab = 0.09
             surface("blackstone", 1.0).box(x0, x1, Y + height - slab, Y + height, z0, z1)
             long_x = (x1 - x0) >= (z1 - z0)
-            for end in (0, 1):
+            # A table a projection stands over (the lab's core) stands on one pedestal, well in
+            # from its edges: a slab over a column, not a desk on legs.
+            pedestal = block.get("pedestal")
+            if pedestal:
+                surface("blackstone", 0.6).box(x0 + pedestal, x1 - pedestal, Y, Y + height - slab, z0 + pedestal, z1 - pedestal, skip="-y +y")
+            for end in ((0, 1) if not pedestal else ()):
                 if long_x:
                     lx0 = x0 + 0.27 if end == 0 else x1 - 0.63
                     surface("blackstone", 0.6).box(lx0, lx0 + 0.36, Y, Y + height - slab, z0 + 0.18, z1 - 0.18, skip="-y +y")
@@ -223,6 +307,24 @@ def design_floor(L, F, spec):
                     light("light_line", 12).rect("-y", Y + height - slab - LIFT, x0 + 0.9, x1 - 0.9, mz - 0.03, mz + 0.03)
                 else:
                     light("light_line", 12).rect("-y", Y + height - slab - LIFT, mx - 0.03, mx + 0.03, z0 + 0.9, z1 - 0.9)
+            # A halo: a line of light all round the underside of the top, a little in from its
+            # edge. The slab then floats on its own light, and the floor under it says where it is.
+            if block.get("halo"):
+                halo = light("light_line", block["halo"])
+                under, inset, band = Y + height - slab - LIFT, 0.05, 0.022
+                halo.rect("-y", under, x0 + inset, x1 - inset, z0 + inset, z0 + inset + band)
+                halo.rect("-y", under, x0 + inset, x1 - inset, z1 - inset - band, z1 - inset)
+                halo.rect("-y", under, x0 + inset, x0 + inset + band, z0 + inset + band, z1 - inset - band)
+                halo.rect("-y", under, x1 - inset - band, x1 - inset, z0 + inset + band, z1 - inset - band)
+            # A rim: a frame of light set into the top, a hand in from its edge — the table a
+            # projection stands over (the lab's core) lit at its own surface.
+            if block.get("rim"):
+                rim = light("light_line", block["rim"])
+                over, inset, band = Y + height + LIFT, 0.07, 0.025
+                rim.rect("+y", over, x0 + inset, x1 - inset, z0 + inset, z0 + inset + band)
+                rim.rect("+y", over, x0 + inset, x1 - inset, z1 - inset - band, z1 - inset)
+                rim.rect("+y", over, x0 + inset, x0 + inset + band, z0 + inset + band, z1 - inset - band)
+                rim.rect("+y", over, x1 - inset - band, x1 - inset, z0 + inset + band, z1 - inset - band)
             # A sheet of paper the size of the table, or a blotter where somebody writes: pale,
             # matt, a few millimetres proud of the dark slab, so that light from above shows.
             if block.get("paper"):
@@ -234,6 +336,15 @@ def design_floor(L, F, spec):
         else:
             lift_up = 0.08 if block.get("glow") else 0.0
             surface("blackstone", 1.0).box(x0, x1, Y + lift_up, Y + height, z0, z1, skip="-y")
+            # A dais (the lab's core hangs over one): a line of the one colour set into its top,
+            # a hand in from its edge — where what hangs over it begins.
+            if block.get("rim"):
+                rim = light("light_window", block["rim"])
+                over, inset, band = Y + height + LIFT, 0.12, 0.03
+                rim.rect("+y", over, x0 + inset, x1 - inset, z0 + inset, z0 + inset + band)
+                rim.rect("+y", over, x0 + inset, x1 - inset, z1 - inset - band, z1 - inset)
+                rim.rect("+y", over, x0 + inset, x0 + inset + band, z0 + inset + band, z1 - inset - band)
+                rim.rect("+y", over, x1 - inset - band, x1 - inset, z0 + inset + band, z1 - inset - band)
             if block.get("glow"):
                 light("light_ground", block.get("glowStrength", 10)).box(
                     x0 + 0.08, x1 - 0.08, Y, Y + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y"
@@ -246,6 +357,43 @@ def design_floor(L, F, spec):
                 surface("plaster", 1.0).rect("+y", btop + 2 * LIFT, x0 + 0.54, x0 + 0.96, z0 + 0.42, z0 + 0.72)
                 surface("plaster", 0.5).box(x1 - 0.69, x1 - 0.36, btop, btop + 0.045, z1 - 0.62, z1 - 0.38, skip="-y")
                 surface("steel", 0.5).box(x1 - 0.67, x1 - 0.38, btop + 0.045, btop + 0.085, z1 - 0.61, z1 - 0.39, skip="-y")
+
+    # -- server racks (the lab): a row of tall cabinets against a wall, laid out from one end (the
+    #    same sums as places.ts: racksOf). Each is a dark cabinet with a seam to the next, a frame
+    #    of steel round its door, and behind the door a stack of machines, each a plate of steel a
+    #    little proud; over the row, light thrown up at the ceiling. The lights of the machines
+    #    are the runtime's: they blink. -------------------------------------------------------------
+    racks = spec.get("racks")
+    if racks:
+        sign = 1 if racks["face"][0] == "+" else -1
+        rz0, rz1, rh = racks["z0"], racks["z1"], Y + racks["height"]
+        door = rz1 if sign > 0 else rz0
+        units = surface("steel", 0.7)
+        frame = surface("steel", 0.9)
+        for index in range(racks["count"]):
+            rx0 = racks["x0"] + index * racks["width"]
+            rx1 = rx0 + racks["width"]
+            surface("blackstone", 1.0).box(rx0 + 0.012, rx1 - 0.012, Y, rh, rz0, rz1, skip="-y")
+            # The door's frame: two stiles and two rails, a hair in front of the cabinet.
+            out, deep = door + sign * LIFT, door + sign * 0.02
+            lo, hi = sorted((door, deep))
+            for a, b in ((rx0 + 0.012, rx0 + 0.05), (rx1 - 0.05, rx1 - 0.012)):
+                frame.box(a, b, Y + 0.08, rh - 0.04, lo, hi, skip="-y")
+            frame.box(rx0 + 0.05, rx1 - 0.05, rh - 0.1, rh - 0.04, lo, hi)
+            frame.box(rx0 + 0.05, rx1 - 0.05, Y + 0.08, Y + 0.16, lo, hi, skip="-y")
+            # A strip of light down the door, inside its hinge stile: what makes a row of dark
+            # cabinets read as machines from across the room.
+            strip = rx0 + 0.062 if sign > 0 else rx1 - 0.062
+            light("light_line", 7).rect(racks["face"], door + sign * 0.009, strip - 0.007, strip + 0.007, Y + 0.24, rh - 0.18)
+            # The machines: a plate for each, a little proud of the cabinet, a gap between.
+            y = Y + 0.2
+            while y + 0.13 < rh - 0.14:
+                units.rect(racks["face"], out, rx0 + 0.085, rx1 - 0.07, y, y + 0.13)
+                y += 0.17
+        x0, x1 = racks["x0"], racks["x0"] + racks["count"] * racks["width"]
+        light("light_cove", 9).rect("+y", rh + LIFT, x0 + 0.06, x1 - 0.06, min(rz0, rz1) + 0.25, max(rz0, rz1) - 0.25)
+        # At its foot, a line of the one colour along the doors: where the floor of the machines begins.
+        light("light_window", 2.4).rect("+y", Y + LIFT, x0, x1, door + sign * 0.06, door + sign * 0.1)
 
     # -- plain boxes: what is furniture by its shape alone -------------------------------------
     for item in spec.get("boxes", []):
@@ -289,10 +437,11 @@ def design_floor(L, F, spec):
     #    is written in the layout, tier by tier from the top: most hold a run of books, some a
     #    stack or an object, and a third of them nothing — a shelf is furnished by what is left
     #    out. A line of light on its top washes the wall above it up to the ceiling.
-    #    A screen can be let into it (`screen`): the bays and tiers it takes — counted from the
+    #    An alcove can be let into it (`alcove`): the bays and tiers it takes — counted from the
     #    west and from the top — lose their uprights, their boards and what they held, and a
-    #    panel of steel closes the opening a little behind the shelving's face. The screen is a
-    #    lit rectangle on that panel; what it shows is the runtime's. ----------------------------
+    #    panel of steel closes the opening `depth` behind the shelving's face, under a line of
+    #    light of its own. What is written on the panel, and what stands in the
+    #    alcove, is the runtime's; the bake only puts the plinths there (`trophies`). -----------
     SH = spec.get("shelving")
     if SH:
         sx0, sx1, sz1 = SH["x0"], SH["x1"], back + SH["depth"]
@@ -300,42 +449,51 @@ def design_floor(L, F, spec):
         bay = (sx1 - sx0) / SH["bays"]
         tier = (SH["height"] - SH["base"]) / SH["tiers"]
         upright, board = SH["upright"], SH["shelf"]
-        SC = SH.get("screen")
-        if SC:
+        NI = SH.get("alcove")
+        if NI:
             # The opening, between the faces of the uprights at its ends, from what is under it
-            # to the underside of the board over it (the same sums as places.ts: shelvingScreen).
-            ox0 = sx0 + SC["bay"] * bay + upright / 2
-            ox1 = sx0 + (SC["bay"] + SC["bays"]) * bay - upright / 2
-            oy0 = shelf_top - (SC["row"] + SC["rows"]) * tier
-            oy1 = shelf_top - SC["row"] * tier - board
+            # to the underside of the board over it (the same sums as places.ts: shelvingAlcove).
+            ox0 = sx0 + NI["bay"] * bay + upright / 2
+            ox1 = sx0 + (NI["bay"] + NI["bays"]) * bay - upright / 2
+            oy0 = shelf_top - (NI["row"] + NI["rows"]) * tier
+            oy1 = shelf_top - NI["row"] * tier - board
 
-        def in_screen(index, row):
-            return bool(SC) and SC["bay"] <= index < SC["bay"] + SC["bays"] and SC["row"] <= row < SC["row"] + SC["rows"]
+        def in_alcove(index, row):
+            return bool(NI) and NI["bay"] <= index < NI["bay"] + NI["bays"] and NI["row"] <= row < NI["row"] + NI["rows"]
 
         frame = surface("blackstone", 0.8)
         frame.box(sx0, sx1, Y, base_top, back, sz1, skip="-y -z")
         for index in range(SH["bays"] + 1):
             ux0 = min(max(sx0 + index * bay - upright / 2, sx0), sx1 - upright)
             spans = [(base_top, shelf_top - board)]
-            if SC and SC["bay"] < index < SC["bay"] + SC["bays"]:
+            if NI and NI["bay"] < index < NI["bay"] + NI["bays"]:
                 spans = [(a, b) for a, b in ((base_top, oy0), (oy1 + board, shelf_top - board)) if b - a > 0.02]
             for u0, u1 in spans:
                 frame.box(ux0, ux0 + upright, u0, u1, back, sz1, skip="-y +y -z")
         for level in range(1, SH["tiers"] + 1):
             b0, b1 = base_top + level * tier - board, base_top + level * tier
-            if SC and oy0 < (b0 + b1) / 2 < oy1:
+            if NI and oy0 < (b0 + b1) / 2 < oy1:
                 frame.box(sx0, ox0, b0, b1, back, sz1, skip="-z")
                 frame.box(ox1, sx1, b0, b1, back, sz1, skip="-z")
             else:
                 frame.box(sx0, sx1, b0, b1, back, sz1, skip="-z")
-        if SC:
-            pz = sz1 - SC["recess"]
+        if NI:
+            pz = sz1 - NI["depth"]
             surface("steel", 0.9).rect("+z", pz, ox0, ox1, oy0, oy1)
-            cx, cy = (ox0 + ox1) / 2, (oy0 + oy1) / 2
-            light("light_interior", SC["strength"]).rect(
-                "+z", pz + LIFT, cx - SC["width"] / 2 + 0.01, cx + SC["width"] / 2 - 0.01,
-                cy - SC["height"] / 2 + 0.01, cy + SC["height"] / 2 - 0.01,
-            )
+            light("light_line", NI["light"]).rect("-y", oy1 - LIFT, ox0 + 0.2, ox1 - 0.2, sz1 - 0.14, sz1 - 0.11)
+            # Plinths for what stands there: evenly along the opening, midway into it (the same
+            # sums as places.ts: trophySpots).
+            TR = spec.get("trophies")
+            if TR:
+                PLN = TR["plinth"]
+                step = (ox1 - ox0) / TR["count"]
+                tz = (pz + sz1) / 2
+                for index in range(TR["count"]):
+                    tx = ox0 + step * (index + 0.5)
+                    surface("blackstone", 0.6).box(
+                        tx - PLN["width"] / 2, tx + PLN["width"] / 2, oy0, oy0 + PLN["height"],
+                        tz - PLN["depth"] / 2, tz + PLN["depth"] / 2, skip="-y",
+                    )
         niche_light = light("light_line", SH["niche"])
         pick = random.Random(11)
         for row, line in enumerate(SH["holds"]):
@@ -343,7 +501,7 @@ def design_floor(L, F, spec):
             stands = base_top + level * tier
             under = base_top + (level + 1) * tier - board
             for index, what in enumerate(line):
-                if in_screen(index, row):
+                if in_alcove(index, row):
                     continue
                 n0 = sx0 + index * bay + upright / 2
                 n1 = n0 + bay - upright
@@ -374,48 +532,13 @@ def design_floor(L, F, spec):
                     surface("steel", 0.5).box(d0, d0 + 0.32, stands, stands + 0.09, bz0, bz0 + 0.22, skip="-y -z")
         light("light_cove", SH["cove"]).rect("+y", shelf_top + LIFT, sx0 + 0.3, sx1 - 0.3, back + 0.12, back + 0.3)
 
-    # -- a bar of light held off a wall over something hung on it: a picture light. Two arms of
-    #    metal carry it; it shines down the wall, so what hangs there is lit from above. ---------
-    def picture_light(x0, x1, y, off, strength):
-        lz = back + off
-        surface("steel", 0.6).box(x0, x1, y, y + 0.04, lz - 0.03, lz + 0.03)
-        light("light_line", strength).rect("-y", y - LIFT, x0 + 0.06, x1 - 0.06, lz - 0.015, lz + 0.015)
-        arms = Piece("metal")
-        reach = min(0.3, (x1 - x0) / 4)
-        for ax in (x0 + reach, x1 - reach):
-            arms.box(ax - 0.006, ax + 0.006, y + 0.014, y + 0.026, back, lz - 0.03, skip="-z +z")
-        frames.append(arms)
-
-    # -- photographs: a grid of square frames of steel on the back wall, under their light. The
-    #    pictures are the runtime's; the bake only knows that there are frames there. -------------
-    PH = spec.get("photos")
-    if PH:
-        step = PH["frame"] + PH["gap"]
-        width = PH["columns"] * step - PH["gap"]
-        height = PH["rows"] * step - PH["gap"]
-        edge = PH["border"]
-        for row in range(PH["rows"]):
-            for column in range(PH["columns"]):
-                fx0 = PH["x"] - width / 2 + column * step
-                fy1 = Y + PH["centre"] + height / 2 - row * step
-                proud_panel(
-                    surface("steel", 0.8), "+z", back, fx0 - edge, fx0 + PH["frame"] + edge,
-                    fy1 - PH["frame"] - edge, fy1 + edge, PH["proud"],
-                )
-        lamp = PH["lamp"]
-        picture_light(
-            PH["x"] - width / 2, PH["x"] + width / 2, Y + PH["centre"] + height / 2 + lamp["rise"], lamp["off"], lamp["strength"]
-        )
-
-    # -- a plate of steel on the back wall, under a light of its own: what it says is the
-    #    runtime's (a name, in the visitor's language). --------------------------------------------
-    PQ = spec.get("plaque")
-    if PQ:
-        qx0, qx1 = PQ["x"] - PQ["width"] / 2, PQ["x"] + PQ["width"] / 2
-        qy0, qy1 = Y + PQ["centre"] - PQ["height"] / 2, Y + PQ["centre"] + PQ["height"] / 2
-        proud_panel(surface("steel", 1.4), "+z", back, qx0, qx1, qy0, qy1, PQ["proud"])
-        lamp = PQ["lamp"]
-        picture_light(qx0 + 0.1, qx1 - 0.1, qy1 + lamp["rise"], lamp["off"], lamp["strength"])
+    # -- a field of steel on the back wall, standing a little proud of it: what is drawn on it — a
+    #    year of days, as squares of light — is the runtime's. Nothing lights it: it is its own. ----
+    CM = spec.get("commits")
+    if CM:
+        cx0, cx1 = CM["x"] - CM["width"] / 2, CM["x"] + CM["width"] / 2
+        cy0, cy1 = Y + CM["centre"] - CM["height"] / 2, Y + CM["centre"] + CM["height"] / 2
+        proud_panel(surface("steel", 1.4), "+z", back, cx0, cx1, cy0, cy1, CM["proud"])
 
     # -- sofas: a block of dark stone floating on a line of light, a cushion of pale wool that is
     #    its whole seat, a back on the side the layout names and a cushion all along it ----------
@@ -489,10 +612,12 @@ def design_floor(L, F, spec):
         lz = z + (1 if z < (back + front) / 2 else -1) * (half - 0.14)
         light("light_ground", PL["lamp"]).rect("+y", ptop + LIFT, x - 0.15, x + 0.15, lz - 0.04, lz + 0.04)
 
-    # -- props: small things that stand on furniture. A screen is a prop with one lit face. -----
+    # -- props: small things that stand on furniture. A screen is a prop with one lit face. A
+    #    prop that reaches the ceiling (a beam) is seen from below: its top is the one left out. -
     for prop in spec.get("props", []):
+        hung = prop["y1"] >= spec["ceiling"] - 0.01
         surface(prop["material"], 0.5).box(
-            prop["x0"], prop["x1"], Y + prop["y0"], Y + prop["y1"], prop["z0"], prop["z1"], skip="-y"
+            prop["x0"], prop["x1"], Y + prop["y0"], Y + prop["y1"], prop["z0"], prop["z1"], skip="+y" if hung else "-y"
         )
         screen = prop.get("screen")
         if screen:
@@ -501,15 +626,34 @@ def design_floor(L, F, spec):
             light("light_interior", screen["strength"]).rect(
                 screen["face"], at, prop["x0"] + 0.02, prop["x1"] - 0.02, Y + prop["y0"] + 0.03, Y + prop["y1"] - 0.02
             )
-        # A short line of the one colour on a face of it: seen from its back, a screen says so.
-        line = prop.get("line")
-        if line:
-            sign = 1 if line["face"][0] == "+" else -1
-            at = (prop["z1"] if sign > 0 else prop["z0"]) + sign * LIFT
-            mid = (prop["x0"] + prop["x1"]) / 2
-            light("light_window", 2.4).rect(
-                line["face"], at, mid - line["width"] / 2, mid + line["width"] / 2, Y + line["y"], Y + line["y"] + 0.008
-            )
+
+    # -- the table the tokens float over: under each, set into its top, a square of light — the
+    #    lamp that seems to hold the token up (the same sums as places.ts: networkIcons). A line
+    #    of the one colour runs the length of the top between them. The tokens are the runtime's. -
+    IC = spec.get("icons")
+    table = next((block for block in spec["blocks"] if block["id"] == IC["table"]), None) if IC else None
+    if IC and table:
+        half = IC["base"]["size"] / 2
+        top = Y + table["height"]
+        mx, mz = (table["x0"] + table["x1"]) / 2, (table["z0"] + table["z1"]) / 2
+        lamps = light("light_interior", IC["base"]["strength"])
+        for index in range(IC["count"]):
+            ix = mx + (index - (IC["count"] - 1) / 2) * IC["spacing"]
+            lamps.rect("+y", top + LIFT, ix - half, ix + half, mz - half, mz + half)
+        light("light_window", 2.4).rect("+y", top + LIFT, table["x0"] + 0.12, table["x1"] - 0.12, table["z0"] + 0.07, table["z0"] + 0.078)
+
+    # -- the console on the desk: a rail of steel the panes of light stand in, and at one end the
+    #    projector a model turns over (the same sums as places.ts: consoleOf). Panes, keys and
+    #    model are the runtime's: light, not things. ------------------------------------------------
+    CO = spec.get("console")
+    desk = next((block for block in spec["blocks"] if block["id"] == "desk"), None)
+    if CO and desk:
+        top = Y + desk["height"]
+        PN, MD = CO["panes"], CO["model"]
+        surface("steel", 0.5).box(PN["x"] - PN["width"] / 2, PN["x"] + PN["width"] / 2, top, top + 0.018, PN["z"] - 0.02, PN["z"] + 0.02, skip="-y")
+        hb = MD["base"] / 2
+        surface("steel", 0.5).box(MD["x"] - hb, MD["x"] + hb, top, top + 0.024, MD["z"] - hb, MD["z"] + hb, skip="-y")
+        light("light_interior", 4).rect("+y", top + 0.024 + LIFT, MD["x"] - hb + 0.05, MD["x"] + hb - 0.05, MD["z"] - hb + 0.05, MD["z"] + hb - 0.05)
 
     # -- a raft: a piece of ceiling hung low over what it gathers (the office's sofas). Light on
     #    its back, all round, so the ceiling over it glows and the slab floats; two lines under
@@ -558,18 +702,35 @@ def design_floor(L, F, spec):
         )
         light("light_ground", 9).rect("+y", Y + LIFT, w + 0.27, w + 0.33, m0, m1)
 
+    # -- the pitch: the bay where a visitor asks for a quote. What is written there is the
+    #    runtime's — a sentence on the fin that faces the lifts, what is delivered on the wall —
+    #    and each is washed from the ceiling as a screen's panel is. -------------------------------
+    pitch = spec.get("pitch")
+    if pitch:
+        for field in (pitch["statement"], pitch["delivers"]):
+            face, half, wash = field["face"], field["width"] / 2, field["wash"]
+            sign = 1 if face[0] == "+" else -1
+            if face[1] == "z":
+                zc = field["z"] + sign * wash["offset"]
+                light("light_interior", wash["strength"]).rect("-y", top - LIFT, field["x"] - half, field["x"] + half, zc - 0.05, zc + 0.05)
+            else:
+                xc = field["x"] + sign * wash["offset"]
+                light("light_interior", wash["strength"]).rect("-y", top - LIFT, xc - 0.05, xc + 0.05, field["z"] - half, field["z"] + half)
+
     # -- lines of the one colour set into the floor (the lab): rails the pylons stand on. They
     #    stop at a pylon's ends: a lamp under a box is light the bake would bury. ---------------
     for line in spec.get("floorLines", []):
         spans = [(line["x0"], line["x1"])]
-        for pylon in pylons:
-            if abs(pylon["z"] - line["z"]) < pylon["thickness"] / 2 + 0.05:
-                a, b = pylon["x"] - pylon["width"] / 2, pylon["x"] + pylon["width"] / 2
-                spans = [cut for s0, s1 in spans for cut in ((s0, min(s1, a)), (max(s0, b), s1)) if cut[1] - cut[0] > 0.05]
+        # What stands on the line (a pylon, a plinth) cuts it: its lamp would be buried there.
+        stands = [(p["x"] - p["width"] / 2, p["x"] + p["width"] / 2) for p in pylons if abs(p["z"] - line["z"]) < p["thickness"] / 2 + 0.05]
+        stands += [(b["x0"], b["x1"]) for b in spec.get("blocks", []) if b["z0"] - 0.05 < line["z"] < b["z1"] + 0.05]
+        for a, b in stands:
+            spans = [cut for s0, s1 in spans for cut in ((s0, min(s1, a)), (max(s0, b), s1)) if cut[1] - cut[0] > 0.05]
         for s0, s1 in spans:
             light("light_window", 2.4).rect("+y", Y + LIFT, s0, s1, line["z"] - 0.02, line["z"] + 0.02)
 
-    # -- the big screen of the media floor: a field of steel for it, and a dark room ---------
+    # -- the big screen of the media floor: a field of steel for it, and a dark room. The
+    #    runtime dims what is lit here while a film plays: at rest the room is dim, not dark --
     screen = spec.get("bigScreen")
     if screen:
         s0, s1 = screen["z"] - screen["width"] / 2 - 0.45, screen["z"] + screen["width"] / 2 + 0.45
@@ -579,9 +740,9 @@ def design_floor(L, F, spec):
         # Steps of light down both sides of the seats, as a cinema has.
         for z in (LF["cladFarZ"] - 0.45, LF["cladNearZ"] + 0.45):
             light("light_ground", 6).rect("+y", Y + LIFT, w + 3.6, e - 3.6, z - 0.02, z + 0.02)
-        # Enough light to see the room by, and no more: two faint lines over the back of it.
+        # Enough light to see the room by: two lines down it, over the seats and the foyer.
         for z in (-5.4, -11.7):
-            light("light_interior", 11).rect("-y", top - LIFT, -3.6, e - 4.5, z - 0.04, z + 0.04)
+            light("light_interior", spec.get("general", 18)).rect("-y", top - LIFT, w + 3.6, e - 4.5, z - 0.04, z + 0.04)
     elif not runs:
         # A room for looking at walls still needs to be crossed: two lines down its middle. How
         # bright says what the room is: a gallery, a workroom gathered round its table, an

@@ -234,24 +234,25 @@ test.describe("inside the building", () => {
     expect(arrived.x).toBeGreaterThan(LIFT.wallX);
     await expect(page.getByTestId("zone-label")).toHaveText("Elevador");
 
-    // Out of the cabin, to the first screen on the right: the first piece of work.
-    expect((await walkTo(page, { x: 10, z: LIFT.z[0] })).reached).toBe(true);
+    // Out of the cabin, to the screen that faces it from the first fin on the left: the first
+    // piece of work, the floor's highlight.
+    expect((await walkTo(page, { x: 10.6, z: LIFT.z[0] })).reached).toBe(true);
     await expect(page.getByTestId("zone-label")).toHaveText("Projetos");
-    expect((await walkTo(page, { x: 5.4, z: -15.4 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: 9.2, z: -3.6 }, { run: true })).reached).toBe(true);
     await expect(prompt(page)).toHaveAttribute("data-kind", "exhibit");
     await page.keyboard.press("KeyE");
     const piece = page.getByTestId("exhibit-panel");
     await expect(piece).toBeVisible();
-    await expect(piece.locator("[data-slug]")).toHaveAttribute("data-slug", "kavita-drones");
-    await expect(piece.getByRole("heading", { level: 2 })).toHaveText("Kavita Drones");
-    await expect(page.getByTestId("exhibit-case")).toHaveAttribute("href", /\/work\/kavita-drones$/);
+    await expect(piece.locator("[data-slug]")).toHaveAttribute("data-slug", "terral");
+    await expect(piece.getByRole("heading", { level: 2 })).toHaveText("TERRAL");
+    await expect(page.getByTestId("exhibit-case")).toHaveAttribute("href", /\/work\/terral$/);
     await page.keyboard.press("Escape");
     await expect(piece).toHaveCount(0);
 
     // The walls are walls up here too.
-    const wall = await walkTo(page, { x: 5.4, z: -19 });
+    const wall = await walkTo(page, { x: 11, z: 2 });
     expect(wall.reached).toBe(false);
-    expect(wall.at.z).toBeGreaterThan(-17.1);
+    expect(wall.at.z).toBeLessThan(0);
 
     // Back down, in the other cabin.
     expect((await walkTo(page, { x: 10, z: LIFT.z[1] }, { run: true })).reached).toBe(true);
@@ -265,24 +266,125 @@ test.describe("inside the building", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the media floor plays a film, and the office is where one talks to Rick", async ({ page }) => {
+  test("the media floor is a studio: a poster of its Content Wall sits the visitor at the editing desk, its south wall opens the channels and the skill, and the office is where one talks to Rick", async ({ page }) => {
     test.setTimeout(300_000);
     const errors = trackErrors(page);
     await intoTheLobby(page);
     await intoTheCabin(page, 1);
     await rideTo(page, "media");
+    // Whether this browser decodes the films (H.264): Playwright's own Chromium does not.
+    const decodes = await page.evaluate(() => document.createElement("video").canPlayType('video/mp4; codecs="avc1.64001F"') !== "");
 
+    // The first poster of the Content Wall, by the lifts: the showreel.
     expect((await walkTo(page, { x: 10, z: LIFT.z[1] })).reached).toBe(true);
-    expect((await walkTo(page, { x: 5.4, z: -15.4 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: 11.6, z: -15.4 }, { run: true })).reached).toBe(true);
     await expect(prompt(page)).toHaveAttribute("data-kind", "clip");
-    await expect(prompt(page)).toContainText("Passar este filme");
+    await expect(prompt(page)).toContainText("Assistir na tela grande");
+    // Stood at, it plays its own film, with its sound.
+    if (decodes) await expect(hud(page)).toHaveAttribute("data-trailer", "showreel", { timeout: 15_000 });
+
+    // The key sits the visitor at the editing desk: the film on the main screen, the lights down, a bar to watch it by.
+    await page.keyboard.press("KeyE");
+    const bar = page.getByTestId("cinema-panel");
+    await expect(bar).toBeVisible();
+    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "showreel");
+    await expect(hud(page)).toHaveAttribute("data-film", "showreel");
+    await expect(hud(page)).toHaveAttribute("data-lights", "down", { timeout: 15_000 });
+    await expect(hud(page)).toHaveAttribute("data-trailer", "");
+    if (decodes) {
+      // It runs, and its frames are counted.
+      await expect.poll(async () => Number(await page.getByTestId("film-seek").getAttribute("data-time")), { timeout: 15_000 }).toBeGreaterThan(0.5);
+      await expect(page.getByTestId("film-frame")).toContainText(/Frame \d{4} \/ 3360/);
+    }
+    // The arrows go through the programme; the space bar holds the film.
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "kavita-comercial");
+    await expect(page.getByTestId("film-concept")).toHaveCount(0);
+    // The whole programme, by its parts, in the bar: a film chosen from it goes on — a fan's piece
+    // (a song that is somebody else's) says so; a wide one too.
+    await page.getByTestId("film-programme-toggle").click();
+    await expect(page.getByTestId("film-programme")).toBeVisible();
+    await expect(page.getByTestId("film-programme").locator("h3")).toHaveCount(5);
+    await page.getByTestId("programme-kids-code").click();
+    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "kids-code");
+    await expect(page.getByTestId("film-concept")).toHaveText("Conceito não oficial");
+    await page.getByTestId("film-programme-toggle").click();
+    await page.getByTestId("programme-novela-nvidia").click();
+    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "novela-nvidia");
+    await expect(hud(page)).toHaveAttribute("data-film", "novela-nvidia");
+    // Chosen, the list closes, leaving the screen to be seen; opened again, the film on is marked.
+    await expect(page.getByTestId("film-programme")).toHaveCount(0);
+    await page.getByTestId("film-programme-toggle").click();
+    await expect(page.getByTestId("programme-novela-nvidia")).toHaveAttribute("aria-current", "true");
+    await page.getByTestId("film-programme-toggle").click();
+    // And the skill the films are made with, on GitHub.
+    await expect(page.getByTestId("cinema-skill")).toHaveAttribute("href", /^https:\/\/github\.com\/rickjs2005\/milweb-video-studio$/);
+    await page.getByTestId("film-pause").click();
+    await expect(hud(page)).toHaveAttribute("data-paused", "true");
+    await page.getByTestId("film-pause").click();
+    await expect(hud(page)).toHaveAttribute("data-paused", "false");
+    // Under the films, the light site's own call.
+    await expect(page.getByTestId("cinema-whatsapp")).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/);
+    // Escape gets up: the film ends, the lights come up, the visitor is where they stood.
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(hud(page)).toHaveAttribute("data-film", "");
+    await expect(hud(page)).toHaveAttribute("data-lights", "up", { timeout: 15_000 });
+    expect(Math.abs((await player(page)).z + 15.4)).toBeLessThan(0.8);
+
+    // The south wall. A channel's card: its handle, its address, and the room's films in its
+    // shape — one chosen goes on the main screen, the visitor at the desk.
+    expect((await walkTo(page, { x: 7.1, z: -8.55 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: 7.1, z: -1.7 }, { tolerance: 0.45 })).reached).toBe(true);
+    await expect(hud(page)).toHaveAttribute("data-station", "creator");
+    await expect(prompt(page)).toHaveAttribute("data-kind", "creator");
+    await expect(prompt(page)).toContainText("Ver o canal");
+    await page.keyboard.press("KeyE");
+    const channel = page.getByTestId("creator-panel");
+    await expect(channel).toBeVisible();
+    await expect(page.getByTestId("creator-handle")).toHaveText("@milweb01");
+    await expect(page.getByTestId("creator-open")).toHaveAttribute("href", /^https:\/\/www\.instagram\.com\//);
+    await page.getByTestId("creator-film-fala-comigo").click();
+    await expect(bar).toBeVisible();
+    await expect(hud(page)).toHaveAttribute("data-film", "fala-comigo");
+    await page.keyboard.press("Escape");
+    await expect(hud(page)).toHaveAttribute("data-film", "");
+    // TikTok's card: no address anywhere in Rick's projects, and it says so.
+    expect((await walkTo(page, { x: 3.6, z: -1.7 }, { tolerance: 0.45 })).reached).toBe(true);
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("creator-handle")).toHaveText("Endereço ainda não informado");
+    await expect(page.getByTestId("creator-open")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // The skill, by the main station: as its repository describes it, and the way to it.
+    expect((await walkTo(page, { x: 3.6, z: -4.5 })).reached).toBe(true);
+    expect((await walkTo(page, { x: -5.8, z: -4.5 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: -5.8, z: -2.1 }, { tolerance: 0.45 })).reached).toBe(true);
+    await expect(hud(page)).toHaveAttribute("data-station", "technology");
+    await expect(prompt(page)).toHaveAttribute("data-kind", "skill");
+    await expect(prompt(page)).toContainText("Conhecer a skill");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("skill-panel")).toBeVisible();
+    await expect(page.getByTestId("skill-version")).toContainText("MIT");
+    await expect(page.getByTestId("skill-github")).toHaveAttribute("href", "https://github.com/rickjs2005/milweb-video-studio");
+    await expect(page.getByTestId("skill-flow").locator("li")).toHaveCount(8);
+    await page.keyboard.press("Escape");
+
+    // The editing desk itself, from behind its chair: the programme from its first film.
+    expect((await walkTo(page, { x: -5.8, z: -8.55 })).reached).toBe(true);
+    expect((await walkTo(page, { x: -7.2, z: -8.55 }, { tolerance: 0.4 })).reached).toBe(true);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "cinema");
+    await expect(prompt(page)).toContainText("Sentar na ilha de edição");
     await page.keyboard.press("KeyE");
     await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "cosmos");
-    // The same key, at the same poster, stops it.
-    await expect(prompt(page)).toContainText("Parar o filme");
-    await page.keyboard.press("KeyE");
-    await expect(page.getByTestId("film-caption")).toHaveCount(0);
+    await page.getByTestId("panel-close").click();
+    await expect(hud(page)).toHaveAttribute("data-film", "");
 
+    // The desk and its chair stop a body: straight across them, it never gets to the screen.
+    const stopped = await walkTo(page, { x: -11.5, z: -8.55 }, { timeout: 12_000 });
+    expect(stopped.reached).toBe(false);
+    expect(stopped.at.x).toBeGreaterThan(-9.65);
+
+    expect((await walkTo(page, { x: 3, z: -8.55 }, { run: true })).reached).toBe(true);
     expect((await walkTo(page, { x: 10, z: LIFT.z[1] }, { run: true })).reached).toBe(true);
     await intoTheCabin(page, 1);
     await rideTo(page, "office");
@@ -449,7 +551,7 @@ test.describe("inside the building, in another language", () => {
 
     // A study in the sketch room says it is one, in the visitor's language.
     expect((await walkTo(page, { x: 10, z: LIFT.z[0] })).reached).toBe(true);
-    expect((await walkTo(page, { x: 2.7, z: -15.4 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: 2.25, z: -15.4 }, { run: true })).reached).toBe(true);
     await expect(prompt(page)).toContainText("See this project");
     await page.keyboard.press("KeyE");
     await expect(page.getByTestId("exhibit-panel")).toContainText("unofficial concept study");

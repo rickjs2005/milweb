@@ -11,7 +11,7 @@ import { interactableById, type Interactable } from "./interactables";
  * against those boxes by arithmetic, and nothing of the picture is searched.
  */
 
-/** A social object where it stands in the world, with the way to use it. */
+/** A social object where it turns in the world, with the way to use it. */
 export interface PlacedSocial {
   readonly thing: SocialObject;
   readonly target: Interactable;

@@ -11,6 +11,8 @@ import {
   Quaternion,
   RGBAFormat,
   UnsignedByteType,
+  Vector3,
+  type AnimationClip,
   type Material,
   type Object3D,
 } from "three";
@@ -19,6 +21,7 @@ import type { CharacterDefinition } from "@/data/characters";
 import type { CharacterModel } from "./assets";
 import { CharacterAnimator } from "./CharacterAnimator";
 import { FIGURE_MATERIAL, type GestureClip, type LocomotionClip } from "./contract";
+import { seatedPose, type SeatFit } from "./seat";
 
 /**
  * How far a head can be asked to turn from where the body faces, and to tip (radians): about
@@ -74,6 +77,9 @@ export class CharacterAvatar {
   private readonly neck: { bone: Object3D; rest: Quaternion } | null;
   private readonly head: { bone: Object3D; rest: Quaternion } | null;
   private readonly look = { yaw: 0, pitch: 0, wantedYaw: 0, wantedPitch: 0 };
+  /** The model itself and its standing clip: what a seated pose is worked out from. */
+  private readonly figure: Object3D;
+  private readonly standing: AnimationClip | null;
 
   constructor(model: CharacterModel, definition: CharacterDefinition) {
     this.root.name = `Avatar:${definition.id}`;
@@ -105,6 +111,8 @@ export class CharacterAvatar {
     // The file's lowest point sits on y = 0.
     instance.position.y = -model.asset.feetY;
     this.body.add(instance);
+    this.figure = instance;
+    this.standing = model.clips.find((clip) => clip.name === "idle") ?? null;
     this.root.add(this.body);
 
     this.shadow = new Mesh(
@@ -191,6 +199,27 @@ export class CharacterAvatar {
     TURN.setFromEuler(EULER.set(pitch, yaw, 0, "YXZ"));
     TURN.premultiply(FRAME).multiply(FRAME.invert());
     part.bone.quaternion.premultiply(PARENT).premultiply(TURN).premultiply(PARENT.invert());
+  }
+
+  /**
+   * Teaches the figure to sit on a seat (how high, and how far behind its feet): the pose is
+   * worked out from its own skeleton, once. From then on `setSeat` moves it between standing
+   * and seated.
+   * @returns false when its skeleton is not one the pose can be worked out for
+   */
+  learnToSit(fit: SeatFit): boolean {
+    if (this.animator.canSit) return true;
+    if (!this.standing) return false;
+    this.root.updateWorldMatrix(true, true);
+    const pose = seatedPose(this.figure, this.standing, this.root.getWorldPosition(new Vector3()), fit);
+    if (!pose) return false;
+    this.animator.teachSeat(pose.clip);
+    return true;
+  }
+
+  /** How far down the figure is: 0 standing, 1 seated. Nothing happens for one that cannot sit. */
+  setSeat(seat: number): void {
+    this.animator.setSeat(seat);
   }
 
   /** Direction the body faces: 0 is +z. */

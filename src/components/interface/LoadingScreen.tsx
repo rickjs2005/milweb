@@ -8,6 +8,7 @@ import { useShownProgress } from "@/components/interface/loading/useShownProgres
 import { isOnStage, useExperience } from "@/store/experience";
 import { audio } from "@/game/audio/AudioEngine";
 import { useIntro } from "@/store/intro";
+import { isTextIndexOpen } from "@/lib/text-index";
 
 gsap.registerPlugin(useGSAP);
 
@@ -41,7 +42,8 @@ export function LoadingScreen() {
   }, []);
 
   useEffect(() => {
-    if (ready) enterButton.current?.focus({ preventScroll: true });
+    // Not out of the page of text, if the visitor is reading it: the way in waits for them.
+    if (ready && !isTextIndexOpen()) enterButton.current?.focus({ preventScroll: true });
   }, [ready]);
 
   const goIn = useCallback(() => {

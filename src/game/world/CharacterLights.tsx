@@ -87,6 +87,58 @@ class HostLamp {
   }
 }
 
+/** The floor whose shelving has an alcove, and the lamp that hangs in it. */
+const SHOWN = FLOORS.find((floor) => floor.alcove !== null && floor.trophies.length > 0) ?? null;
+/**
+ * The alcove's own line of light, for the trophies that stand in it: they are metal the bake
+ * knows nothing of, and without a lamp they would show only what the room reflects. It hangs
+ * where the baked line does, a little out into the room, and reaches no further than the alcove.
+ */
+const ALCOVE_GLOW = 9;
+const ALCOVE_LAMP = { under: 0.12, out: 0.55, reach: 4.5 };
+
+class AlcoveLamp {
+  readonly light = new PointLight(color(manifest.lightColor.light_line), 0, ALCOVE_LAMP.reach, 2);
+
+  constructor() {
+    const opening = SHOWN?.alcove?.opening;
+    if (SHOWN && opening) {
+      this.light.position.set((opening.x0 + opening.x1) / 2, SHOWN.y + opening.y1 - ALCOVE_LAMP.under, opening.z1 + ALCOVE_LAMP.out);
+    }
+  }
+
+  update(on: boolean): void {
+    this.light.intensity = on ? ALCOVE_GLOW : 0;
+  }
+}
+
+/** The floor whose networks float over a table, and the lamp that hangs over them. */
+const NETWORKED = FLOORS.find((floor) => floor.icons.length > 0) ?? null;
+/**
+ * The lamp of the tokens: like the trophies, they are metal the bake knows nothing of. It hangs
+ * over the middle of their row, a step towards the room, so that it falls on the faces a visitor
+ * sees; and it reaches no further than their table.
+ */
+const TOKEN_GLOW = 20;
+const TOKEN_LAMP = { over: 1.9, towardRoom: 1.3, reach: 6.5 };
+
+class TokenLamp {
+  readonly light = new PointLight(color(manifest.lightColor.light_line), 0, TOKEN_LAMP.reach, 2);
+
+  constructor() {
+    const icons = NETWORKED?.icons ?? [];
+    const first = icons[0];
+    if (NETWORKED && first) {
+      const middle = icons.reduce((sum, icon) => sum + icon.x, 0) / icons.length;
+      this.light.position.set(middle, NETWORKED.y + first.y + TOKEN_LAMP.over, first.z - TOKEN_LAMP.towardRoom);
+    }
+  }
+
+  update(on: boolean): void {
+    this.light.intensity = on ? TOKEN_GLOW : 0;
+  }
+}
+
 /** Where the casting spot aims: chest height on the mark. */
 function castingAim(): Object3D {
   const aim = new Object3D();
@@ -100,7 +152,8 @@ function castingAim(): Object3D {
  * these entirely (see archShader.ts); characters cannot be baked, so a few lights stand in
  * for what would reach them: the glow under the cantilever, the reception, a spot that only
  * shines on the casting mark while a character is being chosen, and a faint fill that
- * follows the camera so the player is never a black cut-out against the plaza.
+ * follows the camera so the player is never a black cut-out against the plaza. The office's
+ * tokens — metal that turns, or was put in after the bake — are lit by the same lamps.
  *
  * Point lights fall off with distance, so a character is bright under the cantilever and a
  * dim figure out on the plaza — as the baked building around it says it should be.
@@ -116,6 +169,8 @@ export function CharacterLights() {
   // Always mounted, like the casting spot: a light that came and went would recompile materials.
   const [companion] = useState(() => new Companion());
   const [hostLamp] = useState(() => new HostLamp());
+  const [alcoveLamp] = useState(() => new AlcoveLamp());
+  const [tokenLamp] = useState(() => new TokenLamp());
 
   const casting = phase === "select";
   const playing = phase === "playing";
@@ -125,6 +180,8 @@ export function CharacterLights() {
     const { place, zone } = useWorld.getState();
     companion.update(playing && (place !== "ground" || zone === "lift"));
     hostLamp.update(playing && KEPT !== null && place === KEPT.id);
+    alcoveLamp.update(playing && SHOWN !== null && place === SHOWN.id);
+    tokenLamp.update(playing && NETWORKED !== null && place === NETWORKED.id);
   }, -1);
 
   return (
@@ -156,6 +213,8 @@ export function CharacterLights() {
       <primitive object={fill.light} />
       <primitive object={companion.light} />
       <primitive object={hostLamp.light} />
+      <primitive object={alcoveLamp.light} />
+      <primitive object={tokenLamp.light} />
     </>
   );
 }

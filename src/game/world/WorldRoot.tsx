@@ -1,5 +1,6 @@
 "use client";
 
+import { TECH } from "@/data/tech";
 import { useFrame } from "@react-three/fiber";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
@@ -27,13 +28,13 @@ import { ExteriorRuntime } from "./exterior/runtime";
 import { Facade } from "./facade/Facade";
 import { FloorManager } from "./floors/FloorManager";
 import type { FloorWords } from "./floors/FloorRuntime";
+import { useInteraction } from "@/store/interaction";
 import { LiftDoors } from "./lifts/LiftDoors";
 import { LiftSigns, type LiftStop } from "./lifts/LiftSigns";
 import { Greeter } from "./lobby/Greeter";
 import { createMemorial, disposeMemorial } from "./lobby/Memorial";
 import { createSentences, disposeSentences } from "./lobby/sentences";
-import { floorLevel, FLOORS, socialAt, type FloorId } from "./places";
-import { SocialMarks } from "./social/SocialMarks";
+import { FLOORS, type FloorId } from "./places";
 import { PlaceStage } from "./PlaceStage";
 import { fontsReady, siteFonts } from "./text";
 import { WorldDirector } from "./WorldDirector";
@@ -55,8 +56,6 @@ interface Stage {
   memorial: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** The three other sentences on the lobby's walls. */
   sentences: Group;
-  /** The mark of the phone on the reception's desk. */
-  phone: SocialMarks;
 }
 
 interface WorldRootProps {
@@ -67,12 +66,34 @@ interface WorldRootProps {
 
 /** What each floor's walls say, from the dictionary of a language. */
 function floorWords(locale: Locale): Record<FloorId, FloorWords> {
-  const { floors, lift, walls } = DICTIONARIES[locale];
+  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio } = DICTIONARIES[locale];
+  const core = technologies.total(TECH.pieces.length, TECH.techs.length);
   return Object.fromEntries(
-    FLOORS.map((floor) => [
-      floor.id,
-      { ...floors[floor.id], level: lift.level(String(floor.level).padStart(2, "0")), ...walls },
-    ]),
+    FLOORS.map((floor) => {
+      const words: FloorWords = {
+        ...floors[floor.id],
+        level: lift.level(String(floor.level).padStart(2, "0")),
+        ...walls,
+        ...office,
+        delivers: contact.delivers,
+        core,
+        lab,
+        stations,
+        studio: { suite: studio.suite, cards: { lines: studio.channels, noAddress: studio.noAddress }, skill: { flow: studio.flow, tools: studio.tools } },
+        film: {
+          onNow: film.onNow,
+          frame: film.frame,
+          count: film.count,
+          silent: film.silent,
+          sections: film.sections,
+          skill: film.skill,
+          room: film.room,
+          timeline: film.timeline,
+          cuts: film.cuts,
+        },
+      };
+      return [floor.id, words];
+    }),
   ) as Record<FloorId, FloorWords>;
 }
 
@@ -145,12 +166,13 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
             words: floorWords(locale),
             probeSize,
             routeFilm: (video) => audio.routeFilm(video),
+            // The programme goes on: the film that ends hands the screen to the next.
+            onFilmEnd: () => useInteraction.getState().nextFilm(1),
             mirror,
           }),
           greeter: new Greeter(models),
           memorial: createMemorial(DICTIONARIES[locale].memorial, fonts),
           sentences: createSentences(DICTIONARIES[locale].sentences, fonts),
-          phone: new SocialMarks(socialAt("ground"), floorLevel("ground")),
         };
         setStage(built);
       })
@@ -174,7 +196,6 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
       built?.signs.dispose();
       if (built) disposeMemorial(built.memorial);
       if (built) disposeSentences(built.sentences);
-      built?.phone.dispose();
       built?.exterior.dispose();
       built?.mirror.dispose();
       exteriorAssets?.dispose();
@@ -221,7 +242,6 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
         {stage && <primitive object={stage.greeter.root} />}
         {stage && <primitive object={stage.memorial} />}
         {stage && <primitive object={stage.sentences} />}
-        {stage && <primitive object={stage.phone.root} />}
       </group>
       <CharacterLights />
       <CameraRig />

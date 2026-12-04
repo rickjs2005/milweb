@@ -1,4 +1,4 @@
-import type { NetworkId } from "@/data/social";
+import { NETWORKS, type NetworkId } from "@/data/social";
 import { HQ, type Vec3 } from "./layout";
 import rawFloors from "./layout/floors.json";
 
@@ -18,6 +18,8 @@ export interface ExhibitSpot {
   readonly x: number;
   readonly z: number;
   readonly face: WallFace;
+  /** Turned on its side: the floor's screen, wide instead of upright (the media floor's Content Wall shows films in the shape they were made in). */
+  readonly wide?: boolean;
 }
 
 /** Furniture: something a body walks round. */
@@ -28,6 +30,36 @@ export interface FloorBlock {
   readonly z0: number;
   readonly z1: number;
   readonly height: number;
+  /** A row of a cinema's seats (the media floor): how many, facing the big screen. */
+  readonly seats?: number;
+}
+
+/**
+ * The cinema of the media floor: where the visitor's character sits to watch (where it stands in
+ * front of its seat, the way it then faces — 0 is +z — and how the seat fits it), where the
+ * camera sits meanwhile (heights above the floor of the room), and where one asks to sit down.
+ */
+export interface FloorCinema {
+  readonly seat: { readonly x: number; readonly z: number };
+  readonly heading: number;
+  readonly fit: { readonly seat: number; readonly back: number };
+  readonly camera: { readonly position: Vec3; readonly target: Vec3; readonly fov: number };
+  /** Where the camera sits instead on a picture taller than it is wide (a phone held upright): the bar of whoever watches takes its lower half. */
+  readonly upright: { readonly position: Vec3; readonly target: Vec3; readonly fov: number };
+  readonly stand: { readonly x: number; readonly z: number };
+  readonly reach: number;
+}
+
+/**
+ * The two boards on either side of the big screen, where what is on is written: how wide and
+ * tall, how high their middle, and the z of the one nearer the front and of the one nearer the back.
+ */
+export interface FloorBoards {
+  readonly width: number;
+  readonly height: number;
+  readonly centre: number;
+  readonly near: number;
+  readonly far: number;
 }
 
 export interface FloorPylon {
@@ -37,6 +69,44 @@ export interface FloorPylon {
   readonly width: number;
   readonly thickness: number;
   readonly height: number;
+}
+
+/**
+ * The bays of a gallery (the Projects floor), in the order one walks them from the lifts and
+ * back: the highlights first, then work by the kind of business it is for, what is left, and
+ * last the bay where a visitor asks for a quote.
+ */
+export const BAY_IDS = ["highlights", "tourism", "shops", "systems", "services", "brands", "more", "quote"] as const;
+export type BayId = (typeof BAY_IDS)[number];
+
+/** A rectangle of a wall, or of a fin, that the runtime writes on: where its middle is, and its size. */
+export interface WallPatch {
+  /** Its middle on the wall's plane, and the way it looks. */
+  readonly spot: ExhibitSpot;
+  /** Its middle above the floor. */
+  readonly centre: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A bay of a gallery: the pieces that hang in it, and where its name is written over its wall. */
+export interface FloorBay {
+  readonly id: BayId;
+  /** `pieces` of the floor's pieces, from the one at `first` of the floor's list (0 is the first). */
+  readonly first: number;
+  readonly pieces: number;
+  readonly label: WallPatch;
+}
+
+/**
+ * The bay where a visitor asks for a quote: a sentence on the fin that faces the lifts, what is
+ * delivered on the wall behind the counter, and where one stands at the counter to ask.
+ */
+export interface FloorPitch {
+  readonly statement: WallPatch;
+  readonly delivers: WallPatch;
+  readonly stand: { readonly x: number; readonly z: number };
+  readonly reach: number;
 }
 
 /** A rectangle on the wall opposite the lifts (x = west): centred on z, `centre` above the floor. */
@@ -101,7 +171,18 @@ export interface FloorFurniture {
   readonly planter: { readonly height: number };
   readonly planters: readonly FloorPlanter[];
   /** Lit faces of things on the furniture (a monitor): the runtime puts a picture on each. */
-  readonly screens: readonly { readonly id: string; readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number; readonly z: number; readonly face: WallFace }[];
+  /** Screens on furniture: the box of each (x, height, z), its lit face's plane (`z`, for one that looks along z) and the way it looks. */
+  readonly screens: readonly {
+    readonly id: string;
+    readonly x0: number;
+    readonly x1: number;
+    readonly y0: number;
+    readonly y1: number;
+    readonly z0: number;
+    readonly z1: number;
+    readonly z: number;
+    readonly face: WallFace;
+  }[];
 }
 
 /** A rectangle the runtime paints on a thing: it lies on the plane z, and looks at the room. */
@@ -114,33 +195,237 @@ export interface FloorPane {
 }
 
 /**
- * A thing of a room that leads out of the building, to one of Rick's networks: the computer on
- * the desk, a screen in the shelving, photographs on a wall, a plate — and, downstairs, the
- * phone on the reception's desk. It is furniture first: what makes it a way out is that it can
- * be pointed at, and that somebody standing by it is told where it leads.
+ * A token of metal that floats over the office's table of networks and turns there: the logo of
+ * one of Rick's networks, held up — so it seems — by the little lamp set into the table under it.
+ */
+export interface NetworkIcon {
+  readonly network: NetworkId;
+  /** The middle of the token: on the plan, and above the floor of its room. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The side of the square its logo is drawn in. */
+  readonly size: number;
+  /** The table's top under it, above the floor, and the side of the lamp set into it there. */
+  readonly foot: number;
+  readonly lamp: number;
+}
+
+/**
+ * The console on a floor's desk: light, not things. Three panes stand on the desk between whoever
+ * works there and the room — the middle one square to the room, a wing folded towards the worker
+ * on each side —, keys are drawn on the desk's top in front of them, and at one end a model
+ * turns over its projector.
+ */
+export interface FloorConsole {
+  /** The middle pane: its centre, its size, how wide each wing is and how far it folds (radians). */
+  readonly panes: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly width: number;
+    readonly height: number;
+    readonly wing: number;
+    readonly fold: number;
+  };
+  /** The rectangle of the desk's top the keys are drawn on, and the height of that top. */
+  readonly keys: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number; readonly y: number };
+  /** The model: where its foot is, and how wide it is. */
+  readonly model: { readonly x: number; readonly y: number; readonly z: number; readonly size: number };
+}
+
+/** Where a trophy stands: the middle of its plinth's top, and the side of the token's square. */
+export interface TrophySpot {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly size: number;
+}
+
+/**
+ * The alcove let into a floor's shelving: the opening (from the cabinet under it to the board
+ * over it, between two uprights, as deep as the layout says) and the panel of steel at its back.
+ */
+export interface FloorAlcove {
+  readonly opening: FloorBox;
+  readonly panel: FloorPane;
+}
+
+/**
+ * A thing of a room that leads out of the building, to one of Rick's networks: a token over the
+ * office's table of networks. What makes it a way out is that it can be pointed at, and that
+ * somebody standing by it is told where it leads.
  */
 export interface SocialObject {
   readonly network: NetworkId;
-  /** The box it fills, heights above the floor it stands on: pointing at the box is pointing at it. */
+  /** The box it turns in, heights above the floor it stands on: pointing at the box is pointing at it. */
   readonly box: FloorBox;
-  /** The way it looks: at the room from a wall, or up, for a thing that lies on a table. */
-  readonly face: WallFace | "+y";
   /** Where one stands to use it, and from how far (on the plan) it is within reach. */
   readonly stand: { readonly x: number; readonly z: number };
   readonly reach: number;
-  /** Other places it is within reach from (the far side of a desk), each with its own reach. */
-  readonly also: readonly { readonly x: number; readonly z: number; readonly reach: number }[];
-  /** What the runtime paints on it: a screen, photographs, a plate's words. Empty when it paints nothing. */
-  readonly panes: readonly FloorPane[];
-  /**
-   * The rectangle its mark is drawn round while it is pointed at or within reach: a box with no
-   * thickness the way the thing faces (z0 = z1 on a wall, y0 = y1 on a table).
-   */
-  readonly mark: FloorBox;
+  /** Where else it is within reach from, as near: the far side of the table it floats over. */
+  readonly also: readonly { readonly x: number; readonly z: number }[];
 }
 
-/** How far a mark stands out from the edges of what it frames. */
-const MARK_MARGIN = 0.045;
+/** Where somebody sits in a lounge: where they stand in front of their chair, and the way they then face (0 is +z). */
+export interface LoungeSeat {
+  readonly stand: { readonly x: number; readonly z: number };
+  readonly heading: number;
+}
+
+/**
+ * The lounge of a floor (the office): two armchairs across a small table, where the host sits
+ * down with a visitor and answers what is asked before a project.
+ */
+export interface FloorLounge {
+  /** How high the armchairs' seats are, and how far behind the feet the hips come to rest (metres). */
+  readonly fit: { readonly seat: number; readonly back: number };
+  readonly host: LoungeSeat;
+  readonly guest: LoungeSeat;
+  /** The way the host walks from his desk to his chair, point by point (his own place and chair not included). */
+  readonly walk: readonly { readonly x: number; readonly z: number }[];
+  /** Where a visitor asks for the conversation, and from how near. */
+  readonly approach: { readonly x: number; readonly z: number; readonly reach: number };
+  /** Where the camera sits while it lasts: heights above the floor of the room. */
+  readonly camera: { readonly position: Vec3; readonly target: Vec3; readonly fov: number };
+}
+
+/**
+ * The field of steel a floor's wall of commits is drawn on (the office): where it stands on the
+ * back wall, and the measure of the squares — one for every day of a year — that the runtime
+ * lays out on it, a column a week.
+ */
+export interface CommitField {
+  readonly pane: FloorPane;
+  /** The side of a square, and how far it is from one square's middle to the next. */
+  readonly cell: number;
+  readonly pitch: number;
+  /** The middle of the first row of squares, above the floor. */
+  readonly top: number;
+}
+
+/** How much wider than the token itself the box is that one points at: a small thing, seen from across a room. */
+const PICK_MARGIN = 0.05;
+
+/**
+ * The core of a floor (the Lab): the map in light of what the building's pieces were made with,
+ * over a plinth. Its middle on the plan and above the floor, its radius, how high the plinth is,
+ * and where one stands to ask about it, and from how near. A core that is `hung` (the Research
+ * Lab's Experimental Core) hangs from the ceiling over a low dais rather than standing over a table.
+ */
+export interface FloorCore {
+  readonly x: number;
+  readonly z: number;
+  readonly centre: number;
+  readonly radius: number;
+  readonly plinth: number;
+  readonly hung?: boolean;
+  readonly stand: { readonly x: number; readonly z: number };
+  readonly reach: number;
+}
+
+/**
+ * The stations of a floor, in the order one meets them from the lifts: the Research Lab's four,
+ * then the Media Studio's two on its south wall (the Creator Station, Editing Technology).
+ */
+export const STATION_IDS = ["development", "intelligence", "creative", "systems", "creator", "technology"] as const;
+export type StationId = (typeof STATION_IDS)[number];
+
+/**
+ * The Media Studio's Creator Station: a card for each of Rick's channels on its panel, left to
+ * right as one faces it — how wide and tall a card is, how high its middle, the gap between two;
+ * and where one stands at a card to open it (this far out from the wall, this near).
+ */
+export const CREATOR = {
+  channels: ["youtube", "instagram", "tiktok"] as const,
+  card: { width: 3.0, height: 2.4, centre: 2.1, gap: 0.5 },
+  stand: { out: 1.7, reach: 1.45 },
+} as const;
+export type ChannelId = (typeof CREATOR.channels)[number];
+
+/** The cards of a Creator Station, left to right as one faces its wall: each its channel and its middle on the wall. */
+export function creatorCards(station: { readonly x0: number; readonly x1: number; readonly z: number; readonly face: WallFace }): { channel: ChannelId; x: number; z: number; face: WallFace }[] {
+  const { width, gap } = CREATOR.card;
+  const middle = (station.x0 + station.x1) / 2;
+  // Facing a wall that looks -z one faces +z, and the right hand is -x: the first card is the one at the greatest x.
+  const along = station.face === "-z" ? -1 : 1;
+  return CREATOR.channels.map((channel, index) => ({
+    channel,
+    x: middle + along * (index - 1) * (width + gap),
+    z: station.z,
+    face: station.face,
+  }));
+}
+
+/** The Media Studio's Editing Technology station: the board of the skill on its panel (its middle's height, its size), and from how near it is opened. */
+export const SKILL_BOARD = { centre: 2.35, height: 2.0, inset: 0.4, reach: 2.2 } as const;
+
+/** How deep a station's fins stand out of their wall (the Blender build's STATION_FIN). */
+export const STATION_FIN = 0.45;
+/** Where on a station's panel its name is written: over its screens, under its header. */
+export const STATION_LABEL = { centre: 3.62, height: 0.46, inset: 0.4 } as const;
+/** Where one stands at a station: this far out from its wall, and from how near its middle it lights up. */
+export const STATION_STAND = { out: 3.2, reach: 2.9 } as const;
+
+/**
+ * A station of the research lab: a stretch of a wall between two fins of steel, the panel its
+ * screens are set into, its desk and monitors. Its pieces are the floor's screens on that stretch
+ * (`first` of the floor's list, `pieces` of them); its monitors, the screens on furniture in it.
+ * Whoever comes within `reach` of its middle in front of it is at it: the station lights up.
+ */
+export interface FloorStation {
+  readonly id: StationId;
+  /** Its number, from 1, in the order one meets the stations. */
+  readonly number: number;
+  readonly face: WallFace;
+  /** The wall's plane, and the span between its fins. */
+  readonly z: number;
+  readonly x0: number;
+  readonly x1: number;
+  readonly first: number;
+  readonly pieces: number;
+  /** Where its name is written: on its panel, over its screens. */
+  readonly label: WallPatch;
+  /** Where one stands at it: the middle of its desk's front, a stride out. */
+  readonly stand: { readonly x: number; readonly z: number };
+  readonly reach: number;
+}
+
+/**
+ * A server rack (the Lab): a tall cabinet against a wall, its door to the room. A row of them is
+ * laid out from one end (`racks` in floors.json): how many, how wide each, how deep, how tall.
+ * The cabinet is the bake's; the lights of the machines in it are the runtime's.
+ */
+export interface FloorRack {
+  readonly id: string;
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly height: number;
+  /** The way its door looks: into the room. */
+  readonly face: WallFace;
+}
+
+/** A floor's screens: the size of the picture, of the dark panel it sits on, and where on the wall. */
+export interface ScreenSpec {
+  readonly width: number;
+  readonly height: number;
+  /** The middle of the screen above the floor. */
+  readonly centre: number;
+  readonly panelWidth: number;
+  readonly panelHeight: number;
+  /** How far the panel stands off the wall. */
+  readonly proud: number;
+  /** How far from the wall the line of light in the ceiling is that washes it. */
+  readonly wash: number;
+}
+
+/** The screen at a spot of a floor: the floor's own, or — a spot that is `wide` — the same turned on its side. */
+export function screenAt(screen: ScreenSpec, spot: ExhibitSpot): ScreenSpec {
+  if (!spot.wide) return screen;
+  return { ...screen, width: screen.height, height: screen.width, panelWidth: screen.panelHeight, panelHeight: screen.panelWidth };
+}
 
 export interface FloorSpec {
   readonly id: FloorId;
@@ -152,11 +437,15 @@ export interface FloorSpec {
   /** What the walls are made of: pale stone, or dark. The words on them are set against it. */
   readonly walls: "concrete" | "blackstone";
   readonly window: boolean;
+  /** The size of this floor's screens: the building's, unless the floor has its own. */
+  readonly screen: ScreenSpec;
   readonly exhibits: readonly ExhibitSpot[];
   readonly blocks: readonly FloorBlock[];
   readonly pylons: readonly FloorPylon[];
   /** Furniture that is a box and nothing else (the chair behind the desk): a body walks round it. */
   readonly boxes: readonly FloorBox[];
+  /** Server racks against a wall (the Lab): empty elsewhere. */
+  readonly racks: readonly FloorRack[];
   /** Lines of light set into the floor (the lab), each running along x at its z. */
   readonly lines: readonly { readonly z: number; readonly x0: number; readonly x1: number }[];
   readonly mural: WallField | null;
@@ -165,8 +454,32 @@ export interface FloorSpec {
   readonly host: { readonly x: number; readonly z: number } | null;
   /** Sofas, chairs, lamps, shelving, a raft, planters: empty on a floor that has none. */
   readonly furniture: FloorFurniture;
-  /** The things of the room that lead to Rick's networks (the office): empty elsewhere. */
+  /** The tokens that float over the table of networks, one for each of Rick's (the office): empty elsewhere. */
+  readonly icons: readonly NetworkIcon[];
+  /** The console of light on the desk (the office), or null. */
+  readonly console: FloorConsole | null;
+  /** The lounge where the host sits down with a visitor (the office), or null. */
+  readonly lounge: FloorLounge | null;
+  /** Those tokens as what leads out of the building: what can be pointed at, and from where used. */
   readonly social: readonly SocialObject[];
+  /** The alcove in the shelving (the office), or null. */
+  readonly alcove: FloorAlcove | null;
+  /** Where the trophies stand in it, from the west. */
+  readonly trophies: readonly TrophySpot[];
+  /** The field of steel the wall of commits is drawn on (the office), or null. */
+  readonly commits: CommitField | null;
+  /** The bays of a gallery (the Projects floor), in the order one walks them: empty elsewhere. */
+  readonly bays: readonly FloorBay[];
+  /** The bay where a quote is asked for (the Projects floor), or null. */
+  readonly pitch: FloorPitch | null;
+  /** The core of technologies (the Lab), or null. */
+  readonly core: FloorCore | null;
+  /** The stations of a research lab (the Lab): empty elsewhere. */
+  readonly stations: readonly FloorStation[];
+  /** Where one sits to watch the big screen (the media floor), or null. */
+  readonly cinema: FloorCinema | null;
+  /** The boards on either side of the big screen (the media floor), or null. */
+  readonly boards: FloorBoards | null;
   /**
    * Whether the floor of the room mirrors what stands on it (a second drawing of the room, on
    * the qualities that have one). Two rooms do: the one with the big screen, and the one with
@@ -175,19 +488,40 @@ export interface FloorSpec {
   readonly mirror: boolean;
 }
 
+interface RawPatch {
+  x: number;
+  z: number;
+  face: string;
+  width: number;
+  height: number;
+  centre: number;
+}
+
 interface RawFloor {
   id: string;
   level: number;
   ceiling: number;
   walls: string;
   window?: boolean;
-  exhibits: { x: number; z: number; face: string }[];
+  screen?: Partial<ScreenSpec>;
+  exhibits: { x: number; z: number; face: string; wide?: boolean }[];
   blocks: FloorBlock[];
   pylons?: FloorPylon[];
   boxes?: FloorBox[];
+  racks?: { x0: number; count: number; width: number; z0: number; z1: number; height: number; face: string };
   floorLines?: { z: number; x0: number; x1: number }[];
   mural?: WallField;
   bigScreen?: WallField;
+  boards?: FloorBoards;
+  cinema?: {
+    seat: { x: number; z: number };
+    facing: number;
+    fit: { seat: number; back: number };
+    camera: { position: number[]; target: number[]; fov: number };
+    upright?: { position: number[]; target: number[]; fov: number };
+    stand: { x: number; z: number };
+    reach: number;
+  };
   host?: { x: number; z: number };
   mirror?: boolean;
   sofa?: FloorFurniture["sofa"];
@@ -202,13 +536,46 @@ interface RawFloor {
     tiers: number;
     upright: number;
     shelf: number;
-    screen?: { bay: number; bays: number; row: number; rows: number; width: number; height: number; recess: number };
+    alcove?: { bay: number; bays: number; row: number; rows: number; depth: number };
   };
-  photos?: { x: number; centre: number; frame: number; gap: number; columns: number; rows: number; proud: number; border: number };
-  plaque?: { x: number; centre: number; width: number; height: number; proud: number };
-  social?: Partial<
-    Record<NetworkId, { props?: string[]; stand?: number; reach?: number; stands?: { x: number; z: number; reach: number }[] }>
-  >;
+  commits?: { x: number; centre: number; width: number; height: number; proud: number; cell: number; pitch: number; top: number };
+  lounge?: {
+    seat: number;
+    back: number;
+    host: { chair: string; stand: { x: number; z: number }; facing: number };
+    guest: { chair: string; stand: { x: number; z: number }; facing: number };
+    walk: { x: number; z: number }[];
+    approach: { x: number; z: number; reach: number };
+    camera: { position: number[]; target: number[]; fov: number };
+  };
+  icons?: {
+    count: number;
+    table: string;
+    spacing: number;
+    size: number;
+    rise: number;
+    base: { size: number };
+    stand: number;
+    reach: number;
+  };
+  console?: {
+    panes: { x: number; z: number; width: number; height: number; rise: number; wing: number; fold: number };
+    keys: { x0: number; x1: number; z0: number; z1: number };
+    model: { x: number; z: number; size: number; rise: number };
+  };
+  trophies?: { count: number; size: number; plinth: { width: number; depth: number; height: number } };
+  core?: FloorCore;
+  stations?: { id: string; face: string; x0: number; x1: number }[];
+  bays?: {
+    label: { centre: number; width: number; height: number };
+    list: { id: string; x: number; wall: string; pieces: number }[];
+  };
+  pitch?: {
+    statement: RawPatch;
+    delivers: RawPatch;
+    stand: { x: number; z: number };
+    reach: number;
+  };
   raft?: NonNullable<FloorFurniture["raft"]>;
   planter?: FloorFurniture["planter"];
   planters?: FloorPlanter[];
@@ -219,7 +586,7 @@ function furnitureOf(floor: RawFloor): FloorFurniture {
   const screens = (floor.props ?? []).flatMap((prop) => {
     if (!prop.screen) return [];
     const face = prop.screen.face as WallFace;
-    return [{ id: prop.id, x0: prop.x0, x1: prop.x1, y0: prop.y0, y1: prop.y1, z: face === "+z" ? prop.z1 : prop.z0, face }];
+    return [{ id: prop.id, x0: prop.x0, x1: prop.x1, y0: prop.y0, y1: prop.y1, z0: prop.z0, z1: prop.z1, z: face === "+z" ? prop.z1 : prop.z0, face }];
   });
   return {
     sofa: floor.sofa ?? { seat: 0, cushion: 0, back: 0, backDepth: 0 },
@@ -237,236 +604,295 @@ function furnitureOf(floor: RawFloor): FloorFurniture {
 }
 
 /**
- * The screen let into a floor's shelving: the opening it stands in (between the uprights of the
- * bays it takes, from the cabinet or board under it to the board over it) and the screen itself,
- * centred in that opening. The Blender build cuts the same opening from the same numbers.
+ * The alcove in a floor's shelving: the opening it is (between the uprights of the bays it takes,
+ * from the cabinet or board under it to the board over it) and the panel at its back. The
+ * Blender build cuts the same opening from the same numbers.
  */
-function shelvingScreen(floor: RawFloor, back: number): { opening: FloorBox; pane: FloorPane } | null {
+function shelvingAlcove(floor: RawFloor, back: number): FloorAlcove | null {
   const shelving = floor.shelving;
-  const screen = shelving?.screen;
-  if (!shelving || !screen) return null;
+  const alcove = shelving?.alcove;
+  if (!shelving || !alcove) return null;
   const bay = (shelving.x1 - shelving.x0) / shelving.bays;
   const tier = (shelving.height - shelving.base) / shelving.tiers;
-  const x0 = shelving.x0 + screen.bay * bay + shelving.upright / 2;
-  const x1 = shelving.x0 + (screen.bay + screen.bays) * bay - shelving.upright / 2;
-  const y1 = shelving.height - screen.row * tier - shelving.shelf;
-  const y0 = shelving.height - (screen.row + screen.rows) * tier;
+  const x0 = shelving.x0 + alcove.bay * bay + shelving.upright / 2;
+  const x1 = shelving.x0 + (alcove.bay + alcove.bays) * bay - shelving.upright / 2;
+  const y1 = shelving.height - alcove.row * tier - shelving.shelf;
+  const y0 = shelving.height - (alcove.row + alcove.rows) * tier;
   const front = back + shelving.depth;
-  const z = front - screen.recess;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
+  const z = front - alcove.depth;
+  return { opening: { id: "alcove", x0, x1, y0, y1, z0: z, z1: front }, panel: { x0, x1, y0, y1, z } };
+}
+
+/** The plinths in an alcove, from the west: evenly along it, midway into it. */
+function trophySpots(floor: RawFloor, alcove: FloorAlcove | null): TrophySpot[] {
+  const said = floor.trophies;
+  if (!said || !alcove) return [];
+  const { opening } = alcove;
+  const step = (opening.x1 - opening.x0) / said.count;
+  return Array.from({ length: said.count }, (_, index) => ({
+    x: opening.x0 + step * (index + 0.5),
+    y: opening.y0 + said.plinth.height,
+    z: (opening.z0 + opening.z1) / 2,
+    size: said.size,
+  }));
+}
+
+/** The field of steel a floor's wall of commits is drawn on, from what the layout says of it. */
+function commitsOf(floor: RawFloor, back: number): CommitField | null {
+  const said = floor.commits;
+  if (!said) return null;
+  const { x, centre, width, height, proud, cell, pitch, top } = said;
+  const pane: FloorPane = { x0: x - width / 2, x1: x + width / 2, y0: centre - height / 2, y1: centre + height / 2, z: back + proud };
+  return { pane, cell, pitch, top: pane.y1 - top };
+}
+
+/** A floor's lounge, from what the layout says of it. */
+function loungeOf(floor: RawFloor): FloorLounge | null {
+  const said = floor.lounge;
+  if (!said) return null;
+  const seat = (who: { stand: { x: number; z: number }; facing: number }): LoungeSeat => ({
+    stand: who.stand,
+    heading: (who.facing * Math.PI) / 180,
+  });
+  const point = (values: number[]): Vec3 => [values[0] ?? 0, values[1] ?? 0, values[2] ?? 0];
   return {
-    opening: { id: "screen", x0, x1, y0, y1, z0: z - 0.04, z1: front },
-    pane: { x0: cx - screen.width / 2, x1: cx + screen.width / 2, y0: cy - screen.height / 2, y1: cy + screen.height / 2, z },
+    fit: { seat: said.seat, back: said.back },
+    host: seat(said.host),
+    guest: seat(said.guest),
+    walk: said.walk,
+    approach: said.approach,
+    camera: { position: point(said.camera.position), target: point(said.camera.target), fov: said.camera.fov },
   };
 }
 
-/** The frames of a wall of photographs, row by row from the top, each a square on the wall's plane. */
-function photoFrames(photos: NonNullable<RawFloor["photos"]>, back: number): FloorPane[] {
-  const step = photos.frame + photos.gap;
-  const width = photos.columns * step - photos.gap;
-  const height = photos.rows * step - photos.gap;
-  const frames: FloorPane[] = [];
-  for (let row = 0; row < photos.rows; row += 1) {
-    for (let column = 0; column < photos.columns; column += 1) {
-      const x0 = photos.x - width / 2 + column * step;
-      const y1 = photos.centre + height / 2 - row * step;
-      frames.push({ x0, x1: x0 + photos.frame, y0: y1 - photos.frame, y1, z: back + photos.proud });
-    }
-  }
-  return frames;
+/**
+ * A gallery's bays, from what the layout says of them: each holds the next few pieces of the
+ * floor's list, and has its name over the long wall it is on, midway along it.
+ */
+function baysOf(floor: RawFloor, room: { back: number; front: number }): FloorBay[] {
+  const said = floor.bays;
+  if (!said) return [];
+  let first = 0;
+  return said.list.map((bay) => {
+    const front = bay.wall === "front";
+    const made: FloorBay = {
+      id: bay.id as BayId,
+      first,
+      pieces: bay.pieces,
+      label: { spot: { x: bay.x, z: front ? room.front : room.back, face: front ? "-z" : "+z" }, ...said.label },
+    };
+    first += bay.pieces;
+    return made;
+  });
 }
 
-/** The things of a floor that lead to Rick's networks, from what the layout says the room holds. */
-function socialOf(floor: RawFloor, back: number): SocialObject[] {
-  const said = floor.social ?? {};
-  const things: SocialObject[] = [];
+/** The bay where a quote is asked for, from what the layout says of it. */
+function pitchOf(floor: RawFloor): FloorPitch | null {
+  const said = floor.pitch;
+  if (!said) return null;
+  const patch = ({ x, z, face, width, height, centre }: RawPatch): WallPatch => ({ spot: { x, z, face: face as WallFace }, centre, width, height });
+  return { statement: patch(said.statement), delivers: patch(said.delivers), stand: said.stand, reach: said.reach };
+}
 
-  const computer = said.github;
-  const parts = (floor.props ?? []).filter((prop) => computer?.props?.includes(prop.id));
-  if (computer && parts.length > 0) {
-    const grow = 0.03;
-    const edge = (key: "x0" | "x1" | "y0" | "y1" | "z0" | "z1", pick: (...values: number[]) => number) =>
-      pick(...parts.map((part) => part[key]));
-    const box: FloorBox = {
-      id: "computer",
-      x0: edge("x0", Math.min) - grow,
-      x1: edge("x1", Math.max) + grow,
-      y0: edge("y0", Math.min),
-      y1: edge("y1", Math.max) + grow,
-      z0: edge("z0", Math.min) - grow,
-      z1: edge("z1", Math.max) + grow,
+const deskOf = (floor: RawFloor): FloorBlock | undefined => floor.blocks.find((block) => block.id === "desk");
+
+/** The table a floor's tokens float over, or undefined. */
+const tableOf = (floor: RawFloor): FloorBlock | undefined => floor.blocks.find((block) => block.id === floor.icons?.table);
+
+/**
+ * The tokens over a floor's table of networks: one for each network, in the order the networks
+ * are listed, in a row along the middle of the table, from the left of whoever faces the table
+ * from the room. The room is on the table's -z side, so that left is +x. (The Blender build sets
+ * a lamp into the table under each, from the same numbers.)
+ */
+function networkIcons(floor: RawFloor): NetworkIcon[] {
+  const said = floor.icons;
+  const table = tableOf(floor);
+  if (!said || !table) return [];
+  const middle = (table.x0 + table.x1) / 2;
+  return NETWORKS.slice(0, said.count).map((network, index) => ({
+    network,
+    x: middle + ((said.count - 1) / 2 - index) * said.spacing,
+    y: table.height + said.rise + said.size / 2,
+    z: (table.z0 + table.z1) / 2,
+    size: said.size,
+    foot: table.height,
+    lamp: said.base.size,
+  }));
+}
+
+/** The things of a floor that lead to Rick's networks: its tokens, as what can be pointed at. */
+function socialOf(floor: RawFloor, icons: readonly NetworkIcon[]): SocialObject[] {
+  const said = floor.icons;
+  const table = tableOf(floor);
+  if (!said || !table) return [];
+  return icons.map((icon) => {
+    // A token turns about its own middle: what it sweeps is as wide one way as the other.
+    const half = icon.size / 2 + PICK_MARGIN;
+    return {
+      network: icon.network,
+      box: {
+        id: `icon-${icon.network}`,
+        x0: icon.x - half,
+        x1: icon.x + half,
+        y0: icon.y - half,
+        y1: icon.y + half,
+        z0: icon.z - half,
+        z1: icon.z + half,
+      },
+      // In front of the token, on the room's side of its table; and on the window's side too.
+      stand: { x: icon.x, z: table.z0 - said.stand },
+      reach: said.reach,
+      also: [{ x: icon.x, z: table.z1 + said.stand }],
     };
-    const lit = parts.find((part) => part.screen) ?? parts[0]!;
-    // The mark frames the screen itself, in the screen's own plane and a little outside its
-    // edges: it reads from the room's side of the desk as well as from the chair's.
-    const plane = (lit.z0 + lit.z1) / 2;
-    // It stands on a desk one can walk all the way round: within reach from the room's side,
-    // and from beside the chair. The layout says where; the first is where it is used from.
-    const [first, ...others] = computer.stands ?? [];
-    things.push({
-      network: "github",
-      box,
-      face: (lit.screen?.face as WallFace | undefined) ?? "+z",
-      stand: first ? { x: first.x, z: first.z } : { x: (box.x0 + box.x1) / 2, z: box.z0 - 1.2 },
-      reach: first?.reach ?? computer.reach ?? 1.5,
-      also: others,
-      panes: [],
-      mark: {
-        id: "computer",
-        x0: lit.x0 - MARK_MARGIN,
-        x1: lit.x1 + MARK_MARGIN,
-        y0: lit.y0 - MARK_MARGIN,
-        y1: lit.y1 + MARK_MARGIN,
-        z0: plane,
-        z1: plane,
-      },
-    });
-  }
+  });
+}
 
-  const screen = shelvingScreen(floor, back);
-  if (said.youtube && screen) {
-    const { opening, pane } = screen;
-    things.push({
-      network: "youtube",
-      box: opening,
-      face: "+z",
-      stand: { x: (opening.x0 + opening.x1) / 2, z: opening.z1 + (said.youtube.stand ?? 1.6) },
-      reach: said.youtube.reach ?? 2,
-      also: [],
-      panes: [pane],
-      mark: { ...opening, z0: opening.z1 + 0.006, z1: opening.z1 + 0.006 },
-    });
-  }
-
-  if (said.instagram && floor.photos) {
-    const frames = photoFrames(floor.photos, back);
-    const border = floor.photos.border;
-    const box: FloorBox = {
-      id: "photos",
-      x0: Math.min(...frames.map((frame) => frame.x0)) - border,
-      x1: Math.max(...frames.map((frame) => frame.x1)) + border,
-      y0: Math.min(...frames.map((frame) => frame.y0)) - border,
-      y1: Math.max(...frames.map((frame) => frame.y1)) + border,
-      z0: back,
-      z1: back + floor.photos.proud + 0.02,
-    };
-    things.push({
-      network: "instagram",
-      box,
-      face: "+z",
-      stand: { x: floor.photos.x, z: back + (said.instagram.stand ?? 2) },
-      reach: said.instagram.reach ?? 2,
-      also: [],
-      panes: frames,
-      mark: {
-        id: "photos",
-        x0: box.x0 - MARK_MARGIN,
-        x1: box.x1 + MARK_MARGIN,
-        y0: box.y0 - MARK_MARGIN,
-        y1: box.y1 + MARK_MARGIN,
-        z0: box.z1,
-        z1: box.z1,
-      },
-    });
-  }
-
-  if (said.linkedin && floor.plaque) {
-    const { x, centre, width, height, proud } = floor.plaque;
-    const pane: FloorPane = { x0: x - width / 2, x1: x + width / 2, y0: centre - height / 2, y1: centre + height / 2, z: back + proud };
-    things.push({
-      network: "linkedin",
-      box: { id: "plaque", x0: pane.x0, x1: pane.x1, y0: pane.y0, y1: pane.y1, z0: back, z1: back + proud + 0.02 },
-      face: "+z",
-      stand: { x, z: back + (said.linkedin.stand ?? 1.5) },
-      reach: said.linkedin.reach ?? 1.5,
-      also: [],
-      panes: [pane],
-      mark: {
-        id: "plaque",
-        x0: pane.x0 - MARK_MARGIN,
-        x1: pane.x1 + MARK_MARGIN,
-        y0: pane.y0 - MARK_MARGIN,
-        y1: pane.y1 + MARK_MARGIN,
-        z0: back + proud + 0.01,
-        z1: back + proud + 0.01,
-      },
-    });
-  }
-  return things;
+/** The console on a floor's desk, from what the layout says of it. */
+function consoleOf(floor: RawFloor): FloorConsole | null {
+  const said = floor.console;
+  const desk = deskOf(floor);
+  if (!said || !desk) return null;
+  const { panes, keys, model } = said;
+  return {
+    panes: {
+      x: panes.x,
+      y: desk.height + panes.rise + panes.height / 2,
+      z: panes.z,
+      width: panes.width,
+      height: panes.height,
+      wing: panes.wing,
+      fold: (panes.fold * Math.PI) / 180,
+    },
+    keys: { ...keys, y: desk.height },
+    model: { x: model.x, y: desk.height + model.rise, z: model.z, size: model.size },
+  };
 }
 
 const layout = rawFloors as unknown as {
   base: number;
   spacing: number;
   room: { west: number; east: number; back: number; front: number };
-  screen: { width: number; height: number; centre: number; panelWidth: number; panelHeight: number; proud: number; wash: number };
+  screen: ScreenSpec;
   floors: RawFloor[];
 };
 
 export const ROOM = layout.room;
 export const SCREEN = layout.screen;
 
-export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => ({
-  id: floor.id as FloorId,
-  level: floor.level,
-  y: layout.base + layout.spacing * (floor.level - 1),
-  ceiling: floor.ceiling,
-  walls: floor.walls === "blackstone" ? "blackstone" : "concrete",
-  window: floor.window ?? false,
-  exhibits: floor.exhibits as ExhibitSpot[],
-  blocks: floor.blocks,
-  pylons: floor.pylons ?? [],
-  boxes: floor.boxes ?? [],
-  lines: floor.floorLines ?? [],
-  mural: floor.mural ?? null,
-  bigScreen: floor.bigScreen ?? null,
-  host: floor.host ?? null,
-  furniture: furnitureOf(floor),
-  social: socialOf(floor, layout.room.back),
-  mirror: floor.mirror ?? false,
-}));
+export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
+  const icons = networkIcons(floor);
+  const alcove = shelvingAlcove(floor, layout.room.back);
+  return {
+    id: floor.id as FloorId,
+    level: floor.level,
+    y: layout.base + layout.spacing * (floor.level - 1),
+    ceiling: floor.ceiling,
+    walls: floor.walls === "blackstone" ? "blackstone" : "concrete",
+    window: floor.window ?? false,
+    screen: { ...layout.screen, ...floor.screen },
+    exhibits: floor.exhibits as ExhibitSpot[],
+    blocks: floor.blocks,
+    pylons: floor.pylons ?? [],
+    boxes: floor.boxes ?? [],
+    racks: racksOf(floor),
+    lines: floor.floorLines ?? [],
+    mural: floor.mural ?? null,
+    bigScreen: floor.bigScreen ?? null,
+    host: floor.host ?? null,
+    furniture: furnitureOf(floor),
+    icons,
+    console: consoleOf(floor),
+    lounge: loungeOf(floor),
+    social: socialOf(floor, icons),
+    alcove,
+    trophies: trophySpots(floor, alcove),
+    commits: commitsOf(floor, layout.room.back),
+    bays: baysOf(floor, layout.room),
+    core: floor.core ?? null,
+    stations: stationsOf(floor, layout.room),
+    pitch: pitchOf(floor),
+    cinema: cinemaOf(floor),
+    boards: floor.boards ?? null,
+    mirror: floor.mirror ?? false,
+  };
+});
+
 
 /**
- * The phone on the reception's desk, at the end nearer the lifts: the one thing downstairs that
- * leads to a network. It lies on the counter, so it looks up; one uses it from the room's side.
+ * A floor's stations (the Research Lab), in the layout's order: each a stretch of wall between
+ * its fins; its pieces the floor's screens on that stretch of that wall (they follow each other
+ * in the floor's list); its name over its screens; where one stands at it, in the middle of the
+ * room in front of it.
  */
-export const RECEPTION_PHONE: SocialObject = (() => {
-  const { desk, decor } = HQ.reception;
-  const { phone } = decor;
-  const grow = 0.05;
-  return {
-    network: "whatsapp",
-    box: {
-      id: "phone",
-      x0: phone.x0 - grow,
-      x1: phone.x1 + grow,
-      y0: desk.height,
-      y1: desk.height + 0.12,
-      z0: phone.z0 - grow,
-      z1: phone.z1 + grow,
-    },
-    face: "+y",
-    stand: { x: (phone.x0 + phone.x1) / 2, z: desk.frontZ + phone.stand },
-    reach: phone.reach,
-    also: [],
-    panes: [],
-    // Round the phone, flat on the counter.
-    mark: {
-      id: "phone",
-      x0: phone.x0 - MARK_MARGIN,
-      x1: phone.x1 + MARK_MARGIN,
-      y0: desk.height + 0.004,
-      y1: desk.height + 0.004,
-      z0: phone.z0 - MARK_MARGIN,
-      z1: phone.z1 + MARK_MARGIN,
-    },
-  };
-})();
+function stationsOf(floor: RawFloor, room: { back: number; front: number }): FloorStation[] {
+  let first = 0;
+  return (floor.stations ?? []).map((station, index) => {
+    const face = station.face as WallFace;
+    // (faceVector is declared further down, after FLOORS is built: worked out here.)
+    const nz = face === "+z" ? 1 : face === "-z" ? -1 : 0;
+    const z = nz > 0 ? room.back : room.front;
+    const on = floor.exhibits.filter((spot) => spot.face === face && spot.x > station.x0 && spot.x < station.x1);
+    const from = floor.exhibits.findIndex((spot) => spot === on[0]);
+    const middle = (station.x0 + station.x1) / 2;
+    const placed = {
+      id: station.id as StationId,
+      number: index + 1,
+      face,
+      z,
+      x0: station.x0,
+      x1: station.x1,
+      first: from < 0 ? first : from,
+      pieces: on.length,
+      label: {
+        spot: { x: middle, z, face },
+        centre: STATION_LABEL.centre,
+        width: station.x1 - station.x0 - 2 * STATION_LABEL.inset,
+        height: STATION_LABEL.height,
+      },
+      stand: { x: middle, z: z + nz * STATION_STAND.out },
+      reach: STATION_STAND.reach,
+    };
+    first = placed.first + placed.pieces;
+    return placed;
+  });
+}
 
-/** The things of a place that lead to Rick's networks. */
+/** A floor's row of server racks, one by one from the end the layout starts it at (the Blender build lays them out the same way). */
+function racksOf(floor: RawFloor): FloorRack[] {
+  const row = floor.racks;
+  if (!row) return [];
+  return Array.from({ length: row.count }, (_, index) => ({
+    id: `rack-${index + 1}`,
+    x0: row.x0 + index * row.width,
+    x1: row.x0 + (index + 1) * row.width,
+    z0: row.z0,
+    z1: row.z1,
+    height: row.height,
+    face: row.face as WallFace,
+  }));
+}
+
+/** A floor's cinema, from what the layout says of it. */
+function cinemaOf(floor: RawFloor): FloorCinema | null {
+  const said = floor.cinema;
+  if (!said) return null;
+  const point = (values: number[]): Vec3 => [values[0] ?? 0, values[1] ?? 0, values[2] ?? 0];
+  const view = (said: { position: number[]; target: number[]; fov: number }) => ({ position: point(said.position), target: point(said.target), fov: said.fov });
+  return {
+    seat: said.seat,
+    heading: (said.facing * Math.PI) / 180,
+    fit: said.fit,
+    camera: view(said.camera),
+    upright: view(said.upright ?? said.camera),
+    stand: said.stand,
+    reach: said.reach,
+  };
+}
+
+/** The things of a place that lead to Rick's networks: all of them are in his office. */
 export const socialAt = (place: PlaceId): readonly SocialObject[] =>
-  place === "ground" ? [RECEPTION_PHONE] : (FLOORS.find((floor) => floor.id === place)?.social ?? []);
+  place === "ground" ? [] : (FLOORS.find((floor) => floor.id === place)?.social ?? []);
 
 /** The footprint of a chair on the floor: its seat and the back behind it. */
 export function chairFootprint(chair: FloorChair, size: FloorFurniture["chair"]): { x0: number; x1: number; z0: number; z1: number } {

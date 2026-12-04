@@ -26,6 +26,7 @@ import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
+import { openTextIndex } from "@/lib/text-index";
 
 // What the guide explains, in the order it is shown. The words are the dictionary's.
 const KEYBOARD_GUIDE: readonly ControlId[] = ["move", "run", "look", "zoom", "use", "sound"];
@@ -52,9 +53,18 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   /** True while the scene holds the mouse: moving it turns the view, and there is no cursor. */
   const [mouseHeld, setMouseHeld] = useState(false);
   const panelOpen = useInteraction((state) => state.panel !== null);
+  // Which picture of its piece the screen the visitor stands at shows: for tests and tools.
+  const screen = useInteraction((state) => state.screen);
+  const core = useInteraction((state) => state.core);
+  const station = useInteraction((state) => state.station);
+  // The cinema of the media floor: what is on, whether it is held, its lights, the poster playing.
+  const film = useInteraction((state) => state.film);
+  const paused = useInteraction((state) => state.paused);
+  const lights = useInteraction((state) => state.lights);
+  const trailer = useInteraction((state) => state.trailer);
   const look = useRef<PointerLook | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const { menu, controls, zones, lift, floors, social, contact } = useDictionary();
+  const { menu, controls, zones, lift, floors, social, contact, index } = useDictionary();
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
 
@@ -110,9 +120,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.grounded = String(grounded);
       element.dataset.heading = heading.toFixed(2);
       // yaw, pitch, distance from the character, distance asked for.
-      element.dataset.camera = [cameraYaw, cameraPitch, cameraDistance, cameraWanted]
-        .map((value) => value.toFixed(3))
-        .join(",");
+      element.dataset.camera = [cameraYaw, cameraPitch, cameraDistance, cameraWanted].map((value) => value.toFixed(3)).join(",");
       // What is being heard, and how many feet have landed since the page opened.
       element.dataset.soundscape = audio.sceneKey;
       element.dataset.steps = String(audio.steps);
@@ -131,10 +139,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
 
   return (
     <>
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-linear-to-b from-ink/60 to-transparent"
-        data-scrim
-      />
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-linear-to-b from-ink/60 to-transparent" data-scrim />
 
       <div
         ref={root}
@@ -144,6 +149,13 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
         data-place={place}
         data-doors={entranceOpen ? "open" : "closed"}
         data-character={character}
+        data-screen={screen}
+        data-core={core}
+        data-station={station}
+        data-film={film ?? ""}
+        data-paused={paused}
+        data-lights={lights}
+        data-trailer={trailer ?? ""}
       >
         <header className="flex items-start justify-between gap-6">
           <div>
@@ -237,6 +249,21 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                     <SoundToggle />
                   </div>
 
+                  {/* The whole building as a page of text, over the scene. */}
+                  <div className="border-t border-line pt-1 pb-2">
+                    <button
+                      type="button"
+                      className="hq-label hq-link inline-flex min-h-11 items-center"
+                      onClick={() => {
+                        close();
+                        openTextIndex();
+                      }}
+                      data-testid="menu-index"
+                    >
+                      {index.open}
+                    </button>
+                  </div>
+
                   <div className="border-t border-line pt-5">
                     <GraphicsOptions />
                   </div>
@@ -252,12 +279,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
           {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
               (the view and the character then turn with it), Esc gives the cursor back. */}
           {!touch && (
-            <p
-              className="hq-label text-ash"
-              aria-live="polite"
-              data-testid="pointer-hint"
-              data-pointer={mouseHeld ? "held" : "free"}
-            >
+            <p className="hq-label text-ash" aria-live="polite" data-testid="pointer-hint" data-pointer={mouseHeld ? "held" : "free"}>
               {mouseHeld ? controls.pointer.held : controls.pointer.free}
             </p>
           )}

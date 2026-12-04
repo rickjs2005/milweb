@@ -16,7 +16,10 @@
     "world:pack": "node tools/world/pack.mjs",
     "characters:pack": "node tools/characters/pack.mjs",
     "content:sync": "npx --yes tsx --tsconfig ../milweb/tsconfig.json tools/content/sync.mts",
-    "floors:build": "node tools/world/build-floors.mjs"
+    "devices:capture": "npx --yes tsx --tsconfig ../milweb/tsconfig.json tools/content/devices.mts",
+    "floors:build": "node tools/world/build-floors.mjs",
+    "icons:build": "node tools/icons/build.mjs",
+    "commits:sync": "node tools/content/commits.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",

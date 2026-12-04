@@ -115,9 +115,10 @@ export interface ExteriorMaterials {
   setLobbyProbe(probe: Texture | null): void;
   /**
    * Dims the building's own lighting as a whole, 0..1: the baked light on every surface and
-   * the strips that throw it, together. 1 is the building as it was baked.
+   * the strips that throw it, together. 1 is the building as it was baked. The strips of the
+   * roles in `keep` stay as bright as they were baked (a cinema's lights at the ends of its rows).
    */
-  setPower(power: number): void;
+  setPower(power: number, keep?: readonly LightRole[]): void;
   dispose(): void;
 }
 
@@ -293,9 +294,9 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
       archUniforms.tArchLobbyEnv.value = probe;
       archUniforms.uArchLobbyMix.value = probe ? 1 : 0;
     },
-    setPower(power) {
+    setPower(power, keep = []) {
       for (const name of SURFACES) surfaces[name].lightMapIntensity = Math.PI * power;
-      for (const role of LIGHT_ROLES) lights[role].color.copy(glow[role]).multiplyScalar(power);
+      for (const role of LIGHT_ROLES) lights[role].color.copy(glow[role]).multiplyScalar(keep.includes(role) ? 1 : power);
     },
     dispose() {
       for (const name of SURFACES) surfaces[name].dispose();

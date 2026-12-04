@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { RECEPTIONIST } from "@/data/characters";
-import { isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
+import { CASE_LABELS, isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
+import { pieceBySlug, TECH, techByName, techId } from "@/data/tech";
 import { SOCIAL } from "@/data/social";
 import type { Interactable } from "@/game/interaction/interactables";
 import { isSentenceId } from "@/game/world/lobby/sentences";
@@ -12,7 +14,10 @@ import { SITE } from "@/data/site";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
+import { CinemaPanel } from "./CinemaPanel";
+import { LoungePanel } from "./LoungePanel";
 import { PanelShell } from "./PanelShell";
+import { CreatorPanel, SkillPanel } from "./StudioPanels";
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -31,6 +36,19 @@ export function Panels() {
       return <MemorialPanel sentence={panel.slug} />;
     case "contact":
       return <ContactPanel />;
+    case "lounge":
+      return <LoungePanel />;
+    case "quote":
+      return <QuotePanel />;
+    case "tech":
+      return <TechPanel />;
+    case "clip":
+    case "cinema":
+      return <CinemaPanel />;
+    case "creator":
+      return <CreatorPanel target={panel} />;
+    case "skill":
+      return <SkillPanel />;
     default:
       return null;
   }
@@ -109,13 +127,333 @@ function findWork(target: Interactable): Work | undefined {
   return worksOf(target.place).find((work) => work.slug === target.slug);
 }
 
+/** The guarantees the light site lists where somebody decides: each one already offered. */
+function Seals() {
+  const locale = useLocale();
+  return (
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5" data-testid="trust-seals">
+      {OFFICE.trust.map((seal) => (
+        <li key={seal.en} className="flex items-baseline gap-2 text-xs leading-snug text-ash">
+          <span aria-hidden="true" className="text-signal">
+            ✓
+          </span>
+          {seal[locale]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DEVICE_IDS = ["desktop", "tablet", "phone"] as const;
+type DeviceId = (typeof DEVICE_IDS)[number];
+
+/** How large each device's picture is (tools/content/devices.mts), and how much of the panel's width its frame takes. */
+const DEVICE_SHAPE: Record<DeviceId, { width: number; height: number; frame: string }> = {
+  desktop: { width: 1200, height: 750, frame: "w-full" },
+  tablet: { width: 720, height: 1036, frame: "w-[70%]" },
+  phone: { width: 480, height: 1040, frame: "w-[48%]" },
+};
+
+/**
+ * A screenshot inside the outline of the device it was taken as: a laptop, a tablet, a phone of
+ * the present kind (thin frame, a pill at the top). The frames are drawn here, and are nobody's.
+ */
+function DeviceFrame({ device, src, alt }: { device: DeviceId; src: string; alt: string }) {
+  const { width, height, frame } = DEVICE_SHAPE[device];
+  const picture = (rounded: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} width={width} height={height} className={`block h-auto w-full ${rounded}`} loading="lazy" />
+  );
+  if (device === "desktop") {
+    return (
+      <div className={frame}>
+        <div className="rounded-t-lg border-[6px] border-b-[8px] border-[#2b2927] bg-black">{picture("")}</div>
+        <div className="mx-[-5%] h-2 rounded-b-lg bg-[#3a3734]" />
+      </div>
+    );
+  }
+  if (device === "tablet") {
+    return <div className={`${frame} overflow-hidden rounded-[18px] border-[9px] border-[#2b2927] bg-black`}>{picture("rounded-[9px]")}</div>;
+  }
+  return (
+    <div className={`${frame} relative overflow-hidden rounded-[30px] border-[7px] border-[#2b2927] bg-black`}>
+      <span aria-hidden="true" className="absolute left-1/2 top-[7px] z-10 h-[13px] w-[28%] -translate-x-1/2 rounded-full bg-black" />
+      {picture("rounded-[23px]")}
+    </div>
+  );
+}
+
+/**
+ * The piece as each kind of screen shows it: screenshots of its live address, one device at a
+ * time. Only a piece that is online has them.
+ */
+function Devices({ devices, title }: { devices: NonNullable<Work["devices"]>; title: string }) {
+  const { exhibit } = useDictionary();
+  const available = DEVICE_IDS.filter((id) => devices[id]);
+  const [chosen, setChosen] = useState<DeviceId>("desktop");
+  const shown = available.includes(chosen) ? chosen : available[0];
+  const src = shown ? devices[shown] : null;
+  if (!shown || !src) return null;
+
+  return (
+    <section className="mt-8" data-testid="exhibit-devices" data-device={shown}>
+      <h3 className="hq-label text-smoke">{exhibit.devices.title}</h3>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={exhibit.devices.title}>
+        {available.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === shown}
+            onClick={() => setChosen(id)}
+            className={`hq-label min-h-11 border px-4 ${id === shown ? "border-signal text-signal" : "border-line text-ash hover:text-paper focus-visible:text-paper"}`}
+            data-testid={`exhibit-device-${id}`}
+          >
+            {exhibit.devices[id]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-center border border-line bg-ink/60 px-5 py-6">
+        <DeviceFrame device={shown} src={src} alt={`${title} — ${exhibit.devices[shown]}`} />
+      </div>
+    </section>
+  );
+}
+
+/** How long after the block before it a block of a sheet comes in. */
+const reveal = (order: number) => ({ animationDelay: `${order * 80}ms` });
+
+/**
+ * A piece of the sketch room, open. The camera has stepped up to its screen on the wall and the
+ * marks round it are being drawn: this sheet is what one does there. It picks which of the
+ * piece's screens the wall shows, says what the piece is (a fan's concept, his own project) and
+ * what was tried in it, and leads to it. Nothing here sells: no guarantees, no quote first —
+ * a sketch is shown, and whoever wants one like it can still say so at the foot.
+ */
+function SketchSheet({ work, index, whatsapp, room }: { work: Work; index: number; whatsapp: string; room: "sketches" | "lab" }) {
+  const { exhibit, floors, walls, technologies } = useDictionary();
+  const lab = room === "lab";
+  // In the Lab a technology of the piece can be asked about: the core lights where else it is.
+  const tech = useInteraction((state) => state.tech);
+  const setTech = useInteraction((state) => state.setTech);
+  const made = pieceBySlug(work.slug)?.techs ?? [];
+  const locale = useLocale();
+  const picked = useInteraction((state) => state.frame);
+  // While nothing has been picked the wall goes through the screens by itself: the sheet follows it.
+  const onWall = useInteraction((state) => state.screen);
+  const setFrame = useInteraction((state) => state.setFrame);
+  const frames = [...(work.image ? [{ image: work.image, alt: null }] : []), ...work.gallery];
+  const shown = Math.max(0, Math.min(picked ?? onWall, frames.length - 1));
+  const caption = frames[shown]?.alt;
+  const kind = work.unofficial ? walls.concept : (work.status?.[locale] ?? floors[room].name);
+  const choosing = frames.length > 1;
+
+  return (
+    <PanelShell label={`${lab ? walls.experiment : walls.sketch} ${two(index + 1)} · ${floors[room].name}`} title={work.title} testId="exhibit-panel" scene>
+      <div data-slug={work.slug} data-sheet={lab ? "lab" : "sketch"} data-tech={tech ?? ""}>
+        <p className="hq-label hq-reveal text-signal" style={reveal(0)}>
+          {kind}
+          {work.year ? ` · ${work.year}` : ""}
+        </p>
+        <p className="hq-reveal mt-3 text-base text-paper" style={reveal(1)}>
+          {work.tagline[locale]}
+        </p>
+        {/* Said once: the light site's own caveat where it wrote one, the wall's otherwise. */}
+        {work.unofficial && !work.note && (
+          <p className="hq-reveal mt-4 border-l border-signal-deep pl-4 text-sm text-ash" style={reveal(2)}>
+            {exhibit.concept}
+          </p>
+        )}
+        {work.note && (
+          <p className="hq-reveal mt-4 border-l border-signal-deep pl-4 text-sm text-ash" style={reveal(2)} data-testid="exhibit-note">
+            {work.note[locale]}
+          </p>
+        )}
+        {work.summary && (
+          <p className="hq-reveal mt-4 text-sm leading-relaxed text-ash" style={reveal(2)} data-testid="exhibit-summary">
+            {work.summary[locale]}
+          </p>
+        )}
+
+        {/* The piece's screens: the one picked here is the one the wall shows. */}
+        {choosing && (
+          <section className="hq-reveal mt-7" style={reveal(3)} data-testid="exhibit-frames" data-frame={shown}>
+            <h3 className="hq-label text-smoke">{CASE_LABELS.more[locale]}</h3>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {frames.map((item, at) => (
+                <button
+                  key={item.image}
+                  type="button"
+                  aria-pressed={at === shown}
+                  aria-label={exhibit.frame(two(at + 1))}
+                  onClick={() => setFrame(at)}
+                  className={`relative border transition-colors ${at === shown ? "border-signal" : "border-line hover:border-ash focus-visible:border-ash"}`}
+                  data-autofocus={at === 0 ? "" : undefined}
+                  data-testid={`exhibit-frame-${at}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.image} alt="" width={960} height={600} className="block h-auto w-full" loading="lazy" />
+                  <span className={`hq-label absolute bottom-0 left-0 bg-ink/85 px-1.5 py-0.5 ${at === shown ? "text-signal" : "text-ash"}`}>{two(at + 1)}</span>
+                </button>
+              ))}
+            </div>
+            {caption && <p className="mt-3 text-xs leading-relaxed text-smoke">{caption[locale]}</p>}
+          </section>
+        )}
+
+        {/* In the Lab: what it was made with, each as a module that says how much of the house uses it. */}
+        {lab && made.length > 0 && (
+          <section className="hq-reveal mt-7" style={reveal(3)} data-testid="exhibit-modules">
+            <h3 className="hq-label text-smoke">{exhibit.stack}</h3>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {made.map((name) => {
+                const node = techByName(name);
+                const on = tech === name;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setTech(on ? null : name)}
+                    className={`border px-3 py-2.5 text-left transition-colors ${on ? "border-signal" : "border-line hover:border-ash focus-visible:border-ash"}`}
+                    data-autofocus={!choosing && made[0] === name ? "" : undefined}
+                    data-testid={`exhibit-module-${techId(name)}`}
+                  >
+                    <span className={`block font-mono text-sm ${on ? "text-signal" : "text-paper"}`}>{name}</span>
+                    {node && <span className="hq-label mt-1 block text-smoke">{technologies.used(node.count)}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {work.devices && <Devices devices={work.devices} title={work.title} />}
+
+        {work.highlights.length > 0 && (
+          <>
+            <h3 className="hq-label hq-reveal mt-7 text-smoke" style={reveal(4)}>
+              {CASE_LABELS.built[locale]}
+            </h3>
+            <ul className="mt-3 border-t border-line" data-testid="exhibit-highlights">
+              {work.highlights.map((item, at) => (
+                <li key={item.label.en} className="hq-reveal border-b border-line py-3" style={reveal(5 + at)}>
+                  <p className="font-display text-sm font-semibold tracking-tight text-paper">{item.label[locale]}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ash">{item.detail[locale]}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {!lab && (
+          <ul className="hq-reveal mt-6 flex flex-wrap gap-2" style={reveal(6)}>
+            {work.stack.map((item) => (
+              <li key={item} className="border border-line px-2 py-1 font-mono text-xs text-paper">
+                {item}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="hq-reveal mt-8 flex flex-col items-start gap-1 pb-2" style={reveal(7)}>
+          {work.live && (
+            <a href={work.live} target="_blank" rel="noopener noreferrer" className="hq-action mb-3" data-autofocus={choosing || (lab && made.length > 0) ? undefined : ""} data-testid="exhibit-live">
+              {exhibit.visit} <span aria-hidden="true">↗</span>
+            </a>
+          )}
+          {work.page && (
+            <a
+              href={`${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hq-label hq-link inline-flex min-h-11 items-center"
+              data-testid="exhibit-case"
+            >
+              {exhibit.caseStudy} ↗
+            </a>
+          )}
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="exhibit-quote">
+            {exhibit.quote} ↗
+          </a>
+        </div>
+      </div>
+    </PanelShell>
+  );
+}
+
+/**
+ * By the core of the Lab: every technology the building's pieces were made with, the most used
+ * first, and how many use it. One asked about is lit in the core with every piece made with it,
+ * and the pieces are named here; asked again, the core goes back to going round by itself.
+ */
+function TechPanel() {
+  const { technologies, floors } = useDictionary();
+  const tech = useInteraction((state) => state.tech);
+  const setTech = useInteraction((state) => state.setTech);
+  const title = (slug: string) => pieceBySlug(slug);
+
+  return (
+    <PanelShell label={floors.lab.name} title={technologies.title} testId="tech-panel" scene>
+      <div data-tech={tech ?? ""}>
+        <p className="hq-label hq-reveal text-signal" style={reveal(0)} data-testid="tech-total">
+          {technologies.total(TECH.pieces.length, TECH.techs.length)}
+        </p>
+        <p className="hq-reveal mt-3 text-base leading-relaxed text-ash" style={reveal(1)}>
+          {technologies.lead}
+        </p>
+        <ul className="mt-6 border-t border-line" data-testid="tech-list">
+          {TECH.techs.map((node, at) => {
+            const on = tech === node.name;
+            return (
+              <li key={node.name} className="hq-reveal border-b border-line" style={reveal(2 + Math.min(at, 10))}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-expanded={on}
+                  onClick={() => setTech(on ? null : node.name)}
+                  className="group grid min-h-12 w-full grid-cols-[1fr_auto] items-center gap-x-3 py-3 text-left"
+                  data-autofocus={at === 0 ? "" : undefined}
+                  data-testid={`tech-${techId(node.name)}`}
+                >
+                  <span className={`font-display text-base ${on ? "text-signal" : "text-paper group-hover:text-signal group-focus-visible:text-signal"}`}>
+                    {node.name}
+                  </span>
+                  <span className="hq-label text-smoke">{technologies.used(node.count)}</span>
+                </button>
+                {on && (
+                  <ul className="flex flex-wrap gap-2 pb-4" data-testid="tech-pieces">
+                    {node.pieces.map((slug) => {
+                      const piece = title(slug);
+                      return piece ? (
+                        <li key={slug} className="border border-line px-2 py-1 text-xs text-ash">
+                          {piece.title} <span className="text-smoke">· {floors[piece.floor].name}</span>
+                        </li>
+                      ) : null;
+                    })}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </PanelShell>
+  );
+}
+
 function ExhibitPanel({ target }: { target: Interactable }) {
   const { exhibit, floors, walls } = useDictionary();
   const locale = useLocale();
+  // The message starts with who is writing, if they said: it goes nowhere unless they send it.
+  const visitor = useSettings((state) => state.visitorName).trim();
   const work = findWork(target);
   if (!work || !isFloorId(target.place)) return null;
+  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(exhibit.message(visitor, work.title))}`;
+  // In the sketch room a piece is a sheet of work in progress, in the Lab an experiment: neither is a case made to sell.
+  if (target.place === "sketches" || target.place === "lab") return <SketchSheet work={work} index={target.index} whatsapp={whatsapp} room={target.place} />;
 
-  const concept = target.place === "sketches";
+  // A fan's or an independent concept about somebody else's brand says so, wherever it hangs.
+  const concept = work.unofficial;
   const about = concept
     ? walls.concept
     : work.client === true
@@ -136,13 +474,92 @@ function ExhibitPanel({ target }: { target: Interactable }) {
           {about}
           {work.year ? ` · ${work.year}` : ""}
         </p>
+        {/* What the light site says the piece is: delivered, a proposal, a demo, a study. */}
+        {work.status && (
+          <p className="hq-label mt-2 text-smoke" data-testid="exhibit-status">
+            {work.status[locale]}
+          </p>
+        )}
         <p className="mt-3 text-base text-paper">{work.tagline[locale]}</p>
+        {work.metric && (
+          <p className="mt-3 font-mono text-sm text-signal" data-testid="exhibit-metric">
+            {work.metric[locale]}
+          </p>
+        )}
         {concept && <p className="mt-4 border-l border-signal-deep pl-4 text-sm text-ash">{exhibit.concept}</p>}
+        {work.note && (
+          <p className="mt-4 border-l border-signal-deep pl-4 text-sm text-ash" data-testid="exhibit-note">
+            {work.note[locale]}
+          </p>
+        )}
+        {/* A piece the light site has no page for: what its repository says of it, and no more. */}
+        {work.summary && (
+          <p className="mt-4 text-sm leading-relaxed text-ash" data-testid="exhibit-summary">
+            {work.summary[locale]}
+          </p>
+        )}
 
-        <h3 className="hq-label mt-7 text-smoke">{exhibit.problem}</h3>
-        <p className="mt-3 text-sm leading-relaxed text-ash">{work.problem[locale]}</p>
-        <h3 className="hq-label mt-6 text-smoke">{exhibit.result}</h3>
-        <p className="mt-3 text-sm leading-relaxed text-ash">{work.result[locale]}</p>
+        {/* What the room is for comes before the reading: somebody who likes a piece asks for one of their own. */}
+        <div className="mt-7 flex flex-col items-start gap-4">
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-action" data-autofocus="" data-testid="exhibit-quote">
+            {exhibit.quote} <span aria-hidden="true">↗</span>
+          </a>
+          {work.live && (
+            <a href={work.live} target="_blank" rel="noopener noreferrer" className="hq-action" data-testid="exhibit-live">
+              {exhibit.visit} <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </div>
+        <div className="mt-5">
+          <Seals />
+        </div>
+
+        {work.devices && <Devices devices={work.devices} title={work.title} />}
+
+        {work.problem && (
+          <>
+            <h3 className="hq-label mt-8 text-smoke">{exhibit.problem}</h3>
+            <p className="mt-3 text-sm leading-relaxed text-ash">{work.problem[locale]}</p>
+          </>
+        )}
+        {work.result && (
+          <>
+            <h3 className="hq-label mt-6 text-smoke">{exhibit.result}</h3>
+            <p className="mt-3 text-sm leading-relaxed text-ash">{work.result[locale]}</p>
+          </>
+        )}
+
+        {work.highlights.length > 0 && (
+          <>
+            <h3 className="hq-label mt-6 text-smoke">{CASE_LABELS.built[locale]}</h3>
+            <ul className="mt-3 border-t border-line" data-testid="exhibit-highlights">
+              {work.highlights.map((item) => (
+                <li key={item.label.en} className="border-b border-line py-3">
+                  <p className="font-display text-sm font-semibold tracking-tight text-paper">{item.label[locale]}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ash">{item.detail[locale]}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {work.gallery.length > 0 && (
+          <>
+            <h3 className="hq-label mt-6 text-smoke">{CASE_LABELS.more[locale]}</h3>
+            <ul className="mt-3 space-y-5" data-testid="exhibit-gallery">
+              {work.gallery.map((shot) => (
+                <li key={shot.image}>
+                  <figure>
+                    {/* Fetched when it is scrolled to: the wall's own picture is the only one a panel waits for. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={shot.image} alt="" width={960} height={600} className="block h-auto w-full border border-line" loading="lazy" />
+                    <figcaption className="mt-2 text-xs leading-relaxed text-smoke">{shot.alt[locale]}</figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
         <h3 className="hq-label mt-6 text-smoke">{exhibit.stack}</h3>
         <ul className="mt-3 flex flex-wrap gap-2">
@@ -153,23 +570,97 @@ function ExhibitPanel({ target }: { target: Interactable }) {
           ))}
         </ul>
 
-        <div className="mt-8 flex flex-col items-start gap-4 pb-2">
-          {work.live && (
-            <a href={work.live} target="_blank" rel="noopener noreferrer" className="hq-action" data-autofocus="" data-testid="exhibit-live">
-              {exhibit.visit} <span aria-hidden="true">↗</span>
+        <div className="mt-8 flex flex-col items-start gap-1 pb-2">
+          {work.page && (
+            <a
+              href={`${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hq-label hq-link inline-flex min-h-11 items-center"
+              data-testid="exhibit-case"
+            >
+              {exhibit.caseStudy} ↗
             </a>
           )}
-          <a
-            href={`${SITE.classicUrl}${PREFIX[locale]}/work/${work.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hq-label hq-link inline-flex min-h-11 items-center"
-            data-testid="exhibit-case"
-          >
-            {exhibit.caseStudy} ↗
+          {/* And again for whoever read to the end. */}
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="exhibit-quote-end">
+            {exhibit.quote} ↗
           </a>
         </div>
       </div>
+    </PanelShell>
+  );
+}
+
+/**
+ * The counter of the Projects floor: asking for a quote, and how a project then goes. Every
+ * sentence about the work itself is the light site's (its headline, the line it puts where
+ * somebody decides, the guarantees it lists there, its steps, what it answers about the quote
+ * and the payment, who is being hired); the counter adds a way to WhatsApp and to e-mail.
+ */
+function QuotePanel() {
+  const { quote, contact, floors, lounge } = useDictionary();
+  const locale = useLocale();
+  const visitor = useSettings((state) => state.visitorName).trim();
+  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(visitor))}`;
+  const answers = [
+    { id: "budget", asked: lounge.questions.budget, said: OFFICE.answers.budget },
+    { id: "payment", asked: lounge.questions.payment, said: OFFICE.answers.payment },
+  ] as const;
+
+  return (
+    <PanelShell label={floors.projects.name} title={quote.title} testId="quote-panel">
+      {OFFICE.headline && (
+        <p className="font-display text-lg font-semibold leading-snug tracking-tight text-paper" data-testid="quote-headline">
+          {OFFICE.headline[locale]}
+        </p>
+      )}
+      {/* The light site's own line where somebody decides: his, in the first person. */}
+      <p className="mt-4 text-base leading-relaxed text-ash" data-testid="quote-lead">
+        {OFFICE.call.sub[locale]}
+      </p>
+
+      <div className="mt-7 flex flex-col items-start gap-3">
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-action" data-autofocus="" data-testid="quote-whatsapp">
+          {lounge.quote} <span aria-hidden="true">↗</span>
+        </a>
+        <a href={`mailto:${OFFICE.email}`} className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="quote-email">
+          {contact.email} · {OFFICE.email}
+        </a>
+      </div>
+      <div className="mt-4">
+        <Seals />
+      </div>
+
+      <h3 className="hq-label mt-8 text-smoke">{quote.process}</h3>
+      <ol className="mt-4 space-y-4" data-testid="quote-process">
+        {OFFICE.process.map((step) => (
+          <li key={step.n} className="grid grid-cols-[2.25rem_1fr] gap-x-2">
+            <span className="hq-label pt-1 text-signal">{step.n}</span>
+            <span>
+              <span className="block font-display text-base font-semibold text-paper">{step.title[locale]}</span>
+              <span className="mt-1 block text-sm leading-relaxed text-ash">{step.description[locale]}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {answers.map(({ id, asked, said }) =>
+        said ? (
+          <div key={id} data-testid={`quote-${id}`}>
+            <h3 className="hq-label mt-8 text-smoke">{asked}</h3>
+            <p className="mt-3 text-sm leading-relaxed text-ash">{said[locale]}</p>
+          </div>
+        ) : null,
+      )}
+
+      {/* Who they would be hiring. */}
+      <div data-testid="quote-about">
+        <h3 className="hq-label mt-8 text-smoke">{OFFICE.about.title[locale]}</h3>
+        <p className="mt-3 text-sm leading-relaxed text-ash">{OFFICE.about.body[locale]}</p>
+      </div>
+
+      <p className="mt-8 border-l border-signal-deep pb-1 pl-4 text-sm leading-relaxed text-ash">{quote.office}</p>
     </PanelShell>
   );
 }

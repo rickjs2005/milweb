@@ -32,6 +32,11 @@
       0.212,
       0.2
     ],
+    "rug": [
+      0.36,
+      0.345,
+      0.32
+    ],
     "asphalt": [
       0.03,
       0.03,
@@ -74,115 +79,115 @@
     "projects": {
       "level": 60,
       "model": {
-        "url": "/models/environments/floor-projects.glb?v=41282473f1",
-        "bytes": 17232,
-        "triangles": 254,
-        "primitives": 9
+        "url": "/models/environments/floor-projects.glb?v=c9c9c222bd",
+        "bytes": 25464,
+        "triangles": 614,
+        "primitives": 10
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-projects-lightmap.exr?v=9b3daa5025",
-          "bytes": 696372,
+          "url": "/models/environments/floor-projects-lightmap.exr?v=69110c4f6f",
+          "bytes": 885985,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-projects-lightmap-half.exr?v=ea1bfca711",
-          "bytes": 258990,
+          "url": "/models/environments/floor-projects-lightmap-half.exr?v=fc76bc7d80",
+          "bytes": 344376,
           "size": 512
         },
-        "texelsPerMetre": 33.37,
+        "texelsPerMetre": 24.82,
         "samples": 192
       }
     },
     "media": {
       "level": 72,
       "model": {
-        "url": "/models/environments/floor-media.glb?v=e9ec4a6e1b",
-        "bytes": 15396,
-        "triangles": 240,
-        "primitives": 8
+        "url": "/models/environments/floor-media.glb?v=c75da20a93",
+        "bytes": 26412,
+        "triangles": 642,
+        "primitives": 10
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-media-lightmap.exr?v=87d3e96203",
-          "bytes": 571778,
+          "url": "/models/environments/floor-media-lightmap.exr?v=f17e1c43e3",
+          "bytes": 668369,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-media-lightmap-half.exr?v=3f524eb3f2",
-          "bytes": 217387,
+          "url": "/models/environments/floor-media-lightmap-half.exr?v=18aeda89eb",
+          "bytes": 258409,
           "size": 512
         },
-        "texelsPerMetre": 30.79,
+        "texelsPerMetre": 28.04,
         "samples": 192
       }
     },
     "sketches": {
       "level": 84,
       "model": {
-        "url": "/models/environments/floor-sketches.glb?v=48c793ab90",
-        "bytes": 17960,
-        "triangles": 256,
+        "url": "/models/environments/floor-sketches.glb?v=3eff1d6078",
+        "bytes": 19376,
+        "triangles": 316,
         "primitives": 10
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-sketches-lightmap.exr?v=b1b48b18ef",
-          "bytes": 681697,
+          "url": "/models/environments/floor-sketches-lightmap.exr?v=6afb7fdac1",
+          "bytes": 675528,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-sketches-lightmap-half.exr?v=fd322d0daf",
-          "bytes": 253340,
+          "url": "/models/environments/floor-sketches-lightmap-half.exr?v=f6a4e71850",
+          "bytes": 257391,
           "size": 512
         },
-        "texelsPerMetre": 33.33,
+        "texelsPerMetre": 30.53,
         "samples": 192
       }
     },
     "lab": {
       "level": 96,
       "model": {
-        "url": "/models/environments/floor-lab.glb?v=a4f720d5ca",
-        "bytes": 16576,
-        "triangles": 248,
-        "primitives": 9
+        "url": "/models/environments/floor-lab.glb?v=bed5e22288",
+        "bytes": 39372,
+        "triangles": 1332,
+        "primitives": 10
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-lab-lightmap.exr?v=c8bb08b459",
-          "bytes": 596404,
+          "url": "/models/environments/floor-lab-lightmap.exr?v=33b5489177",
+          "bytes": 879834,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-lab-lightmap-half.exr?v=cb8f06fc52",
-          "bytes": 225184,
+          "url": "/models/environments/floor-lab-lightmap-half.exr?v=e6fedb7d9c",
+          "bytes": 337147,
           "size": 512
         },
-        "texelsPerMetre": 32.52,
+        "texelsPerMetre": 26.14,
         "samples": 192
       }
     },
     "office": {
       "level": 108,
       "model": {
-        "url": "/models/environments/floor-office.glb?v=b0e6bed3c3",
-        "bytes": 64760,
-        "triangles": 2446,
+        "url": "/models/environments/floor-office.glb?v=c71d479864",
+        "bytes": 61124,
+        "triangles": 2224,
         "primitives": 13
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-office-lightmap.exr?v=be2f77ae7a",
-          "bytes": 1088433,
+          "url": "/models/environments/floor-office-lightmap.exr?v=f3993e3550",
+          "bytes": 1101035,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-office-lightmap-half.exr?v=b273df2af8",
-          "bytes": 406062,
+          "url": "/models/environments/floor-office-lightmap-half.exr?v=c2e24d10e4",
+          "bytes": 417443,
           "size": 512
         },
-        "texelsPerMetre": 28.08,
+        "texelsPerMetre": 28.06,
         "samples": 192
       }
     }

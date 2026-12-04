@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { HOST, RECEPTIONIST } from "@/data/characters";
-import { clipBySlug } from "@/data/portfolio";
 import { isNetworkId, socialUrl } from "@/data/social";
 import { playerInput } from "@/game/input/InputState";
 import type { Interactable } from "@/game/interaction/interactables";
-import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { useDictionary } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
@@ -107,12 +106,9 @@ function SocialCard({ target, keyed, touch }: { target: Interactable; keyed: boo
 export function InteractPrompt({ touch }: { touch: boolean }) {
   const target = useInteraction((state) => state.target);
   const pointed = useInteraction((state) => state.pointed);
-  const film = useInteraction((state) => state.film);
   const open = useInteraction((state) => state.panel !== null);
-  const { interact, film: filmWords } = useDictionary();
-  const locale = useLocale();
+  const { interact } = useDictionary();
 
-  const playing = film ? clipBySlug(film) : undefined;
   // A thing that leads to a network has a card of its own, in place of the one-line prompt:
   // the one pointed at, and the one within reach (they are the same thing, most of the time).
   // The key is for what is within reach first.
@@ -122,11 +118,7 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
     (card, index, all): card is Interactable => card !== null && all.findIndex((other) => other?.slug === card.slug) === index,
   );
   const keyed = target ?? pointed;
-  const label = target
-    ? target.kind === "clip" && target.slug === film
-      ? interact.stopFilm
-      : interact.prompts[target.kind]
-    : null;
+  const label = target ? interact.prompts[target.kind] : null;
 
   return (
     <div
@@ -134,11 +126,6 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
       aria-live="polite"
     >
       {!open && <Hello />}
-      {playing && !open && (
-        <p className="hq-label hq-over-scene text-ash" data-testid="film-caption" data-film={playing.slug}>
-          {filmWords.playing(playing.title[locale])}
-        </p>
-      )}
       {!open &&
         cards.map((card) => (
           <SocialCard key={card.slug} target={card} keyed={keyed?.kind === "social" && keyed.slug === card.slug} touch={touch} />

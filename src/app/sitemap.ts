@@ -10,7 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const base = SITE.url;
   if (!base) return [];
   const address = (locale: (typeof LOCALES)[number]) => `${base}${PREFIX[locale] || "/"}`;
-  const languages = Object.fromEntries(LOCALES.map((locale) => [HTML_LANG[locale], address(locale)]));
+  const languages = { ...Object.fromEntries(LOCALES.map((locale) => [HTML_LANG[locale], address(locale)])), "x-default": address("pt") };
   return LOCALES.map((locale) => ({
     url: address(locale),
     changeFrequency: "monthly",
