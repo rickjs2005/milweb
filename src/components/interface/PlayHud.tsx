@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CornerMenu } from "@/components/interface/CornerMenu";
+import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
+import { InteractPrompt } from "@/components/interface/play/InteractPrompt";
+import { MusicToggle } from "@/components/interface/MusicToggle";
+import { SoundToggle } from "@/components/interface/SoundToggle";
+import { audio } from "@/game/audio/AudioEngine";
+import { Panels } from "@/components/interface/play/Panels";
+import { TravelOverlay } from "@/components/interface/play/TravelOverlay";
+import { TouchControls } from "@/components/interface/TouchControls";
+import { Wordmark } from "@/components/ui/Wordmark";
+import { characterById } from "@/data/characters";
+import { OPEN_NETWORKS, socialUrl } from "@/data/social";
+import { curtain, dipSeconds } from "@/game/camera/curtain";
+import { CHARACTER_ASSETS } from "@/game/characters/contract";
+import { bindKeyboard, bindPointerLook, bindPointing, type PointerLook } from "@/game/input/bindings";
+import { playerInput } from "@/game/input/InputState";
+import { openSocial } from "@/game/interaction/open";
+import { pointing } from "@/game/interaction/pointing";
+import { playerLink } from "@/game/player/link";
+import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
+import { useDictionary } from "@/i18n/LocaleProvider";
+import type { ControlId, TouchControlId } from "@/i18n/types";
+import { useExperience } from "@/store/experience";
+import { useInteraction } from "@/store/interaction";
+import { useSettings } from "@/store/settings";
+import { useWorld } from "@/store/world";
+import { openTextIndex } from "@/lib/text-index";
+
+// What the guide explains, in the order it is shown. The words are the dictionary's.
+const KEYBOARD_GUIDE: readonly ControlId[] = ["move", "run", "look", "zoom", "use", "sound"];
+const TOUCH_GUIDE: readonly TouchControlId[] = ["move", "run", "look", "use"];
+/** The stops of the lifts, top floor first, as a cabin's buttons are. */
+const STOPS: readonly PlaceId[] = [...PLACES].reverse();
+const two = (value: number) => String(value).padStart(2, "0");
+
+/** The game's interface: where you are, the menu, and how to move. Kept to the corners. */
+export function PlayHud({ surface }: { surface: React.RefObject<HTMLElement | null> }) {
+  const active = useExperience((state) => state.phase === "playing");
+  return active ? <PlayPanel surface={surface} /> : null;
+}
+
+function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }) {
+  const zone = useWorld((state) => state.zone);
+  const entranceOpen = useWorld((state) => state.entranceOpen);
+  const place = useWorld((state) => state.place);
+  const character = useSettings((state) => state.character);
+  const visitorName = useSettings((state) => state.visitorName).trim();
+  const touch = useExperience((state) => state.device?.coarsePointer ?? false);
+  const [guideVisible, setGuideVisible] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+  /** True while the scene holds the mouse: moving it turns the view, and there is no cursor. */
+  const [mouseHeld, setMouseHeld] = useState(false);
+  const panelOpen = useInteraction((state) => state.panel !== null);
+  // Which picture of its piece the screen the visitor stands at shows: for tests and tools.
+  const screen = useInteraction((state) => state.screen);
+  const core = useInteraction((state) => state.core);
+  const station = useInteraction((state) => state.station);
+  // The cinema of the media floor: what is on, whether it is held, its lights, the poster playing.
+  const film = useInteraction((state) => state.film);
+  const paused = useInteraction((state) => state.paused);
+  const lights = useInteraction((state) => state.lights);
+  const trailer = useInteraction((state) => state.trailer);
+  const look = useRef<PointerLook | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const { menu, controls, zones, lift, floors, social, contact, index } = useDictionary();
+  const riding = useWorld((state) => state.travel !== null);
+  const requestTravel = useWorld((state) => state.requestTravel);
+
+  const definition = characterById(character);
+  const provisional = CHARACTER_ASSETS[definition.model].provisional;
+  const guide: readonly (readonly [keys: string, action: string])[] = touch
+    ? TOUCH_GUIDE.map((id) => [controls.touch[id], controls.actions[id]])
+    : KEYBOARD_GUIDE.map((id) => [controls.keyboard[id], controls.actions[id]]);
+
+  // Input is live only while this panel is: no walking behind menus of other phases.
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const unbindKeys = bindKeyboard(playerInput);
+    // A press on a thing that a click uses is a click on that thing, not a hold of the mouse.
+    const pointer = bindPointerLook(playerInput, element, setMouseHeld, () => pointing.hovered !== null);
+    // What leads to Rick's networks opens here, inside the visitor's own click or key. A click
+    // on a thing opens that thing; the key (and a click with the mouse held) opens what is
+    // within reach, or else what is pointed at. Nothing opens over a panel.
+    const unbindPointing = bindPointing(element, (pointedAt) => {
+      const interaction = useInteraction.getState();
+      if (interaction.panel || useWorld.getState().travel) return;
+      const thing = pointedAt ?? interaction.target ?? interaction.pointed;
+      if (thing?.kind === "social") openSocial(thing, contact.message(useSettings.getState().visitorName.trim()));
+    });
+    look.current = pointer;
+    return () => {
+      look.current = null;
+      unbindKeys();
+      unbindPointing();
+      pointer.dispose();
+    };
+  }, [surface, contact]);
+
+  // A panel needs the cursor: the scene lends it the mouse, and takes it back when it closes.
+  useEffect(() => {
+    if (panelOpen) look.current?.pause();
+    else look.current?.resume();
+  }, [panelOpen]);
+
+  // A few times a second, publish where the player is: tests and tools read it from the DOM,
+  // and the first steps retire the controls guide.
+  useEffect(() => {
+    let movedFor = 0;
+    const timer = window.setInterval(() => {
+      const element = root.current;
+      if (!element) return;
+      const { position, speed, state, grounded, heading } = playerLink;
+      const { cameraYaw, cameraPitch, cameraDistance, cameraWanted } = playerLink;
+      element.dataset.position = `${position.x.toFixed(2)},${position.y.toFixed(2)},${position.z.toFixed(2)}`;
+      element.dataset.speed = speed.toFixed(2);
+      element.dataset.state = state;
+      element.dataset.grounded = String(grounded);
+      element.dataset.heading = heading.toFixed(2);
+      // yaw, pitch, distance from the character, distance asked for.
+      element.dataset.camera = [cameraYaw, cameraPitch, cameraDistance, cameraWanted].map((value) => value.toFixed(3)).join(",");
+      // What is being heard, whether the music is playing, and how many feet have landed since the page opened.
+      element.dataset.soundscape = audio.sceneKey;
+      element.dataset.music = audio.musicPlaying ? "playing" : "silent";
+      element.dataset.steps = String(audio.steps);
+      movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
+      if (movedFor > 2.4) setGuideVisible(false);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const changeCharacter = () => {
+    if (leaving) return;
+    setLeaving(true);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    curtain.dip(() => useExperience.getState().changeCharacter(), dipSeconds(reduced));
+  };
+
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-linear-to-b from-ink/60 to-transparent" data-scrim />
+
+      <div
+        ref={root}
+        className="hq-over-scene pointer-events-none absolute inset-0 z-20 flex flex-col justify-between px-6 py-7 sm:px-10 sm:py-9"
+        data-testid="play-hud"
+        data-zone={zone ?? undefined}
+        data-place={place}
+        data-doors={entranceOpen ? "open" : "closed"}
+        data-character={character}
+        data-screen={screen}
+        data-core={core}
+        data-station={station}
+        data-film={film ?? ""}
+        data-paused={paused}
+        data-lights={lights}
+        data-trailer={trailer ?? ""}
+      >
+        <header className="flex items-start justify-between gap-6">
+          <div>
+            <Wordmark />
+            <p className="hq-label mt-3 flex items-center gap-2 text-paper" aria-live="polite">
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 bg-signal" />
+              <span data-testid="zone-label">{zone ? zones[zone] : "—"}</span>
+            </p>
+          </div>
+
+          <div className="pointer-events-auto -mt-3">
+            <CornerMenu label={menu.open} testId="menu">
+              {(close) => (
+                <>
+                  <p className="hq-label text-smoke">{menu.character}</p>
+                  <p className="mt-3 text-paper" data-testid="menu-visitor">
+                    {visitorName ? menu.visitor(visitorName, definition.name) : definition.name}
+                  </p>
+                  {provisional && <p className="mt-1 text-xs leading-relaxed text-smoke">{menu.provisional}</p>}
+                  <button
+                    type="button"
+                    className="hq-label hq-link mt-2 inline-flex min-h-11 items-center"
+                    onClick={changeCharacter}
+                    disabled={leaving}
+                    data-testid="change-character"
+                  >
+                    {menu.change} →
+                  </button>
+
+                  <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{menu.controls}</p>
+                  <dl className="mt-3 space-y-2 text-sm">
+                    {guide.map(([keys, action]) => (
+                      <div key={keys} className="flex items-baseline justify-between gap-4">
+                        <dt className="font-mono text-xs text-paper">{keys}</dt>
+                        <dd className="text-ash">{action}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  {/* The lift, for whoever would rather not walk to it: every stop, from anywhere. */}
+                  <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{menu.floors}</p>
+                  <ul className="mt-2" data-testid="directory">
+                    {STOPS.map((stop) => (
+                      <li key={stop}>
+                        <button
+                          type="button"
+                          className="hq-link flex min-h-10 w-full items-baseline gap-3 text-left text-sm disabled:text-smoke"
+                          onClick={() => {
+                            close();
+                            requestTravel(stop, 0);
+                          }}
+                          disabled={stop === place || riding}
+                          aria-current={stop === place ? "location" : undefined}
+                          data-testid={`go-${stop}`}
+                        >
+                          <span className="w-6 shrink-0 font-mono text-xs text-signal" aria-hidden="true">
+                            {stop === "ground" ? lift.groundMark : two(levelNumber(stop))}
+                          </span>
+                          <span>{stop === "ground" ? lift.ground : floors[stop].name}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Rick's networks, for whoever would rather not look for the things that
+                      lead to them: the same addresses, as plain links. */}
+                  <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{menu.networks}</p>
+                  <ul className="mt-2" data-testid="networks">
+                    {OPEN_NETWORKS.map((id) => (
+                      <li key={id}>
+                        <a
+                          href={socialUrl(id, contact.message(visitorName)) ?? undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hq-link flex min-h-10 w-full items-baseline gap-3 text-left text-sm"
+                          data-testid={`network-${id}`}
+                        >
+                          <span className="w-6 shrink-0 font-mono text-xs text-signal" aria-hidden="true">
+                            ↗
+                          </span>
+                          <span>
+                            {social.networks[id].name}
+                            <span className="sr-only"> ({social.newTab})</span>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-4 border-t border-line pt-3">
+                    <SoundToggle />
+                    <MusicToggle />
+                  </div>
+
+                  {/* The whole building as a page of text, over the scene. */}
+                  <div className="border-t border-line pt-1 pb-2">
+                    <button
+                      type="button"
+                      className="hq-label hq-link inline-flex min-h-11 items-center"
+                      onClick={() => {
+                        close();
+                        openTextIndex();
+                      }}
+                      data-testid="menu-index"
+                    >
+                      {index.open}
+                    </button>
+                  </div>
+
+                  <div className="border-t border-line pt-5">
+                    <GraphicsOptions />
+                  </div>
+                </>
+              )}
+            </CornerMenu>
+          </div>
+        </header>
+
+        {/* With a stick on screen the guide stands beside it (the stick owns the bottom-left
+            corner: 8 rem across, plus a gap), as a column when the screen is narrow. */}
+        <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : "flex flex-col items-center gap-3"}>
+          {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
+              (the view and the character then turn with it), Esc gives the cursor back. */}
+          {!touch && (
+            <p className="hq-label text-ash" aria-live="polite" data-testid="pointer-hint" data-pointer={mouseHeld ? "held" : "free"}>
+              {mouseHeld ? controls.pointer.held : controls.pointer.free}
+            </p>
+          )}
+          <ul
+            className={`flex flex-wrap gap-x-6 gap-y-2 text-xs text-ash transition-opacity duration-700 ${
+              touch ? "justify-start" : "justify-center"
+            } ${guideVisible ? "opacity-100" : "opacity-0"}`}
+            aria-hidden={!guideVisible}
+            data-testid="controls-guide"
+            data-visible={guideVisible}
+          >
+            {guide.map(([keys, action]) => (
+              <li key={keys} className="flex items-baseline gap-2">
+                <span className="border border-line-strong px-1.5 py-0.5 font-mono text-[0.6875rem] text-paper">{keys}</span>
+                <span>{action}</span>
+              </li>
+            ))}
+          </ul>
+        </footer>
+      </div>
+
+      <InteractPrompt touch={touch} />
+      <TravelOverlay />
+      {touch && <TouchControls />}
+      <Panels />
+    </>
+  );
+}

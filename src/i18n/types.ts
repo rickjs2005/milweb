@@ -1,109 +1,452 @@
+import type { CharacterId } from "@/data/characters";
+import type { LoungeQuestion } from "@/data/lounge";
+import type { NetworkId } from "@/data/social";
+import type { ShotId } from "@/game/camera/shots";
+import type { InteractionKind } from "@/game/interaction/interactables";
+import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
+import type { SentenceId } from "@/game/world/lobby/sentences";
+import type { BayId, FloorId } from "@/game/world/places";
+import type { ZoneId } from "@/game/world/zones";
+import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
+
+/** What the controls guide explains. Zooming and the sound's key exist with a keyboard and a mouse only. */
+export type ControlId = "move" | "run" | "look" | "zoom" | "use" | "sound";
+export type TouchControlId = Exclude<ControlId, "zoom" | "sound">;
+
 /**
- * Contrato do dicionário de interface. Os três idiomas implementam o MESMO
- * tipo — chave faltando ou sobrando é erro de TypeScript (e de build).
+ * Every word the interface says, per language. A new text is a key here first: the type makes
+ * the three dictionaries fail to compile until all of them have it.
+ *
+ * The game never writes a sentence. It hands the interface an id or a code (a zone, a shot, a
+ * character, a quality tier, an error code) and the sentence is looked up here by that id: the
+ * groups keyed by those ids are `Record`s over the game's own types, so a new id is a compile
+ * error in the dictionaries until it has its words in the three languages.
  */
-export type Dictionary = {
-  meta: { langName: string; selectLanguage: string; siteTitle: string; siteDescription: string };
-  nav: { work: string; lab: string; studio: string; services: string; contact: string; profile: string; menu: string; close: string; primary: string };
-  /** Leituras reais do dispositivo mostradas pela HUD do MilWeb System no nó raiz. */
-  system: { fine: string; coarse: string; reduce: string; sound: string };
-  boot: { tagline: string; origin: string; lines: [string, string, string, string]; skip: string; compile: string };
-  hero: {
-    headline: [string, string];
-    /** Qual glifo da manchete vira o globo: índice da linha e do caractere DENTRO dela.
-     *  Sempre o "O" que fecha a palavra do mundo — perto do FIM da linha, para o
-     *  globo nascer ali e migrar pouco: PT "O MUNDO." (1,6) · EN "THE WORLD." (1,5)
-     *  · ES "EL MUNDO." (1,7). É dado de idioma, não de layout. */
-    orb: [number, number];
-    stages: [string, string, string, string, string, string];
-    support: [string, string, string];
-    inspect: string; scroll: string; sub: string; cta: string;
-  };
-  inspect: { title: string; dev: string };
-  work: {
-    eyebrow: string;
+export interface Dictionary {
+  loading: {
+    /** The small technical tag under the wordmark. */
+    tag: string;
+    languages: string;
+    loading: string;
+    ready: string;
+    preparing: string;
+    downloading: (received: string, total: string) => string;
+    raising: string;
+    compiling: string;
+    reflecting: string;
+    done: string;
     enter: string;
-    all: string;
-    clientWork: string;
-    labels: { kavita: [string, string, string]; terral: [string, string, string]; vertex: [string, string, string, string, string]; aurex: [string, string, string]; inkvision: [string, string, string]; logistics: [string, string] };
-    /** As sete etapas da jornada do Logistics Demo (nome · modal), na ordem do percurso. */
-    stages: { logistics: [string, string, string, string, string, string, string] };
+    /** Accessible name of the progress bar. */
+    progress: string;
+    /** Said when the browser is drawing without the graphics card, with the way to the text version. */
+    slow: string;
   };
-  displayType: { "CLIENT WORK": string; "SCROLL EXPERIENCE": string; "WEBGL EXPERIENCE": string; "INTERACTIVE COMMERCE": string; "DIGITAL PRODUCT": string; "CREATIVE DEVELOPMENT": string; EXPERIMENTAL: string };
-  capabilities: { eyebrow: string; items: [string, string, string, string, string]; react: { depth: string; structure: string; perspective: string; type: string; grid: string } };
-  lab: { eyebrow: string; title: string; enter: string; tech: string; pageTitle: [string, string]; experiments: string };
-  brk: { title: [string, string]; trigger: string; headline: [string, string]; sub: string; rebuild: string; pieces: [string, string, string, string, string] };
-  human: { headline: [string, string, string]; tail: string };
-  builtWith: { eyebrow: string; big: [string, string, string, string] };
-  contact: { headline: [string, string]; cta: string; ctaWord: string; email: string; label: string };
-  archive: { label: string; title: [string, string]; filters: { all: string; client: string; demo: string; tourism: string; experiment: string; scroll: string; webgl: string; product: string }; columns: { index: string; project: string; type: string; year: string; studio: string } };
-  caseUi: {
-    project: string; idea: string; experience: string; hood: string; details: string; result: string; screens: string; next: string;
-    client: string; studio: string; type: string; year: string; status: string; live: string; visit: string; code: string; builtWith: string; allWork: string; expand: string; similar: string; screen: string;
-    heroAlt: string; day: string; scrollReverse: string; hold: string; holding: string; held: string; again: string; heldMessage: string; explode: string;
-    parts: [string, string, string, string, string, string, string, string, string, string];
+  noscript: { text: string };
+  meta: { title: string; description: string };
+
+  /** How the place signs every screen after the loading. */
+  brand: {
+    /** The word beside "MilWeb" in the wordmark. */
+    place: string;
+    /** The small technical tag in a corner. */
+    tag: string;
   };
-  pages: { studio: string; services: string; contact: string; diagnostic: string; diagnosticSteps: string; serviceContact: string; serviceIncluded: string; serviceHow: string; whatsapp: string };
-  errors: { notFound: [string, string]; broke: [string, string]; err404: string; err500: string };
-  sound: { label: string; on: string; off: string };
-  experiments: {
-    eyebrow: string;
-    intro: string;
+
+  /** The 3D picture itself. */
+  scene: {
+    /** Accessible name of the canvas. */
+    label: string;
+  };
+
+  /** Choosing who walks in. */
+  select: {
+    /** Which build this is; `stageName` joins it where there is room. */
+    stage: string;
+    stageName: string;
+    title: string;
+    start: string;
+    tour: string;
+    /** Shown while anybody on the roster is a stand-in. */
+    provisional: string;
+    /** The field for what the visitor wants to be called: optional, and it stays in the browser. */
+    name: { label: string; placeholder: string; hint: string };
+  };
+
+  /** The line under each name on the selection screen. The names are not translated. */
+  characters: Record<CharacterId, { line: string }>;
+
+  /** Where the visitor is standing, in the corner of the game. */
+  zones: Record<ZoneId, string>;
+
+  /** The game's menu. */
+  menu: {
+    /** The corner button that opens it. */
+    open: string;
+    character: string;
+    /** Under the name, while that model is a stand-in. */
+    provisional: string;
+    change: string;
+    controls: string;
+    /** Over the list of stops: the lift, for whoever would rather not walk to it. */
+    floors: string;
+    /** Over the list of Rick's networks: the same links the things of the office lead to. */
+    networks: string;
+    /** Who is walking about, when they said what to be called: their name, and who they chose to be. */
+    visitor: (name: string, character: string) => string;
+  };
+
+  /** How to move: what to press or do, and what it does. */
+  controls: {
+    actions: Record<ControlId, string>;
+    keyboard: Record<ControlId, string>;
+    touch: Record<TouchControlId, string>;
+    /** Accessible name of the on-screen stick. */
+    stick: string;
+    /** Whose the mouse is: how to give it to the scene, and how to get the cursor back. */
+    pointer: { free: string; held: string };
+  };
+
+  graphics: {
+    /** The corner button that opens the options outside the game. */
+    open: string;
+    title: string;
+    options: Record<QualityPreference, { label: string; note: string }>;
+    /** A tier's name inside a sentence. */
+    tiers: Record<QualityTier, string>;
+    /** Beside "automatic": the tier the detection settled on. */
+    running: (tier: string) => string;
+    /** A tier forced by `?quality=` for this visit. */
+    override: (tier: string) => string;
+    /** The live frame rate (null until it has been measured) and pixel ratio. */
+    stats: (fps: number | null, pixelRatio: string) => string;
+  };
+
+  /** The composed views of the building. */
+  tour: {
+    title: string;
+    back: string;
+    /** Accessible name of the pair of arrows. */
+    views: string;
+    previous: string;
+    next: string;
+  };
+
+  /** The name of each view and the line under it. */
+  shots: Record<ShotId, { title: string; note: string }>;
+
+  /** The recoverable failure screen. */
+  error: {
+    label: string;
+    headline: Record<ExperienceErrorKind, string>;
+    /** The sentence for each error code. The technical detail under it is never translated. */
+    reason: Record<ExperienceErrorCode, string>;
+    retry: string;
+  };
+
+  /** The page shown when the device cannot run WebGL 2. */
+  fallback: {
+    message: string;
+    open: string;
+    tip: string;
+  };
+
+  /** The 404. One route serves every address, so it speaks Portuguese first and the other two below. */
+  notFound: {
+    /** The page's <title>. */
+    title: string;
+    label: string;
+    message: string;
+    back: string;
+    /** Accessible name of the wordmark, which is a link to the entrance. */
+    home: string;
+    /** The line at the foot of the page. */
+    studio: string;
+  };
+
+  /** What the key does, for each kind of thing within reach. */
+  interact: {
+    /** The key, as it is written on a keyboard. */
+    key: string;
+    /** The button that stands in for the key on a touch screen. */
+    button: string;
+    prompts: Record<InteractionKind, string>;
     close: string;
-    running: string;
-    unsupported: string;
-    items: { id: "tear" | "gravity" | "time"; name: string; desc: string; hint: string }[];
-    /** Textos DENTRO do palco (canvas/DOM dos experimentos) — nada em inglês decorativo. */
-    stage: { under: string; title: string; surfaceLabel: string; surface: string; tension: string; idle: string; words: string[]; timeWords: [string, string, string, string, string] };
   };
-  footer: { email: string; year: string };
-  preferred: { eyebrow: string; title: [string, string]; cta: string; loading: string; retry: string; aria: string };
-  /** MilWeb OS — camada de apresentação em janelas (desktop) e tela inicial (celular). */
-  os: {
-    apps: { profile: string; projects: string; studio: string; lab: string; services: string; about: string; contact: string; settings: string; search: string };
-    regions: { desktop: string; icons: string; dock: string; topbar: string; windows: string; home: string; appGrid: string };
-    window: { minimize: string; maximize: string; restore: string; close: string; keys: string; resize: string; running: string; focused: string };
-    mobile: { back: string; home: string; open: string; apps: string; message: string };
-    /** App Sobre (só no telefone): rótulos dos fatos do fundador. */
-    about: { base: string; focus: string };
-    /** Assinatura do wallpaper: "MILWEB® · craft · origin" e o lema (h1 da raiz). */
-    sign: { craft: string; origin: string; motto: string };
-    /** Edição de Halloween (features/os/halloween): frase em linhas, controle de som e rótulo da cena. */
-    halloween: { motto: string[]; soundOn: string; soundOff: string; soundShort: string; volume: string; hint: string; hintTouch: string; badge: string };
-    projects: {
-      back: string; open: string; visit: string; code: string; stack: string; context: string; done: string; solutions: string; gallery: string; result: string;
-      similar: string; next: string; prev: string; client: string; demo: string; study: string; live: string; detail: string; idea: string; experience: string;
-      numbers: string; kind: string; year: string; status: string; of: string; count: string; empty: string; interactive: string;
-      /** Mural de cartazes (THE BOUNTY COLLECTION): faixa do cartaz, selo por tipo, navegação e dossiê. */
-      dossier: string; rank: string; collection: string; missions: string; wall: string; position: string; hint: string; swipe: string; viewAll: string; backToCollection: string;
-      tier: { wanted: string; most: string; special: string };
-      seal: { client: string; demo: string; experiment: string; webgl: string; product: string };
-    };
-    search: { title: string; placeholder: string; empty: string; hint: string; apps: string; projects: string; services: string; open: string };
-    settings: {
-      /** Tema: as duas identidades (Gojo claro, Obito escuro), o rótulo do interruptor da dock e o nome curto sob o ícone no telefone. */
-      theme: string; gojo: string; obito: string; themeSwitch: string; themeShort: string; motion: string; motionSystem: string; motionReduce: string; mode: string; modeOs: string; modeSimple: string;
-      language: string; sound: string; reset: string; about: string; saved: string;
-    };
-    simple: { title: string; toOs: string; skip: string; nav: string };
-    /** App Perfil: rótulos de seções, ações e estados (o conteúdo mora em data/profile.ts). */
-    profile: {
-      eyebrow: string; about: string; experience: string; skills: string; projects: string; education: string;
-      viewCv: string; downloadCv: string; contact: string; present: string; remote: string; independent: string; noDates: string;
-      problem: string; contribution: string; stack: string; decision: string; details: string; evidenceCode: string; evidenceReadme: string;
-      code: string; demo: string; caseLink: string; noDemo: string; status: { delivered: string; development: string; demo: string; live: string };
-      studioLink: string; projectsLink: string; opensNewTab: string;
-      showcase: string; tracks: string; more: string; readMore: string; readLess: string; sections: string; intro: string; projectsShort: string;
-      playDemo: string; pauseDemo: string; closeDemo: string; realCapture: string;
-    };
-    /** Tela de carregamento do OS: a frase enquanto a home se prepara e o rodapé (o segundo item do rodapé vem de sign.origin). */
-    boot: { preparing: string; studio: string };
-    contact: { channels: string; lead: string; whatsapp: string; email: string; linkedin: string; github: string };
-    /** Painéis das redes na área de trabalho: rótulo do grupo, microtexto por rede e a nota de nova aba. */
-    social: { label: string; linkedin: string; github: string; instagram: string; external: string };
-    lab: { films: string; experiments: string; watch: string; authorial: string; authorialLead: string; open: string };
-    services: { all: string; talk: string; audit: string; deliverables: string };
-    studio: { principles: string; process: string; founder: string };
-    time: string;
+
+  /** The floors the lifts go to: the name, and the line under it on the wall and on the panel. */
+  floors: Record<FloorId, { name: string; line: string }>;
+
+  /** The panel inside a cabin, and the ride. */
+  lift: {
+    title: string;
+    /** The lobby's own row on the panel. */
+    ground: string;
+    groundLine: string;
+    here: string;
+    /** "Floor 03": on the panel and over the name on each floor's wall. */
+    level: (number: string) => string;
+    /** The lobby's number. */
+    groundMark: string;
+    up: string;
+    down: string;
+    failed: string;
   };
-};
+
+  /** Words painted on the floors' walls. */
+  walls: {
+    /** Under a study nobody ordered. */
+    concept: string;
+    /** Under work that was ordered and delivered. */
+    client: string;
+    /** On the big screen of the media floor while nothing plays: what to do to see something. */
+    idle: string;
+    /** What a sheet of the sketch room is called, before its number: "Sketch 03". */
+    sketch: string;
+    /** What a piece of the Lab is called, before its number: "Experiment 03". */
+    experiment: string;
+    /** Over each bay of the gallery of projects: what hangs there, in a word or two. */
+    bays: Record<BayId, string>;
+  };
+
+  /** The sentence on the slab in the lobby, and the panel that says where it comes from. */
+  memorial: {
+    title: string;
+    quote: string;
+    /** As it was said, when `quote` is a translation; null when it is the original. */
+    original: string | null;
+    author: string;
+    source: string;
+    note: string;
+  };
+
+  /**
+   * The other sentences on the lobby's walls, each as the memorial's is: real, with where and
+   * when it was said, and — where `quote` is a translation — what was actually said.
+   */
+  sentences: Record<SentenceId, { quote: string; original: string | null; author: string; source: string; note: string }>;
+
+  /**
+   * The desk in the lobby. Nobody's name is translated. `visitor` is what the visitor asked to
+   * be called, or "" when they did not say: each sentence has to read well both ways.
+   */
+  reception: {
+    title: string;
+    /** At the desk: the first thing the receptionist says. */
+    greeting: (name: string, visitor: string) => string;
+    /** From across the lobby, as she waves: one short line. */
+    hello: (name: string, visitor: string) => string;
+    directory: string;
+    way: string;
+  };
+
+  /** The panel of a piece of work. */
+  exhibit: {
+    problem: string;
+    result: string;
+    stack: string;
+    visit: string;
+    /** Said of every piece in the sketch room. */
+    concept: string;
+    client: (name: string) => string;
+    unnamedClient: string;
+    /** The way from a piece to a project of one's own: WhatsApp, with the piece named. */
+    quote: string;
+    /** What that message starts as: who writes, if they said, and the piece they saw. */
+    message: (visitor: string, title: string) => string;
+    /** One of a piece's screens, by its number: what the button that puts it on the wall is called. */
+    frame: (number: string) => string;
+    /** The piece as each kind of screen shows it: over the pictures, and the name of each device. */
+    devices: { title: string; desktop: string; tablet: string; phone: string };
+  };
+
+  /** The core of the Lab, and its panel: every technology the building's pieces were made with. */
+  technologies: {
+    title: string;
+    lead: string;
+    /** "38 projects · 34 technologies": under the core, and over the list. */
+    total: (pieces: number, techs: number) => string;
+    /** How many pieces use one: "in 12 projects". */
+    used: (count: number) => string;
+  };
+
+  /** The counter of the Projects floor, where a quote is asked for. */
+  quote: {
+    title: string;
+    /** Over the steps of a project. */
+    process: string;
+    /** Where the rest is answered: the office, at the top of the building. */
+    office: string;
+  };
+
+  /** The office: the desk, and how to reach Rick. */
+  contact: {
+    title: string;
+    lead: string;
+    whatsapp: string;
+    /** What the WhatsApp message starts with; `visitor` is their name, or "" when they did not say. */
+    message: (visitor: string) => string;
+    email: string;
+    linkedin: string;
+    github: string;
+    delivers: string;
+  };
+
+  /**
+   * The things that lead to Rick's networks. For each: its name (a brand's: not translated), what
+   * one does there in a few words, a line more, and what opening it is called.
+   */
+  social: {
+    networks: Record<NetworkId, { name: string; lead: string; line: string; action: string }>;
+    /** In place of the action, on a thing whose address is not known yet. */
+    soon: string;
+    /** For a screen reader, after the action: it leaves the building. */
+    newTab: string;
+  };
+
+  /** The office's host: the figure that stands for Rick. `visitor` is their name, or "". */
+  host: {
+    /** From across the room, as he waves: one short line. */
+    hello: (visitor: string) => string;
+  };
+
+  /**
+   * The conversation in the office's lounge. The questions are worded here; what is answered is
+   * data (src/data/lounge.ts), and is the light site's own words.
+   */
+  lounge: {
+    /** Over the title: where this is. */
+    label: string;
+    title: (host: string) => string;
+    /** While the host walks over and sits down. */
+    coming: (host: string) => string;
+    /** Over the list of questions. */
+    lead: string;
+    questions: Record<LoungeQuestion, string>;
+    /** Over a question that has been asked. */
+    asked: string;
+    back: string;
+    end: string;
+    /** The last step: asking for a quote, on WhatsApp. */
+    quote: string;
+  };
+
+  /** What the office says of Rick himself. */
+  office: {
+    /**
+     * A sentence of his, in the first person, on the steel of the shelving's alcove, over the
+     * tools he works with: what he is as a programmer. One short sentence, set as large as the
+     * steel lets it be.
+     */
+    statement: string;
+    /**
+     * On the wall of commits: whose year it is, how many contributions it had (`count` comes
+     * already written in the language's own way, and the sentence begins with it), the two
+     * ends of the scale of shades, and the day the picture was taken.
+     */
+    commits: {
+      label: string;
+      total: (count: string) => string;
+      less: string;
+      more: string;
+      asOf: (date: string) => string;
+    };
+  };
+
+  /** The building as a page of text (SiteIndex): what is read where the 3D is not seen. */
+  index: {
+    title: string;
+    intro: string;
+    /** The link to a film's own file. */
+    watch: string;
+    /** The building's name, as the page's one heading. */
+    name: string;
+    /** What Rick is to the studio. */
+    founder: string;
+    /** The questions asked before hiring, and his answers (the lounge's). */
+    questions: string;
+    /** The link that brings this page of text up over the scene, and the one that puts it away. */
+    open: string;
+    close: string;
+  };
+
+  /** The switch for the building's sound. */
+  sound: {
+    label: string;
+    on: string;
+    off: string;
+  };
+
+  /** The switch for the music alone, and the line that credits the recording. */
+  music: {
+    label: string;
+    on: string;
+    off: string;
+    /** Before the recording's title and author, e.g. "Music:". */
+    credit: string;
+  };
+
+  /** The Research Lab: its core's name (a name: the same in every language). */
+  lab: {
+    core: string;
+  };
+
+  /** The Media Studio: its main station's name, the channels' cards and panel, the skill's board and panel. */
+  studio: {
+    suite: string;
+    /** Each channel's shape and kind, on its card. */
+    channels: { youtube: string; instagram: string; tiktok: string };
+    /** What a channel without an address says instead of its handle. */
+    noAddress: string;
+    /** Over the room's films in a channel's shape, in its panel. */
+    inRoom: string;
+    open: (name: string) => string;
+    watch: string;
+    flow: string;
+    tools: string;
+    does: string;
+    install: string;
+    github: string;
+    licence: (licence: string) => string;
+  };
+
+  /** The stations of the building (the Research Lab's four, the Media Studio's two): each one's name — a name, the same in every language — and what it does. */
+  stations: Record<"development" | "intelligence" | "creative" | "systems" | "creator" | "technology", { name: string; line: string }>;
+
+  /** The cinema of the media floor: its boards, and the bar of whoever sits there watching. */
+  film: {
+    /** Which film is on, in a line. */
+    playing: (title: string) => string;
+    /** Over what is on, on the board and the bar: "Now showing". */
+    onNow: string;
+    /** What a frame is called, before its number. */
+    frame: string;
+    /** How many films the room has: "6 films". */
+    count: (films: number) => string;
+    previous: string;
+    next: string;
+    pause: string;
+    play: string;
+    /** Getting up: what ends the film. */
+    leave: string;
+    /** Said of a film that was made without sound. */
+    silent: string;
+    /** The bar that says how far into the film it is, and moves it. */
+    seek: string;
+    /** The parts of the programme, by name. */
+    sections: { code: string; milweb: string; sites: string; gojinho: string; music: string };
+    /** What the room is, on the board beside the screen at rest: a title, the words lit after it, a line under them. */
+    room: { title: string; highlight: string; sub: string };
+    /** Over the far board's timeline of the film on: "Timeline". */
+    timeline: string;
+    /** How many cuts the film has; a film without one is one take. */
+    cuts: (count: number) => string;
+    /** The button that opens the whole programme in the bar, and its list's name. */
+    programme: string;
+    /** Over the name of the skill the films are made with. */
+    skill: string;
+    /** The link to the skill's repository. */
+    skillLink: string;
+    /** The keys, in a line: arrows change the film, space holds it, Escape gets up. */
+    keys: string;
+  };
+}

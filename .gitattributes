@@ -1,0 +1,13 @@
+# One line ending everywhere: the build scripts and the patches written against these files expect it.
+* text=auto eol=lf
+*.glb binary
+*.exr binary
+*.bin binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.mp4 binary
+*.webm binary
+*.woff2 binary
+*.wav binary
+*.blend binary

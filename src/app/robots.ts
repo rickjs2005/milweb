@@ -1,13 +1,10 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/content";
+import { SITE } from "@/data/site";
 
+/** Everything may be read. The sitemap is named only once the site has an address to give. */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-    },
-    sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
+    rules: [{ userAgent: "*", allow: "/" }],
+    ...(SITE.url ? { sitemap: `${SITE.url}/sitemap.xml`, host: SITE.url } : {}),
   };
 }

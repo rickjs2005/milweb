@@ -1,24 +1,20 @@
-/** Idiomas do site. `pt` é o padrão e vive na raiz; `en` e `es` têm prefixo. */
+/**
+ * The languages of the headquarters. The same rules as milweb.com.br, so the two versions of
+ * the site behave as one: Portuguese lives at the root, English and Spanish have a prefix.
+ */
 export const LOCALES = ["pt", "en", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "pt";
 
-/** Prefixo público da URL por idioma ("" = raiz). */
+/** Public URL prefix per language ("" is the root). */
 export const PREFIX: Record<Locale, string> = { pt: "", en: "/en", es: "/es" };
 
-/** Valor de <html lang> e das tags hreflang. */
+/** Value of <html lang> and of hreflang (Spanish is Latin American, as on the site). */
 export const HTML_LANG: Record<Locale, string> = { pt: "pt-BR", en: "en", es: "es" };
-export const HREFLANG: Record<Locale, string> = HTML_LANG;
 
-/** og:locale por idioma (es_419 = espanhol latino-americano). */
-export const OG_LOCALE: Record<Locale, string> = { pt: "pt_BR", en: "en_US", es: "es_419" };
-
-/** Cookie da preferência manual de idioma (1 ano). */
+/** The manual language choice, shared with the light site (one year). */
 export const LOCALE_COOKIE = "milweb_locale";
 
-export function isLocale(v: string | undefined | null): v is Locale {
-  return v === "pt" || v === "en" || v === "es";
+export function isLocale(value: string | undefined | null): value is Locale {
+  return value === "pt" || value === "en" || value === "es";
 }
-
-/** Header interno que o middleware anexa ao request reescrito (lido pelo 404 global). */
-export const LOCALE_HEADER = "x-milweb-locale";

@@ -1,425 +1,257 @@
-@import "../styles/tokens.css";
-@import "../styles/home-experience.css";
-@import "../styles/system.css";
-@import "../styles/os.css";
-@import "../styles/os-mobile.css";
-@import "../styles/halloween.css";
+@import "tailwindcss";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+ * MilWeb Headquarters — design tokens.
+ * Warm graphite surfaces and ivory type, and one accent for what is active and nothing else (a
+ * tenth of the composition at most): international orange, #ff4f00, the colour aerospace paints
+ * what must be seen. Chosen by eye on the real loading screen. Tried and dropped on the way:
+ * matte gold on flat black, the site's neon green, any blue, and a champagne that was too quiet. No gradients, no glass, no rounded pills: hairlines and proportion carry it.
+ */
+@theme inline {
+  --font-display: var(--font-archivo), "Archivo", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-/* =====================================================================
-   BASE
-   ===================================================================== */
+  --color-ink: #100f0e;
+  --color-coal: #161514;
+  --color-graphite: #1e1c1a;
+  --color-paper: #ece7de;
+  --color-ash: #b0aaa0;
+  --color-smoke: #77716a;
+  --color-signal: #ff4f00;
+  --color-signal-deep: #9e3100;
+  --color-line: rgb(236 231 222 / 0.14);
+  --color-line-strong: rgb(236 231 222 / 0.28);
+  /* Errors keep a red of their own: the accent is not an alarm. */
+  --color-danger: #e0563a;
+
+  --ease-monument: cubic-bezier(0.22, 0.61, 0.21, 1);
+}
+
 @layer base {
   html {
-    scroll-padding-top: var(--nav-h);
-    background: rgb(var(--paper));
-    color-scheme: light;
-  }
-  :root[data-mode="dev"] {
+    background: var(--color-ink);
+    color: var(--color-paper);
     color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
   }
+
   body {
-    @apply bg-paper text-ink antialiased;
-    font-family: var(--font-display), system-ui, sans-serif;
-    font-size: var(--step-0);
+    font-family: var(--font-display);
+    font-size: 15px;
     line-height: 1.5;
-    font-feature-settings: "ss01", "cv11";
-    transition: background-color var(--dur-medium) var(--ease-smooth),
-      color var(--dur-medium) var(--ease-smooth);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  @media (pointer: coarse) {
-    html { scroll-behavior: smooth; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
-  h1, h2, h3, h4 {
-    font-family: var(--font-display), system-ui, sans-serif;
-    font-weight: 900;
-    font-variation-settings: "wdth" var(--wdth, 125), "wght" var(--wght, 900);
-    letter-spacing: -0.04em;
-    line-height: 0.9;
-  }
+
   ::selection {
-    background: rgb(var(--signal));
-    color: rgb(var(--signal-ink));
+    background: var(--color-signal);
+    color: var(--color-ink);
   }
-  :where(a, button, [role="button"], summary, input, textarea, select):focus-visible {
-    outline: 2px solid rgb(var(--signal));
-    outline-offset: 3px;
-  }
-  img, video { max-width: 100%; height: auto; }
-}
 
-/* =====================================================================
-   TYPOGRAPHY — poucos pesos, muito controle.
-   Display = Archivo 900 expandido (eixo wdth). Mono = JetBrains Mono.
-   ===================================================================== */
-@layer utilities {
-  .t-display {
-    font-family: var(--font-display), system-ui, sans-serif;
-    font-weight: 900;
-    font-stretch: 125%;
-    /* Eixos explícitos: WebKit não mapeia font-stretch/weight para wdth/wght
-       da variável de forma confiável. --wdth/--wght são animáveis (GSAP). */
-    font-variation-settings: "wdth" var(--wdth, 125), "wght" var(--wght, 900);
-    line-height: 0.86;
-    letter-spacing: -0.035em;
-    text-transform: uppercase;
-    text-wrap: balance;
+  :focus-visible {
+    outline: 1px solid var(--color-signal);
+    outline-offset: 4px;
   }
-  .t-display-xl { font-size: var(--step-6); }
-  /* Headline do Hero: no desktop cabe em ~8 das 12 colunas (as demais são do Milo);
-     no mobile cada palavra é uma linha e a maior palavra dita o tamanho. */
-  .t-fit-hero { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) * 1.03 / (var(--chars-m, 8) * 0.97))); }
-  @media (min-width: 768px) {
-    .t-fit-hero { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) * 0.7 / (var(--chars, 12) * 0.97))); }
-  }
-  /* Headline que cabe na linha em qualquer idioma: escala pelo número de
-     caracteres da linha mais longa (--chars), nunca acima do tamanho normal.
-     0.97em ≈ largura média do caractere em Archivo expandida 900 caixa alta. */
-  .t-fit { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) / (var(--chars, 12) * 0.97))); }
-  /* Só a partir de md — no mobile a linha pode quebrar, então mantém o tamanho normal. */
-  @media (min-width: 768px) {
-    .t-fit-md { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) / (var(--chars, 12) * 0.97))); }
-  }
-  .t-display-lg { font-size: var(--step-5); }
-  .t-display-md { font-size: var(--step-4); }
-  .t-display-sm { font-size: var(--step-3); }
-  .t-mono {
-    font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: var(--step--1);
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    line-height: 1.4;
-  }
-  .t-code {
-    font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: var(--step--1);
-    line-height: 1.5;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .t-body { font-size: var(--step-0); line-height: 1.55; }
-  .t-lead { font-size: var(--step-1); line-height: 1.35; letter-spacing: -0.01em; }
-  .tnum { font-variant-numeric: tabular-nums; }
 
-  /* Régua editorial de 1px na cor da tinta. */
-  .rule { border-top: 1px solid rgb(var(--ink)); }
-  .rule-soft { border-top: 1px solid rgb(var(--neutral)); }
-
-  /* Contêiner de página com margem fluida. */
-  .container-page {
-    width: 100%;
-    padding-left: var(--margin);
-    padding-right: var(--margin);
-  }
-  /* Grid 12 (desktop) / 8 (tablet) / 4 (mobile). */
-  .grid-12 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: var(--gutter);
-  }
-  @media (min-width: 720px) { .grid-12 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-  @media (min-width: 1080px) { .grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
-
-  .no-scrollbar { scrollbar-width: none; }
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-
-  /* Link editorial: sublinhado que cresce da esquerda. */
-  .link-rule {
-    position: relative;
-    text-decoration: none;
-  }
-  .link-rule::after {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: -2px;
-    height: 1px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform var(--dur-medium) var(--ease-out-expo);
-  }
-  .link-rule:hover::after,
-  .link-rule[aria-current="page"]::after { transform: scaleX(1); }
-
-  /* Estado "ativo" em Signal Green (usar com parcimônia). */
-  .signal-dot::before {
-    content: "";
-    display: inline-block;
-    width: 6px; height: 6px;
-    margin-right: 0.6em;
-    background: rgb(var(--signal));
-    vertical-align: middle;
+  button {
+    cursor: pointer;
   }
 }
 
-/* =====================================================================
-   VIEW TRANSITIONS (rotas)
-   ===================================================================== */
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
-    animation: vt-out var(--dur-medium) var(--ease-in-out-quart) both;
-  }
-  ::view-transition-new(root) {
-    animation: vt-in var(--dur-slow) var(--ease-out-expo) both;
-  }
-  @keyframes vt-out { to { opacity: 0; } }
-  @keyframes vt-in { from { opacity: 0; transform: translateY(12px); } }
-}
-
-/* =====================================================================
-   LEGADO — shims planos para páginas comerciais ainda não reskinadas
-   (/diagnostico, /projetos, páginas de serviço). Removidos ao final.
-   ===================================================================== */
 @layer components {
-  .glass, .glass-nav {
-    position: relative;
-    background: rgb(var(--paper));
-    border: 1px solid rgb(var(--neutral));
-    border-radius: 0 !important;
+  /*
+   * The building as a page of text (SiteIndex). While the scene runs it is read, not seen —
+   * unless the keyboard walks into it: a link that has the focus is never left invisible, so
+   * the page then comes up over the scene. Without JavaScript it is simply the page
+   * (HomePage's noscript rule), and where there is no 3D the fallback shows it.
+   */
+  .hq-index {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    background: var(--color-ink);
+    touch-action: pan-y;
   }
-  .text-gradient { color: rgb(var(--ink)); }
-  .btn-metal, .cta-shine, .cta-pulse, .cta-border { background: rgb(var(--ink)); color: rgb(var(--paper)); }
-  .bg-grid { background: transparent; }
+  .hq-index:focus-within {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow-y: auto;
+    clip-path: none;
+    white-space: normal;
+    padding: 2.5rem 1.5rem;
+  }
+
+  /* Technical micro-label: mono, caps, generous tracking. */
+  .hq-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  /* The wordmark: Archivo at its widest and heaviest, set tight. */
+  .hq-wordmark {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 0.86;
+    text-transform: uppercase;
+  }
+
+  /* Primary action: a hairline frame that fills with the signal colour on intent. */
+  .hq-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.05rem 1.5rem 1rem;
+    border: 1px solid var(--color-signal-deep);
+    color: var(--color-signal);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    transition:
+      background-color 0.35s var(--ease-monument),
+      color 0.35s var(--ease-monument),
+      border-color 0.35s var(--ease-monument);
+  }
+
+  .hq-action:hover,
+  .hq-action:focus-visible {
+    background: var(--color-signal);
+    border-color: var(--color-signal);
+    color: var(--color-ink);
+  }
+
+  /* Text that sits on the live scene: readable over lit concrete without a heavy scrim. */
+  .hq-over-scene {
+    text-shadow:
+      0 1px 2px rgb(16 15 14 / 0.85),
+      0 0 18px rgb(16 15 14 / 0.8);
+  }
+
+  .hq-link {
+    color: var(--color-ash);
+    transition: color 0.3s var(--ease-monument);
+  }
+
+  .hq-link:hover,
+  .hq-link:focus-visible {
+    color: var(--color-signal);
+  }
 }
 
-/* =====================================================================
-   INSPECT MODE — caixas da InspectLayer
-   ===================================================================== */
-.ib {
-  position: absolute;
-  left: 0;
-  top: 0;
-  outline: 1px solid rgb(var(--signal) / 0.55);
-  outline-offset: -1px;
-}
-.ib-named {
-  outline-color: rgb(var(--signal));
-}
-.ib-label,
-.ib-dim {
-  position: absolute;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  padding: 3px 4px;
-  background: rgb(var(--signal));
-  color: rgb(var(--signal-ink));
-  white-space: nowrap;
-}
-.ib-label { left: 0; top: 0; }
-.ib-dim { right: 0; bottom: 0; background: transparent; color: rgb(var(--signal)); }
-.ib:not(.ib-named) .ib-label { background: transparent; color: rgb(var(--signal) / 0.8); }
-
-/* Enquanto segura: sem seleção de texto, cursor de mira. */
-html.inspecting, html.inspecting * { user-select: none; cursor: crosshair !important; }
-
-/* =====================================================================
-   BOOT (ACT 01) — animação inteira em CSS, HTML vindo do servidor.
-   ===================================================================== */
-html.booting { overflow: hidden; }
-html.booted .boot { display: none; }
-/* Saída em clip-path: por padrão em --boot-exit (2,6 s, primeira visita); o
-   controller antecipa (visita recorrente) ou dispara na hora (skip). */
-.boot { --boot-exit: 2.1s; clip-path: inset(0 0 0 0); animation: boot-exit 0.8s var(--ease-in-out-quart) var(--boot-exit) both; }
-.boot.is-exiting { animation: boot-exit 0.8s var(--ease-in-out-quart) 0s both; }
-.boot.is-skipped { animation: boot-exit 0.45s var(--ease-in-out-quart) 0s both; }
-.boot-signal { opacity: 0; animation: boot-show 0.01s linear both; }
-.boot-id { opacity: 0; transform: translateY(40%); animation: boot-rise 0.55s var(--ease-out-expo) both; }
-.boot-line { opacity: 0; animation: boot-show 0.01s linear both; }
-.boot-bar-fill { width: 0; animation: boot-fill 0.28s var(--ease-out-expo) both; }
-.boot-cursor { animation: boot-blink 0.18s steps(1) 1.9s 5; }
-.boot-frag { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; animation: boot-frag 0.55s var(--ease-out-expo) both; color: rgb(var(--paper) / 0.45); }
-.boot.is-quick .boot-id { animation-delay: 0.05s !important; }
-.boot.is-quick .boot-line, .boot.is-quick .boot-bar-fill { animation-delay: 0.12s !important; }
-.boot.is-quick .boot-frag { animation-delay: 0.2s !important; }
-.boot.is-quick .boot-cursor { animation-delay: 0.3s !important; }
-@keyframes boot-exit { to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
-@keyframes boot-rise { to { opacity: 1; transform: none; } }
-@keyframes boot-show { to { opacity: 1; } }
-@keyframes boot-fill { to { width: 100%; } }
-@keyframes boot-blink { 50% { opacity: 0; } }
-@keyframes boot-frag { 0% { opacity: 0; stroke-dashoffset: 1; } 30% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .boot { display: none; } }
-
-/* =====================================================================
-   THE COMPILER — a escultura (um canvas fixo entre os fundos das seções e
-   o texto) e sua anomalia. O fallback SVG só existe em LOW/reduced.
-   ===================================================================== */
-.compiler-canvas { z-index: 2; }
-html[data-quality="low"] .compiler-canvas, html[data-quality="reduced"] .compiler-canvas { display: none; }
-/* A silhueta em SVG está lá desde o primeiro paint (e é o que o crawler vê).
-   Some assim que o canvas assume — em LOW/reduced ela é a versão final. */
-.compiler-fallback { display: block; }
-html[data-compiler="on"] .compiler-fallback { display: none; }
-.compiler-fallback-ring { animation: compiler-ring 9s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .compiler-fallback-ring { animation: none; } }
-@keyframes compiler-ring { to { transform: rotate(360deg); } }
-/* anomalia: a interface perde a rigidez por ~450 ms (nav, régua, grid) */
-/* Proteção complementar (a origem real do overflow — rótulos display sem min-width no
-   flex — foi corrigida): clip não cria contexto de rolagem, o sticky continua funcionando. */
-html, body { overflow-x: clip; }
-/* Hero: estágios com hierarquia (atual → passado → futuro) e saída comercial */
-/* Hierarquia por TOM, não por opacidade: os três estados precisam de 4.5:1 no papel
-   (axe não exime texto aria-hidden do contraste) — futuro em ink-3, passado em ink-2, atual em ink. */
-[data-stage] { color: rgb(var(--ink-3)); transition: color var(--dur-medium) var(--ease-in-out-quart); }
-[data-stage].is-past { color: rgb(var(--ink-2)); }
-[data-stage].is-active { color: rgb(var(--ink)); }
-html.anomaly [data-nav-root], html.anomaly [data-layer="grid"], html.anomaly [data-layer="wire"], html.anomaly [data-layer="stages"], html.anomaly [data-layer="code"] { animation: anomaly 0.45s steps(6) both; }
-@keyframes anomaly {
-  0% { transform: translate(0, 0) skewX(0); }
-  20% { transform: translate(-6px, 2px) skewX(-1.5deg); }
-  40% { transform: translate(5px, -3px) skewX(1deg); }
-  60% { transform: translate(-3px, 1px) skewX(-0.6deg); }
-  80% { transform: translate(2px, 0) skewX(0.3deg); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) { html.anomaly * { animation: none !important; } }
-
-/* =====================================================================
-   SELECTED WORK — os quatro atos (ACT 03). A anatomia é a mesma nos quatro;
-   o que muda é o palco. Cor e tinta vêm do componente (SKIN em
-   work/act-config.ts) como estilo inline: são dados do sistema, não CSS solto.
-   ===================================================================== */
-.act { will-change: transform; }
-
-/* Manchete do ato — NÍVEL 01 da hierarquia. Escala pelo número de caracteres da
-   linha mais longa (--chars), como a do Hero: assim os quatro atos ocupam a
-   MESMA largura de coluna e leem como um sistema, em vez de quatro tamanhos.
-   O teto em svh garante que duas linhas sempre caibam acima do rodapé. */
-.t-fit-work { font-size: min(var(--step-4), calc((100vw - 2 * var(--margin)) * 1.02 / (var(--chars, 12) * 0.97))); }
-@media (min-width: 720px) {
-  .t-fit-work { font-size: min(14svh, var(--step-5), calc((100vw - 2 * var(--margin)) * 0.86 / (var(--chars, 12) * 0.97))); }
+/* A line that has just been said: it comes up from a little below. */
+@keyframes hq-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* Manchete do Lab — cabe na largura com a segunda linha recuada (--chars conta o recuo). */
-.t-fit-lab { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) / (var(--chars-m, 11) * 0.97))); }
-@media (min-width: 720px) {
-  .t-fit-lab { font-size: min(var(--step-6), calc((100vw - 2 * var(--margin)) / (var(--chars, 12.6) * 0.97))); }
+/* The name of a floor, for a moment after the lift doors open on it. */
+@keyframes hq-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  14%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
 }
 
-/* CTA do ato — editorial, nunca botão. Os colchetes abrem, a seta anda e a
-   régua cresce da esquerda SÓ sob a palavra (não sob os colchetes); tudo em
-   transform/opacity. A seta parte um instante depois dos colchetes. */
-.act-cta { position: relative; font-family: var(--font-mono), ui-monospace, monospace; font-size: var(--step--1);
-  letter-spacing: 0.08em; text-transform: uppercase; color: currentColor; }
-.act-cta-txt { position: relative; }
-.act-cta-txt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px;
-  background: currentColor; transform: scaleX(0); transform-origin: left;
-  transition: transform var(--dur-medium) var(--ease-out-expo); }
-.act-cta-br { display: inline-block; opacity: 0.5; transition: transform var(--dur-medium) var(--ease-out-expo), opacity var(--dur-fast); }
-.act-cta-arrow { display: inline-block; transition: transform var(--dur-medium) var(--ease-out-expo) 40ms; }
-.act-cta:hover .act-cta-txt::after, .act-cta:focus-visible .act-cta-txt::after { transform: scaleX(1); }
-.act-cta:hover .act-cta-br, .act-cta:focus-visible .act-cta-br { opacity: 1; }
-.act-cta:hover .act-cta-br:first-child, .act-cta:focus-visible .act-cta-br:first-child { transform: translateX(-4px); }
-.act-cta:hover .act-cta-br:last-child, .act-cta:focus-visible .act-cta-br:last-child { transform: translateX(4px); }
-.act-cta:hover .act-cta-arrow, .act-cta:focus-visible .act-cta-arrow { transform: translate(3px, -3px); }
 @media (prefers-reduced-motion: reduce) {
-  .act-cta-txt::after { transform: scaleX(1); }
-  .act-cta-br, .act-cta-arrow { transition: none; }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
-/* Grão: textura FÍSICA sobre a fotografia (multiply dentro da caixa da imagem),
-   nunca uma opacidade global por cima da seção — era isso que achatava a Terral. */
-.grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
+/* A block of a sheet coming in: up a little and out of nothing, each a moment after the one
+   before it (the delay is set on the element). Whoever asked for less motion gets it whole. */
+.hq-reveal {
+  animation: hq-reveal 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* =====================================================================
-   CASE — direção de arte por mundo (hero) e transição compartilhada.
-   ===================================================================== */
-.case[data-world="terral"] .case-hero { background: #E9E0CF; padding-block: 1.5rem; }
-.case[data-world="aurex-timepieces"] .case-hero { background: #0F0F0F; padding-block: 1.5rem; }
-.case-step.is-active { color: rgb(var(--ink)); }
-.case-step:not(.is-active) .t-lead { color: rgb(var(--ink-3)); transition: color var(--dur-medium) var(--ease-smooth); }
-
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-group(*) { animation-duration: 0.7s; animation-timing-function: var(--ease-in-out-quart); }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.45s; }
-  /* a mídia viaja; o título só cruza */
-  ::view-transition-old(case-media-kavita-drones), ::view-transition-old(case-media-terral), ::view-transition-old(case-media-atelier-vertex), ::view-transition-old(case-media-aurex-timepieces) { animation: none; opacity: 0; }
+@keyframes hq-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* =====================================================================
-   TRANSIÇÕES DE ROTA POR DESTINO (Fase 4). O tipo vem do link
-   (data-vt → html[data-vt]); a mídia e o título continuam viajando pelo
-   view-transition-name. Nada passa de ~0,9 s.
-   ===================================================================== */
-@media (prefers-reduced-motion: no-preference) {
-  /* KAVITA — a varredura revela o case da esquerda para a direita. */
-  html[data-vt="scan"]::view-transition-new(root) { animation: vt-scan-in 0.85s var(--ease-in-out-quart) both; }
-  html[data-vt="scan"]::view-transition-old(root) { animation: vt-scan-out 0.6s var(--ease-in-out-quart) both; }
-  @keyframes vt-scan-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes vt-scan-out { to { opacity: 0.25; transform: scale(0.995); } }
-
-  /* TERRAL — o papel dobra sobre a viewport (o novo cai a partir do topo). */
-  html[data-vt="fold"]::view-transition-new(root) { transform-origin: 50% 0; animation: vt-fold-in 0.9s var(--ease-out-expo) both; }
-  html[data-vt="fold"]::view-transition-old(root) { transform-origin: 50% 100%; animation: vt-fold-out 0.55s var(--ease-in-out-quart) both; }
-  @keyframes vt-fold-in { from { transform: perspective(1400px) rotateX(-86deg); opacity: 0.2; } to { transform: perspective(1400px) rotateX(0); opacity: 1; } }
-  @keyframes vt-fold-out { to { transform: perspective(1400px) rotateX(16deg) translateY(3%); opacity: 0; } }
-
-  /* VERTEX — a planta implode numa linha e o case se constrói a partir dela. */
-  html[data-vt="grid"]::view-transition-old(root) { animation: vt-grid-out 0.45s var(--ease-in-out-quart) both; }
-  html[data-vt="grid"]::view-transition-new(root) { animation: vt-grid-in 0.85s var(--ease-out-expo) 0.08s both; }
-  @keyframes vt-grid-out { to { clip-path: inset(49.6% 0 49.6% 0); opacity: 0.6; } }
-  @keyframes vt-grid-in { from { clip-path: inset(49.6% 0 49.6% 0); } to { clip-path: inset(0 0 0 0); } }
-
-  /* AUREX — os planos temporais desmontam, uma pausa curta, e remontam. */
-  html[data-vt="time"]::view-transition-old(root) { animation: vt-time-out 0.4s var(--ease-snap) both; }
-  html[data-vt="time"]::view-transition-new(root) { animation: vt-time-in 0.75s var(--ease-out-quint) 0.18s both; }
-  @keyframes vt-time-out { to { transform: translateY(-2.5%) scaleY(0.985); opacity: 0; } }
-  @keyframes vt-time-in { from { clip-path: inset(0 0 100% 0); transform: translateY(2%); } to { clip-path: inset(0 0 0 0); transform: none; } }
-
-  /* LAB — o Event Horizon absorve a página; o novo nasce do centro. */
-  html[data-vt="horizon"]::view-transition-old(root) { animation: vt-horizon-out 0.55s var(--ease-in-out-quart) both; }
-  html[data-vt="horizon"]::view-transition-new(root) { animation: vt-horizon-in 0.8s var(--ease-out-expo) 0.05s both; }
-  @keyframes vt-horizon-out { to { transform: scale(0.82); opacity: 0; clip-path: circle(0% at 50% 50%); } }
-  @keyframes vt-horizon-in { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(140% at 50% 50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hq-reveal {
+    animation: none;
+  }
 }
 
-/* ---- Lab / Milo Null: painel preto que participa da composição ---------- */
-.milo-panel { position: absolute; overflow: visible; transition: none; }
-.milo-panel::after {
-  content: "";
-  position: absolute;
-  left: -30vw;
-  right: -30vw;
-  top: 58%;
-  height: 1px;
-  background: rgb(var(--signal));
-  transform: scaleX(0);
-  transform-origin: 40% 50%;
-  opacity: 0;
-  pointer-events: none;
+/* How far into a film it is (the cinema's bar): a hairline the length of the film, lit in the
+   signal colour up to now (--along), with a small square to take hold of. */
+.hq-seek {
+  --along: 0%;
+  appearance: none;
+  height: 1.75rem;
+  background: transparent;
+  cursor: pointer;
 }
-.milo-panel[data-pulse="1"]::after { animation: milo-pulse 1.4s var(--ease-out-expo) both; }
-@keyframes milo-pulse {
-  0% { transform: scaleX(0); opacity: 1; }
-  55% { transform: scaleX(1); opacity: 0.9; }
-  100% { transform: scaleX(1); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .milo-panel[data-pulse="1"]::after { animation: none; } }
 
-/* ---- Hero / GLOBO -------------------------------------------------------- */
-/* O SVG do globo é o estado FINAL desenhado à mão — ele só pode aparecer onde o
-   canvas não vai existir: reduced-motion, sem WebGL, GPU reprovada pela sonda
-   (html[data-globe="off"]). No caminho normal fica invisível de propósito: o
-   globo tem que NASCER do "O" da manchete, não já estar posto na direita. */
-.hero-globe-fallback { opacity: 0; transition: opacity var(--dur-slow) var(--ease-in-out-quart); }
-html[data-globe="off"] .hero-globe-fallback { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .hero-globe-fallback { opacity: 1; } }
-.hero-globe-canvas { opacity: 0; transition: opacity var(--dur-medium) var(--ease-in-out-quart); }
-.hero-globe-canvas[data-ready] { opacity: 1; }
+.hq-seek::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--color-signal) var(--along), rgb(236 231 222 / 0.2) var(--along));
+}
+
+.hq-seek::-moz-range-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--color-signal) var(--along), rgb(236 231 222 / 0.2) var(--along));
+}
+
+.hq-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: calc(-0.375rem + 1px);
+  background: var(--color-signal);
+  border: 0;
+}
+
+.hq-seek::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--color-signal);
+  border: 0;
+  border-radius: 0;
+}
+
+.hq-seek:focus-visible {
+  outline: 1px solid var(--color-signal);
+  outline-offset: 4px;
+}
