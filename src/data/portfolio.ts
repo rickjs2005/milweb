@@ -74,15 +74,33 @@ export interface Clip {
   readonly wave: string;
   /** A fan's piece about somebody else's film, brand or song: the wall, the boards and the bar say so. */
   readonly unofficial: boolean;
-  /** Which part of the programme it is in. */
+  /** Which part of the programme it is in: its category in the Central Audiovisual, by what it is for. */
   readonly section: FilmSection;
+  /** Whose film it is: MilWeb's, the Gojinho Dev channel's, or nobody's. */
+  readonly brand: "milweb" | "gojinho" | null;
+  /** What it is for, in a line. */
+  readonly objective: Localized;
+  /** The networks it was made for, as its notes say (none where they do not). */
+  readonly madeFor: readonly Platform[];
+  /** Where it was posted, and when ("2026-12-13"): only what a record shows. */
+  readonly posted: readonly { readonly on: Platform; readonly account: string; readonly date: string }[];
+  /** The day it was finished ("2026-12-15"), or null where nothing says. */
+  readonly date: string | null;
   /** Made wide (16:9), not upright: the big screen turns to show it. */
   readonly wide: boolean;
 }
 
-/** The parts of the cinema's programme, in the order they are shown (tools/content/films.ts). */
-export const FILM_SECTIONS = ["code", "milweb", "sites", "gojinho", "music"] as const;
+/**
+ * The categories of the Central Audiovisual, which are also the parts of the cinema's programme,
+ * in the order they are shown (tools/content/films.ts): Edits & Motion, Presentations,
+ * Commercial & Advertising, Content & Social, Behind the scenes & Experiments.
+ */
+export const FILM_SECTIONS = ["edits", "apresentacoes", "comercial", "social", "bastidores"] as const;
 export type FilmSection = (typeof FILM_SECTIONS)[number];
+
+/** A network a film was made for, or posted on. */
+export const PLATFORMS = ["youtube", "instagram", "tiktok"] as const;
+export type Platform = (typeof PLATFORMS)[number];
 
 /** A film's colour at a moment of it (0 to 1 each, as written in the file: sRGB), between two of its measures. */
 export function tintAt(clip: Clip, time: number): [number, number, number] | null {
@@ -108,6 +126,11 @@ export interface FilmWords {
   readonly call: { readonly title: Localized; readonly message: Localized; readonly button: Localized };
   /** The films with a poster in the foyer, in the order they hang. */
   readonly foyer: readonly string[];
+  /**
+   * The video wall over the Content Wall: one picture holding `frames` frames of each film, in
+   * `order` (the programme's), row after row of `columns` upright cells. Null where no film is.
+   */
+  readonly wall: { readonly atlas: string; readonly columns: number; readonly rows: number; readonly frames: number; readonly order: readonly string[] } | null;
   /** The skill the films are made with, public on GitHub, as its own repository describes it. */
   readonly skill: {
     readonly name: string;

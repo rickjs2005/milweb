@@ -149,7 +149,7 @@ export const EXTRAS: readonly Extra[] = [
   // run on his machine, not at an address, except the interview trainer: their pictures are
   // captures of each one running, made for this (pictures/), with nothing private on them.
   {
-    // projetos/milclip, README. The picture: its own test run (tests/.out/simples-pronto.png).
+    // projetos/ferramentas/milclip, README. The picture: its own test run (tests/.out/simples-pronto.png).
     slug: "milclip",
     title: "MilClip",
     year: 2026,
@@ -170,7 +170,7 @@ export const EXTRAS: readonly Extra[] = [
     unofficial: false,
   },
   {
-    // projetos/rick-clone, README (v0.2). The picture: its panel, with the voice and face services stopped.
+    // projetos/ferramentas/rick-clone, README (v0.2). The picture: its panel, with the voice and face services stopped.
     slug: "rick-clone",
     title: "Rick Clone",
     year: 2026,
@@ -191,7 +191,7 @@ export const EXTRAS: readonly Extra[] = [
     unofficial: false,
   },
   {
-    // github.com/rickjs2005/my-company-ai (projetos/milweb-hq-publico), README. The picture: the
+    // github.com/rickjs2005/my-company-ai (projetos/ferramentas/milweb-hq-publico), README. The picture: the
     // MilWeb HQ it is the public version of (milweb-hq/.hq-proof), its social media room.
     slug: "my-company-ai",
     title: "My Company AI",
@@ -234,7 +234,7 @@ export const EXTRAS: readonly Extra[] = [
     unofficial: false,
   },
   {
-    // projetos/buraco-negro, README. The picture: the page itself, rendered on the GPU.
+    // projetos/conceitos/buraco-negro, README. The picture: the page itself, rendered on the GPU.
     slug: "buraco-negro",
     title: "Buraco Negro",
     year: 2026,

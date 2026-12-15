@@ -1,7 +1,7 @@
 import { CLIPS, FOYER, isGallery, worksOf } from "@/data/portfolio";
 import { HQ, type Vec3 } from "@/game/world/layout";
 import { SENTENCE_PLACES, SENTENCES } from "@/game/world/lobby/sentences";
-import { cabinSpot, CABINS, creatorCards, CREATOR, faceVector, FLOORS, floorLevel, PLACES, SKILL_BOARD, socialAt, type PlaceId } from "@/game/world/places";
+import { cabinSpot, CABINS, categoryPanels, CATEGORY_WALL, faceVector, FLOORS, floorLevel, PLACES, SKILL_BOARD, socialAt, type PlaceId } from "@/game/world/places";
 
 /**
  * Everything in the building a visitor can do something with, as points on its plan. The
@@ -21,8 +21,8 @@ import { cabinSpot, CABINS, creatorCards, CREATOR, faceVector, FLOORS, floorLeve
  *   tech        by the core of the Lab: every technology the building's pieces were made with
  *   social      by one of the tokens over the office's table of networks, each the logo of one
  *               of Rick's: open it, in another tab
- *   creator     by a card of the Media Studio's Creator Station: one of Rick's channels, its
- *               address and the room's films in its shape
+ *   category    by a panel of the Media Studio's Central Audiovisual: one category of film, its
+ *               gallery and a player
  *   skill       by the Media Studio's Editing Technology station: the skill the films are made with
  */
 export type InteractionKind =
@@ -37,7 +37,7 @@ export type InteractionKind =
   | "quote"
   | "tech"
   | "social"
-  | "creator"
+  | "category"
   | "skill";
 
 export interface Interactable {
@@ -139,19 +139,19 @@ function build(): Interactable[] {
         index: 0,
       });
     }
-    // The Media Studio's south wall: a card for each channel, and the skill's station.
+    // The Media Studio's south wall: a panel for each category of film, and the skill's station.
     for (const station of floor.stations) {
       const [, nz] = faceVector(station.face);
       if (station.id === "creator") {
-        for (const card of creatorCards(station)) {
+        for (const panel of categoryPanels(station)) {
           list.push({
-            id: `creator:${card.channel}`,
+            id: `category:${panel.category}`,
             place: floor.id,
-            kind: "creator",
-            position: [card.x, floor.y, card.z + nz * CREATOR.stand.out],
-            radius: CREATOR.stand.reach,
-            index: CREATOR.channels.indexOf(card.channel),
-            slug: card.channel,
+            kind: "category",
+            position: [panel.x, floor.y, panel.z + nz * CATEGORY_WALL.stand.out],
+            radius: CATEGORY_WALL.stand.reach,
+            index: CATEGORY_WALL.categories.indexOf(panel.category),
+            slug: panel.category,
           });
         }
       }

@@ -16,7 +16,7 @@ import { useWorld } from "@/store/world";
 import { CinemaPanel } from "./CinemaPanel";
 import { LoungePanel } from "./LoungePanel";
 import { PanelShell } from "./PanelShell";
-import { CreatorPanel, SkillPanel } from "./StudioPanels";
+import { CategoryPanel, SkillPanel } from "./StudioPanels";
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -44,8 +44,8 @@ export function Panels() {
     case "clip":
     case "cinema":
       return <CinemaPanel />;
-    case "creator":
-      return <CreatorPanel target={panel} />;
+    case "category":
+      return <CategoryPanel target={panel} />;
     case "skill":
       return <SkillPanel />;
     default:

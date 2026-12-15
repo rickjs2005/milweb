@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CHANNELS, handleOf } from "@/data/channels";
-import { FILMS } from "@/data/portfolio";
-import { SOCIAL } from "@/data/social";
+import { CATEGORIES, WALL_PICKS } from "@/data/categories";
+import { CLIPS, FILM_SECTIONS, FILMS, PLATFORMS } from "@/data/portfolio";
 import { interactablesAt, withinReach } from "@/game/interaction/interactables";
 import { floorColliders, overlapsBody } from "@/game/physics/colliders";
-import { CREATOR, creatorCards, floorById, ROOM } from "@/game/world/places";
+import { CATEGORY_WALL, categoryPanels, floorById, ROOM } from "@/game/world/places";
 import { DICTIONARIES } from "@/i18n";
 import { LOCALES } from "@/i18n/config";
 
@@ -12,42 +11,51 @@ const media = floorById("media");
 const solid = floorColliders().filter((collider) => collider.id.startsWith("media-"));
 const blocked = (x: number, z: number) => solid.filter((collider) => overlapsBody(collider, x, media.y, z, 0.32, 1.75)).map((collider) => collider.id);
 
-describe("the Media Studio's Creator Station", () => {
-  it("shows Rick's channels with the addresses the building has, and none it has not", () => {
-    expect(CHANNELS.youtube.url).toBe(SOCIAL.youtube);
-    expect(CHANNELS.instagram.url).toBe(SOCIAL.instagram);
-    expect(CHANNELS.youtube.handle).toBe(handleOf(SOCIAL.youtube));
-    expect(CHANNELS.instagram.handle).toBe(handleOf(SOCIAL.instagram));
-    // TikTok's address is written nowhere in his projects: the card says so, and links nowhere.
-    expect(CHANNELS.tiktok.url).toBeNull();
-    expect(CHANNELS.tiktok.handle).toBeNull();
-    expect(handleOf("https://www.youtube.com/@rickjs2000")).toBe("@rickjs2000");
-    expect(handleOf("https://www.instagram.com/milweb01/")).toBe("@milweb01");
-    expect(handleOf(null)).toBeNull();
-  });
-
-  it("puts on each card the room's films in its channel's shape", () => {
-    for (const channel of Object.values(CHANNELS)) {
-      expect(channel.films.length, channel.id).toBeGreaterThan(2);
-      for (const film of channel.films) expect(film.wide, `${channel.id} ${film.slug}`).toBe(channel.wide);
+describe("the Media Studio's Central Audiovisual", () => {
+  it("puts every film of the room in one of five categories, by what it is for", () => {
+    expect(CATEGORIES.map((category) => category.id)).toEqual([...FILM_SECTIONS]);
+    expect(CATEGORIES.map((category) => category.number)).toEqual(["01", "02", "03", "04", "05"]);
+    const listed = CATEGORIES.flatMap((category) => category.films.map((film) => film.slug));
+    expect(listed.sort()).toEqual(CLIPS.map((clip) => clip.slug).sort());
+    for (const category of CATEGORIES) {
+      expect(category.films.length, category.id).toBeGreaterThan(2);
+      expect(category.minutes, category.id).toBeGreaterThan(0);
+      // Its panel shows as many of its films as its layout has spots, each with a picture.
+      expect(category.wall.length, category.id).toBe(WALL_PICKS[category.id].length);
+      for (const film of category.wall) expect(film.image, film.slug).not.toBeNull();
     }
-    expect(CHANNELS.youtube.wide).toBe(true);
   });
 
-  it("hangs a card for each channel on its station, each opened from a free spot in front of it", () => {
+  it("says of each film what it is for, and of where it went only what a record shows", () => {
+    for (const clip of CLIPS) {
+      for (const locale of LOCALES) expect(clip.objective[locale].length, `${clip.slug} ${locale}`).toBeGreaterThan(15);
+      for (const on of clip.madeFor) expect(PLATFORMS, clip.slug).toContain(on);
+      if (clip.date) expect(clip.date, clip.slug).toMatch(/^2026-\d{2}-\d{2}$/);
+    }
+    // The one film posted on record: the first of the Xerex case, on Gojinho Dev's Instagram.
+    expect(CLIPS.filter((clip) => clip.posted.length > 0).map((clip) => clip.slug)).toEqual(["quem-e-o-xerex"]);
+    expect(CLIPS.find((clip) => clip.slug === "quem-e-o-xerex")!.posted).toEqual([{ on: "instagram", account: "@gojinhodev", date: "2026-12-13" }]);
+  });
+
+  it("hangs a panel for each category on its station, each opened from a free spot in front of it", () => {
     const station = media.stations.find((item) => item.id === "creator")!;
-    const cards = creatorCards(station);
-    expect(cards.map((card) => card.channel)).toEqual([...CREATOR.channels]);
-    for (const card of cards) {
-      expect(card.x - CREATOR.card.width / 2, card.channel).toBeGreaterThan(station.x0);
-      expect(card.x + CREATOR.card.width / 2, card.channel).toBeLessThan(station.x1);
-      const item = interactablesAt("media").find((thing) => thing.kind === "creator" && thing.slug === card.channel)!;
-      expect(item, card.channel).toBeDefined();
-      expect(blocked(item.position[0], item.position[2]), card.channel).toEqual([]);
-      expect(withinReach("media", item.position[0], item.position[2])?.id, card.channel).toBe(item.id);
+    const panels = categoryPanels(station);
+    expect(panels.map((panel) => panel.category)).toEqual([...FILM_SECTIONS]);
+    for (const panel of panels) {
+      expect(panel.x - CATEGORY_WALL.panel.width / 2, panel.category).toBeGreaterThan(station.x0);
+      expect(panel.x + CATEGORY_WALL.panel.width / 2, panel.category).toBeLessThan(station.x1);
+      const item = interactablesAt("media").find((thing) => thing.kind === "category" && thing.slug === panel.category)!;
+      expect(item, panel.category).toBeDefined();
+      expect(blocked(item.position[0], item.position[2]), panel.category).toEqual([]);
+      expect(withinReach("media", item.position[0], item.position[2])?.id, panel.category).toBe(item.id);
+    }
+    // Two panels never touch, and they are read left to right as one faces the wall.
+    for (let index = 1; index < panels.length; index += 1) {
+      expect(Math.abs(panels[index]!.x - panels[index - 1]!.x)).toBeGreaterThan(CATEGORY_WALL.panel.width);
     }
     // Under the station's name, over the floor.
-    expect(CREATOR.card.centre + CREATOR.card.height / 2).toBeLessThan(station.label.centre - station.label.height / 2);
+    expect(CATEGORY_WALL.panel.centre + CATEGORY_WALL.panel.height / 2).toBeLessThan(station.label.centre - station.label.height / 2);
+    expect(CATEGORY_WALL.panel.centre - CATEGORY_WALL.panel.height / 2).toBeGreaterThan(0.5);
   });
 });
 
@@ -71,7 +79,7 @@ describe("the Media Studio's Editing Technology", () => {
     expect(item).toBeDefined();
     expect(blocked(item.position[0], item.position[2])).toEqual([]);
     expect(withinReach("media", item.position[0], item.position[2])?.kind).toBe("skill");
-    // Nearer the main screen (the west wall) than the Creator Station is.
+    // Nearer the main screen (the west wall) than the Central Audiovisual is.
     const creator = media.stations.find((thing) => thing.id === "creator")!;
     expect(station.x0 - ROOM.west).toBeLessThan(creator.x0 - ROOM.west);
   });
@@ -79,12 +87,21 @@ describe("the Media Studio's Editing Technology", () => {
   it("speaks the three languages", () => {
     for (const locale of LOCALES) {
       const { studio, interact } = DICTIONARIES[locale];
-      for (const words of [studio.suite, studio.noAddress, studio.inRoom, studio.watch, studio.flow, studio.tools, studio.does, studio.install, studio.github]) {
-        expect(words.trim().length, locale).toBeGreaterThan(3);
+      for (const words of [studio.suite, studio.watch, studio.back, studio.big, studio.previous, studio.next, studio.flow, studio.tools, studio.does, studio.install, studio.github]) {
+        // "Ver" is the shortest (Spanish for "watch").
+        expect(words.trim().length, locale).toBeGreaterThan(2);
       }
-      expect(studio.open("YouTube")).toContain("YouTube");
+      for (const id of FILM_SECTIONS) {
+        const words = studio.categories[id];
+        expect(words.name.length, `${locale} ${id}`).toBeGreaterThan(5);
+        expect(words.line.length, `${locale} ${id}`).toBeGreaterThan(20);
+        expect(words.about.length, `${locale} ${id}`).toBeGreaterThan(40);
+      }
+      expect(Object.values(studio.facts).every((label) => label.length > 3), locale).toBe(true);
+      expect(studio.count(18)).toContain("18");
+      expect(studio.position(2, 14)).toBe("02 / 14");
       expect(studio.licence("MIT")).toContain("MIT");
-      expect(interact.prompts.creator.length).toBeGreaterThan(3);
+      expect(interact.prompts.category.length).toBeGreaterThan(3);
       expect(interact.prompts.skill.length).toBeGreaterThan(3);
     }
   });

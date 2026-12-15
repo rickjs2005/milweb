@@ -267,7 +267,7 @@ test.describe("inside the building", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the media floor is a studio: a poster of its Content Wall sits the visitor at the editing desk, its south wall opens the channels and the skill, and the office is where one talks to Rick", async ({ page }) => {
+  test("the media floor is a studio: a poster of its Content Wall sits the visitor at the editing desk, its south wall opens the Central Audiovisual and the skill, and the office is where one talks to Rick", async ({ page }) => {
     test.setTimeout(300_000);
     const errors = trackErrors(page);
     await intoTheLobby(page);
@@ -299,8 +299,8 @@ test.describe("inside the building", () => {
     }
     // The arrows go through the programme; the space bar holds the film.
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "kavita-comercial");
-    await expect(page.getByTestId("film-concept")).toHaveCount(0);
+    await expect(page.getByTestId("film-caption")).toHaveAttribute("data-film", "milo-nexus");
+    await expect(page.getByTestId("film-concept")).toHaveText("Conceito não oficial");
     // The whole programme, by its parts, in the bar: a film chosen from it goes on — a fan's piece
     // (a song that is somebody else's) says so; a wide one too.
     await page.getByTestId("film-programme-toggle").click();
@@ -333,29 +333,47 @@ test.describe("inside the building", () => {
     await expect(hud(page)).toHaveAttribute("data-lights", "up", { timeout: 15_000 });
     expect(Math.abs((await player(page)).z + 15.4)).toBeLessThan(0.8);
 
-    // The south wall. A channel's card: its handle, its address, and the room's films in its
-    // shape — one chosen goes on the main screen, the visitor at the desk.
+    // The south wall, the Central Audiovisual: a panel for each category of film. The middle one
+    // (Commercial & Advertising) opens its gallery; a film chosen plays with what is known of it;
+    // Escape goes back to the gallery, the film still chosen; another category's film goes on the
+    // big screen, the visitor at the desk.
     expect((await walkTo(page, { x: 7.1, z: -8.55 }, { run: true })).reached).toBe(true);
     expect((await walkTo(page, { x: 7.1, z: -1.7 }, { tolerance: 0.45 })).reached).toBe(true);
     await expect(hud(page)).toHaveAttribute("data-station", "creator");
-    await expect(prompt(page)).toHaveAttribute("data-kind", "creator");
-    await expect(prompt(page)).toContainText("Ver o canal");
+    await expect(prompt(page)).toHaveAttribute("data-kind", "category");
+    await expect(prompt(page)).toContainText("Abrir a categoria");
     await page.keyboard.press("KeyE");
-    const channel = page.getByTestId("creator-panel");
-    await expect(channel).toBeVisible();
-    await expect(page.getByTestId("creator-handle")).toHaveText("@milweb01");
-    await expect(page.getByTestId("creator-open")).toHaveAttribute("href", /^https:\/\/www\.instagram\.com\//);
-    await page.getByTestId("creator-film-fala-comigo").click();
+    const gallery = page.getByTestId("category-panel");
+    await expect(gallery).toBeVisible();
+    await expect(gallery.locator("[data-category]")).toHaveAttribute("data-category", "comercial");
+    await expect(page.getByTestId("category-tabs").getByRole("tab")).toHaveCount(5);
+    await page.getByTestId("category-film-kavita-mineiro").click();
+    const shown = page.getByTestId("category-player");
+    await expect(shown).toHaveAttribute("data-film", "kavita-mineiro");
+    await expect(page.getByTestId("category-facts").locator('[data-fact="objective"]')).toContainText("orçamento");
+    await expect(page.getByTestId("category-facts").locator('[data-fact="posted"]')).toHaveCount(0);
+    await expect(page.getByTestId("category-video")).toHaveAttribute("src", "/portfolio/films/kavita-mineiro.mp4");
+    await page.getByTestId("category-next").click();
+    await expect(shown).toHaveAttribute("data-film", /.+/);
+    await expect(shown).not.toHaveAttribute("data-film", "kavita-mineiro");
+    await page.keyboard.press("Escape");
+    await expect(gallery).toBeVisible();
+    await expect(shown).toHaveCount(0);
+    await expect(gallery.locator("[data-view]")).toHaveAttribute("data-view", "gallery");
+    await page.getByTestId("category-tab-edits").click();
+    await page.getByTestId("category-film-quem-e-o-xerex").click();
+    await expect(page.getByTestId("category-facts").locator('[data-fact="posted"]')).toContainText("@gojinhodev");
+    await page.getByTestId("category-big").click();
     await expect(bar).toBeVisible();
-    await expect(hud(page)).toHaveAttribute("data-film", "fala-comigo");
+    await expect(hud(page)).toHaveAttribute("data-film", "quem-e-o-xerex");
     await page.keyboard.press("Escape");
     await expect(hud(page)).toHaveAttribute("data-film", "");
-    // TikTok's card: no address anywhere in Rick's projects, and it says so.
+    // The panel at the other end of the wall: Behind the scenes & Experiments.
     expect((await walkTo(page, { x: 3.6, z: -1.7 }, { tolerance: 0.45 })).reached).toBe(true);
     await page.keyboard.press("KeyE");
-    await expect(page.getByTestId("creator-handle")).toHaveText("Endereço ainda não informado");
-    await expect(page.getByTestId("creator-open")).toHaveCount(0);
+    await expect(gallery.locator("[data-category]")).toHaveAttribute("data-category", "bastidores");
     await page.keyboard.press("Escape");
+    await expect(gallery).toHaveCount(0);
     // The skill, by the main station: as its repository describes it, and the way to it.
     expect((await walkTo(page, { x: 3.6, z: -4.5 })).reached).toBe(true);
     expect((await walkTo(page, { x: -5.8, z: -4.5 }, { run: true })).reached).toBe(true);

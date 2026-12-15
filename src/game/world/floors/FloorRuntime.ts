@@ -12,7 +12,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { COMMITS, STACK } from "@/data/office";
-import { CHANNELS } from "@/data/channels";
+import { CATEGORIES } from "@/data/categories";
 import { CLIPS, FILMS, FOYER, isGallery, OFFICE, worksOf, type Clip, type FilmSection, type Work } from "@/data/portfolio";
 import { SITE } from "@/data/site";
 import type { CharacterModel } from "@/game/characters/assets";
@@ -57,7 +57,8 @@ import { approach, BigScreen, CINEMA, FilmBoards, filmClock, PosterReel, runtime
 import manifest from "./manifest.json";
 import { ScreenShow } from "./ScreenShow";
 import { SketchMarks } from "./SketchMarks";
-import { CreatorCards, EditBay, skillBoard, type CreatorWords, type SkillWords } from "./MediaStudio";
+import { CategoryPanels, EditBay, skillBoard, type CategoryWords, type SkillWords } from "./MediaStudio";
+import { MediaWall } from "./MediaWall";
 import { Stations, type StationWords } from "./Research";
 import { nearness, TechCore } from "./TechCore";
 import { BenchScreens, RackLights } from "./Workshop";
@@ -92,7 +93,7 @@ export interface FloorWords {
   /** The stations' names and what each does (the Lab's, the Media Studio's; dictionary: `stations`). */
   readonly stations: Readonly<Record<StationId, StationWords>>;
   /** The Media Studio: its main station's name, the channels' cards, the skill's board (dictionary: `studio`). */
-  readonly studio: { readonly suite: string; readonly cards: CreatorWords; readonly skill: SkillWords };
+  readonly studio: { readonly suite: string; readonly panels: CategoryWords; readonly skill: SkillWords };
   /** The boards of the media floor's cinema (dictionary: `film`). */
   readonly film: {
     readonly onNow: string;
@@ -483,6 +484,8 @@ export class FloorRuntime {
   private boards: FilmBoards | null = null;
   private spill: ScreenSpill | null = null;
   private reel: PosterReel | null = null;
+  /** The media floor's video wall, over the Content Wall's posters. */
+  private mediaWall: MediaWall | null = null;
   /** How much of its own light the room has (1 as baked): it goes down while a film plays. */
   private light = 1;
   /** Whoever receives on this floor (the office): null on a floor nobody keeps. */
@@ -506,6 +509,8 @@ export class FloorRuntime {
   private rackLights: RackLights | null = null;
   /** The stations of the Research Lab (the Lab): null elsewhere. */
   private stations: Stations | null = null;
+  /** The Media Studio's Central Audiovisual: a panel for each category of film. */
+  private categories: CategoryPanels | null = null;
   /** Where the Lab's core is on the plan, for how near the visitor is to it. */
   private coreAt: { x: number; z: number } | null = null;
   /** The Media Studio's editing desk, following the main screen: null elsewhere. */
@@ -590,6 +595,17 @@ export class FloorRuntime {
     // The cinema's foyer: a poster stood at plays its film, with its sound.
     const reel = spec.bigScreen ? new PosterReel(calm, routeFilm) : null;
     this.reel = reel;
+    // Over its posters, the whole width of the back wall: the video wall, its screens running.
+    if (spec.bigScreen && FILMS.wall) {
+      const { atlas, columns, rows, frames, order } = FILMS.wall;
+      const picture = await loadPicture(atlas).catch(() => null);
+      if (picture) {
+        const wall = new MediaWall({ west: ROOM.west, east: ROOM.east, z: ROOM.back, level: spec.y }, { picture, columns, rows, frames, films: order.length }, calm);
+        this.root.add(wall.root);
+        this.mediaWall = wall;
+        this.owned.push(() => wall.dispose());
+      }
+    }
 
     spec.exhibits.forEach((spot, index) => {
       const piece = pieces[index];
@@ -682,17 +698,18 @@ export class FloorRuntime {
       this.root.add(stations.root);
       this.textures.push(...stations.textures);
       this.stations = stations;
-      // The Media Studio's south wall: the channels' cards, and the skill's board.
+      // The Media Studio's south wall: the Central Audiovisual's panels, and the skill's board.
       const creator = spec.stations.find((station) => station.id === "creator");
       if (creator) {
-        const wanted = new Map(Object.values(CHANNELS).flatMap((channel) => channel.films.slice(0, 3).map((film) => [film.slug, film.image] as const)));
+        const wanted = new Map(CATEGORIES.flatMap((category) => category.wall.map((film) => [film.slug, film.image] as const)));
         const loaded = await Promise.all([...wanted].map(async ([slug, url]) => [slug, url ? await loadPicture(url).catch(() => null) : null] as const));
         const posters = new Map(loaded.filter((entry): entry is readonly [string, Texture] => entry[1] !== null));
-        const cards = new CreatorCards(creator, spec.y, Object.values(CHANNELS), posters, words.studio.cards, fonts);
-        this.root.add(cards.root);
-        this.textures.push(...cards.textures, ...posters.values());
+        const panels = new CategoryPanels(creator, spec.y, CATEGORIES, posters, words.studio.panels, fonts);
+        this.root.add(panels.root);
+        this.textures.push(...panels.textures, ...posters.values());
+        this.categories = panels;
         this.owned.push(() => {
-          cards.dispose();
+          panels.dispose();
           for (const texture of posters.values()) texture.dispose();
         });
       }
@@ -918,6 +935,7 @@ export class FloorRuntime {
     this.elapsed += delta;
     this.benches?.update(delta);
     this.stations?.update(delta, visitor);
+    this.categories?.update(delta, visitor);
     this.rackLights?.update(this.elapsed);
     this.holo?.update(delta);
     this.commitWall?.update(delta, visitor !== null);
@@ -946,7 +964,9 @@ export class FloorRuntime {
     wall.update(delta);
     this.boards?.update(delta, wall.playing, filmClock.time);
     this.spill?.update(wall.tint, dark);
-    this.reel?.update(delta, poster, light === 1 ? 1 : CINEMA.posters + (1 - CINEMA.posters) * (1 - dark));
+    const posters = light === 1 ? 1 : CINEMA.posters + (1 - CINEMA.posters) * (1 - dark);
+    this.reel?.update(delta, poster, posters);
+    this.mediaWall?.update(delta, posters);
   }
 
   /**
@@ -1054,12 +1074,14 @@ export class FloorRuntime {
     this.rackLights = null;
     this.stations?.dispose();
     this.stations = null;
+    this.categories = null;
     this.editBay?.dispose();
     this.editBay = null;
     this.onWalls = [];
     this.coreAt = null;
     this.reel?.dispose();
     this.reel = null;
+    this.mediaWall = null;
     this.screenWall?.dispose();
     this.screenWall = null;
     this.boards?.dispose();

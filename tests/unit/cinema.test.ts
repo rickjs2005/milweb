@@ -212,17 +212,27 @@ describe("the films", () => {
     }
   });
 
-  it("are the light site's first, then Rick's own it does not show, a fan's concept saying so", () => {
+  it("are the light site's and Rick's own it does not show, each once, a fan's concept saying so", () => {
     const own = EXTRA_FILMS.map((film) => film.slug);
-    expect(CLIPS.slice(-own.length).map((clip) => clip.slug)).toEqual(own);
-    expect(CLIPS.slice(0, -own.length).every((clip) => !clip.unofficial)).toBe(true);
+    expect(new Set(CLIPS.map((clip) => clip.slug)).size).toBe(CLIPS.length);
+    for (const slug of own) expect(CLIPS.filter((clip) => clip.slug === slug), slug).toHaveLength(1);
+    // The light site's films are films made in code (Edits & Motion), nobody's brand, and none is a fan's piece.
+    const light = CLIPS.filter((clip) => !own.includes(clip.slug));
+    expect(light.length).toBeGreaterThan(0);
+    for (const clip of light) {
+      expect(clip.unofficial, clip.slug).toBe(false);
+      expect(clip.section, clip.slug).toBe("edits");
+      expect(clip.brand, clip.slug).toBeNull();
+    }
     for (const film of EXTRA_FILMS) {
       const clip = CLIPS.find((candidate) => candidate.slug === film.slug)!;
       expect(clip.unofficial, film.slug).toBe(film.unofficial);
+      expect(clip.section, film.slug).toBe(film.section);
+      expect(clip.brand, film.slug).toBe(film.brand);
       for (const locale of LOCALES) expect(clip.description[locale].length, `${film.slug} ${locale}`).toBeGreaterThan(40);
     }
-    // A fan's piece says so: none of the light site's films is one.
-    for (const clip of CLIPS.filter((candidate) => candidate.unofficial)) expect(clip.section, clip.slug).not.toBe("code");
+    // A fan's piece says so, and none is a commercial: those sell somebody's own product.
+    for (const clip of CLIPS.filter((candidate) => candidate.unofficial)) expect(clip.section, clip.slug).not.toBe("comercial");
   });
 
   it("are shown in parts, in order; the wide ones are marked, and only upright ones hang in the foyer", () => {
@@ -230,20 +240,23 @@ describe("the films", () => {
     expect(order.every((section) => section >= 0)).toBe(true);
     for (let index = 1; index < order.length; index += 1) expect(order[index]!).toBeGreaterThanOrEqual(order[index - 1]!);
     for (const section of FILM_SECTIONS) expect(CLIPS.some((clip) => clip.section === section), section).toBe(true);
-    // The channel's long talks, the sites filmed a minute each and the iPhone ident are wide; the rest are made for a phone.
-    const sites = CLIPS.filter((clip) => clip.section === "sites").map((clip) => clip.slug);
+    // The long talks for YouTube, the sites filmed a minute each and the iPhone ident are wide; the rest are made for a phone.
+    const sites = CLIPS.filter((clip) => clip.slug.endsWith("-filme")).map((clip) => clip.slug);
     expect(sites.length).toBeGreaterThan(0);
+    for (const slug of sites) expect(CLIPS.find((clip) => clip.slug === slug)!.section, slug).toBe("apresentacoes");
     expect(CLIPS.filter((clip) => clip.wide).map((clip) => clip.slug).sort()).toEqual(
-      ["novela-nvidia", "resumo-html-css", "resumo-logica", "iphone-vinheta", ...sites].sort(),
+      ["novela-nvidia", "resumo-html-css", "resumo-logica", "sede-youtube", "iphone-vinheta", ...sites].sort(),
     );
     // A poster for each spot of the Content Wall, in the shape its spot is; each plays its film
     // with its sound to whoever stands at it (a site filmed whole was made silent).
     expect(media.exhibits).toHaveLength(FOYER.length);
     FOYER.forEach((clip, index) => expect(clip.wide, clip.slug).toBe(Boolean(media.exhibits[index]!.wide)));
-    expect(FOYER.filter((clip) => clip.section !== "sites").every((clip) => clip.sound)).toBe(true);
+    expect(FOYER.filter((clip) => !clip.slug.endsWith("-filme")).every((clip) => clip.sound)).toBe(true);
     expect(new Set(FOYER).size).toBe(FOYER.length);
     // The films of lyrics typed as code are heard with their song.
-    for (const clip of CLIPS.filter((candidate) => candidate.section === "music")) expect(clip.sound, clip.slug).toBe(true);
+    const lyrics = CLIPS.filter((candidate) => candidate.slug.endsWith("-code"));
+    expect(lyrics.length).toBeGreaterThan(0);
+    for (const clip of lyrics) expect(clip.sound, clip.slug).toBe(true);
     // The skill the films are made with, public on GitHub.
     expect(FILMS.skill.url).toMatch(/^https:\/\/github\.com\/rickjs2005\//);
     for (const locale of LOCALES) expect(FILMS.skill.description[locale].length).toBeGreaterThan(20);

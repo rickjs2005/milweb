@@ -10,11 +10,14 @@ interface PanelShellProps {
   title: string;
   testId: string;
   /**
-   * A sheet down the right-hand side (reading), a card in the middle (choosing), or a bar along
+   * A sheet down the right-hand side (reading), a card in the middle (choosing), a bar along
    * the foot of the screen (watching: the scene above it is what the panel is about, and a click
-   * on it does not end anything).
+   * on it does not end anything), or a stage over the whole screen under the name of the place
+   * (browsing a gallery: what it holds is pictures, and they want the room).
    */
-  layout?: "sheet" | "card" | "bar";
+  layout?: "sheet" | "card" | "bar" | "stage";
+  /** Escape asks this first: true when it was taken (a player going back to its gallery), and the panel stays open. */
+  onEscape?: () => boolean;
   /** The scene behind is part of what the panel is about (a conversation): it is not dimmed. */
   scene?: boolean;
   children: ReactNode;
@@ -28,11 +31,15 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * button and on a click outside it, keeps Tab inside itself and gives the focus back to the
  * page when it goes.
  */
-export function PanelShell({ label, title, testId, layout = "sheet", scene = false, children }: PanelShellProps) {
+export function PanelShell({ label, title, testId, layout = "sheet", scene = false, onEscape, children }: PanelShellProps) {
   const close = useInteraction((state) => state.close);
   const words = useDictionary().interact;
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const escape = useRef(onEscape);
+  useEffect(() => {
+    escape.current = onEscape;
+  }, [onEscape]);
 
   useEffect(() => {
     const element = box.current;
@@ -45,6 +52,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
+        if (escape.current?.()) return;
         close();
         return;
       }
@@ -71,9 +79,10 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
 
   const sheet = layout === "sheet";
   const bar = layout === "bar";
+  const stage = layout === "stage";
   return (
     <div
-      className={`pointer-events-auto absolute inset-0 z-30 flex ${scene ? "" : "bg-ink/55"} ${sheet ? "justify-end" : bar ? "items-end" : "items-center justify-center p-4"}`}
+      className={`pointer-events-auto absolute inset-0 z-30 flex ${scene ? "" : "bg-ink/55"} ${sheet ? "justify-end" : bar || stage ? "items-end" : "items-center justify-center p-4"}`}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget && !bar) close();
       }}
@@ -87,7 +96,9 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
         className={
           sheet
             ? "flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-coal/97 px-6 py-7 sm:px-8 sm:py-9"
-            : bar
+            : stage
+              ? "flex h-full w-full flex-col overflow-hidden border-t border-line bg-coal/97 px-4 pb-3 pt-4 sm:h-[calc(100%-5.5rem)] sm:px-8 sm:pt-6"
+              : bar
               ? "flex max-h-[58%] w-full flex-col overflow-y-auto border-t border-line bg-coal/90 px-5 pb-5 pt-4 backdrop-blur-sm sm:px-8 sm:pb-6"
               : "flex max-h-full w-full max-w-md flex-col overflow-y-auto border border-line bg-coal/97 px-6 py-7 sm:px-8"
         }
@@ -98,7 +109,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
             <p className="hq-label text-signal">{label}</p>
             <h2
               id={titleId}
-              className={`font-display font-semibold leading-tight tracking-tight text-paper ${bar ? "mt-2 text-xl sm:text-2xl" : "mt-4 text-2xl sm:text-3xl"}`}
+              className={`font-display font-semibold leading-tight tracking-tight text-paper ${bar || stage ? "mt-2 text-xl sm:text-2xl" : "mt-4 text-2xl sm:text-3xl"}`}
             >
               {title}
             </h2>
@@ -113,7 +124,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
             ✕
           </button>
         </header>
-        <div className={bar ? "mt-3 flex-1" : "mt-6 flex-1"}>{children}</div>
+        <div className={stage ? "mt-3 flex min-h-0 flex-1 flex-col" : bar ? "mt-3 flex-1" : "mt-6 flex-1"}>{children}</div>
       </div>
     </div>
   );

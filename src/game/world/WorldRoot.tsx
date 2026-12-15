@@ -34,10 +34,14 @@ import { LiftSigns, type LiftStop } from "./lifts/LiftSigns";
 import { Greeter } from "./lobby/Greeter";
 import { createMemorial, disposeMemorial } from "./lobby/Memorial";
 import { createSentences, disposeSentences } from "./lobby/sentences";
-import { FLOORS, type FloorId } from "./places";
+import { CATEGORY_WALL, FLOORS, type CategoryId, type FloorId } from "./places";
 import { PlaceStage } from "./PlaceStage";
 import { fontsReady, siteFonts } from "./text";
 import { WorldDirector } from "./WorldDirector";
+
+/** A word for each category of film, in the Central Audiovisual's order. */
+const mapCategories = (word: (id: CategoryId) => string): Record<CategoryId, string> =>
+  Object.fromEntries(CATEGORY_WALL.categories.map((id) => [id, word(id)])) as Record<CategoryId, string>;
 
 // The physics engine and everything that needs it: fetched alongside the assets, mounted
 // once they are in.
@@ -79,7 +83,15 @@ function floorWords(locale: Locale): Record<FloorId, FloorWords> {
         core,
         lab,
         stations,
-        studio: { suite: studio.suite, cards: { lines: studio.channels, noAddress: studio.noAddress }, skill: { flow: studio.flow, tools: studio.tools } },
+        studio: {
+          suite: studio.suite,
+          panels: {
+            names: mapCategories((id) => studio.categories[id].name),
+            lines: mapCategories((id) => studio.categories[id].line),
+            count: studio.count,
+          },
+          skill: { flow: studio.flow, tools: studio.tools },
+        },
         film: {
           onNow: film.onNow,
           frame: film.frame,

@@ -1,7 +1,7 @@
-import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from "three";
+import { AdditiveBlending, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from "three";
 import { tintAt, type Clip, type Localized } from "@/data/portfolio";
-import type { Channel } from "@/data/channels";
-import { creatorCards, CREATOR, faceVector, SKILL_BOARD, type FloorFurniture, type FloorStation } from "@/game/world/places";
+import type { Category } from "@/data/categories";
+import { categoryPanels, CATEGORY_WALL, faceVector, SKILL_BOARD, type CategoryId, type FloorFurniture, type FloorStation } from "@/game/world/places";
 import { body, fit, heading, INK, label, paintedTexture, repaint, track, wallText, wrap, type Fonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loudness, shotsOf } from "./Cinema";
@@ -17,8 +17,8 @@ import { loudness, shotsOf } from "./Cinema";
  *   the playhead, two meters). At rest the main screen goes through the Content Wall's posters,
  *   and the timeline runs through each poster's film while it is up: the timeline goes by while
  *   the preview changes scenes;
- * - the Creator Station's cards, one for each of Rick's channels: its name, its handle (or that
- *   it has none yet), its shape, and a few of the room's films in that shape;
+ * - the Central Audiovisual's panels (15 Dec 2026, in place of the Creator Station's cards, one
+ *   for each of Rick's channels): a panel for each category of film, lit for whoever stands at it;
  * - the Editing Technology station's board: the skill, as its repository describes it.
  */
 export const STUDIO = {
@@ -26,8 +26,6 @@ export const STUDIO = {
   pixels: 200,
   /** The monitors' pictures, a little under full white. */
   level: 0.9,
-  /** How many films each card shows. */
-  thumbs: 3,
 } as const;
 
 /** Sets a flat thing upright at (x, y, z), facing (nx, nz), still from then on. */
@@ -243,58 +241,199 @@ export class EditBay {
   }
 }
 
-/** The words of the Creator Station's cards. */
-export interface CreatorWords {
-  /** Each channel's shape and kind, as the card says it: "16:9 · long videos". */
-  readonly lines: Readonly<Record<Channel["id"], string>>;
-  /** What a card says of a channel without an address. */
-  readonly noAddress: string;
+/** The words of the Central Audiovisual's panels. */
+export interface CategoryWords {
+  /** Each category's name, as its panel heads it. */
+  readonly names: Readonly<Record<CategoryId, string>>;
+  /** What each category is for, in a line under its name. */
+  readonly lines: Readonly<Record<CategoryId, string>>;
+  /** "18 vídeos". */
+  readonly count: (films: number) => string;
 }
 
 /**
- * The Creator Station's cards, one for each channel: its name, its handle, its shape, and the
- * first few of the room's films in that shape (their posters, `posters` by slug). How lit they
- * are follows the station's own light.
+ * Where a film of a panel's mosaic lies: its middle from the middle of the mosaic (metres, x to
+ * the right and y up as one faces the wall), its size, and how far it is turned (radians,
+ * anticlockwise). A poster is cropped to its spot's shape, never stretched.
  */
-export class CreatorCards {
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly turn?: number;
+}
+
+/**
+ * Each category's own way of laying its films out, one colour for all five: the edits fanned out
+ * like cards in a hand; the presentations one wide screen over four upright; the commercials one
+ * large and four small, as a campaign's pieces; the content in three phones; the making-of as
+ * frames on a strip of film.
+ */
+const MOSAICS: Readonly<Record<CategoryId, readonly Spot[]>> = {
+  edits: [
+    { x: -0.43, y: -0.04, w: 0.42, h: 0.75, turn: 0.15 },
+    { x: 0.43, y: -0.04, w: 0.42, h: 0.75, turn: -0.15 },
+    { x: 0, y: 0.04, w: 0.44, h: 0.78 },
+  ],
+  apresentacoes: [
+    { x: 0, y: 0.19, w: 1.36, h: 0.62 },
+    { x: -0.5, y: -0.31, w: 0.2, h: 0.35 },
+    { x: -0.17, y: -0.31, w: 0.2, h: 0.35 },
+    { x: 0.17, y: -0.31, w: 0.2, h: 0.35 },
+    { x: 0.5, y: -0.31, w: 0.2, h: 0.35 },
+  ],
+  comercial: [
+    { x: -0.36, y: 0, w: 0.54, h: 0.96 },
+    { x: 0.13, y: 0.24, w: 0.26, h: 0.46 },
+    { x: 0.45, y: 0.24, w: 0.26, h: 0.46 },
+    { x: 0.13, y: -0.24, w: 0.26, h: 0.46 },
+    { x: 0.45, y: -0.24, w: 0.26, h: 0.46 },
+  ],
+  social: [
+    { x: -0.48, y: -0.02, w: 0.38, h: 0.68 },
+    { x: 0, y: 0.04, w: 0.38, h: 0.68 },
+    { x: 0.48, y: -0.02, w: 0.38, h: 0.68 },
+  ],
+  bastidores: [
+    { x: -0.57, y: 0, w: 0.33, h: 0.56 },
+    { x: -0.19, y: 0, w: 0.33, h: 0.56 },
+    { x: 0.19, y: 0, w: 0.33, h: 0.56 },
+    { x: 0.57, y: 0, w: 0.33, h: 0.56 },
+  ],
+};
+
+/** A panel's parts, from its top (metres): its name and line over the mosaic, the mosaic's middle and height, its count at the foot. */
+const PANEL = {
+  margin: 0.13,
+  number: { baseline: 0.38, size: 0.3 },
+  name: { baseline: 0.62, size: 0.15, leading: 0.17 },
+  line: { baseline: 0.95, size: 0.058, leading: 0.085 },
+  mosaic: { middle: 1.62, height: 1.0 },
+  foot: { baseline: 2.27, size: 0.062 },
+  /** How bright its picture is at rest, and with the visitor at it. */
+  rest: 0.8,
+  /** How fast its light follows the visitor (per second, as the stations'). */
+  ease: 5,
+  /** How far its glow reaches past its edges. */
+  glow: 0.22,
+} as const;
+
+/** A copy of a poster cropped to a spot's shape: the middle of the picture, as much of it as fits. */
+function cropped(poster: Texture, width: number, height: number): Texture {
+  const texture = poster.clone();
+  const image = poster.image as { width?: number; height?: number } | undefined;
+  const aspect = image?.width && image.height ? image.width / image.height : width / height;
+  const wanted = width / height;
+  if (aspect > wanted) {
+    texture.repeat.set(wanted / aspect, 1);
+    texture.offset.set((1 - wanted / aspect) / 2, 0);
+  } else {
+    texture.repeat.set(1, aspect / wanted);
+    texture.offset.set(0, (1 - aspect / wanted) / 2);
+  }
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * The Central Audiovisual: on its station's wall a panel for each category of film — its number,
+ * its name, what it is for, a few of its films laid out its own way, how many there are and how
+ * long they run. The panel the visitor stands at lights up (its glow, and its pictures brighter);
+ * opening it is the gallery's (StudioPanels.tsx).
+ */
+export class CategoryPanels {
   readonly root = new Group();
-  readonly textures: CanvasTexture[] = [];
+  readonly textures: Texture[] = [];
   private readonly materials: MeshBasicMaterial[] = [];
   private readonly geometries: PlaneGeometry[] = [];
+  private readonly lit: { stand: { x: number; z: number }; weight: number; glow: MeshBasicMaterial; pictures: MeshBasicMaterial[] }[] = [];
 
-  constructor(station: FloorStation, level: number, channels: readonly Channel[], posters: ReadonlyMap<string, Texture>, words: CreatorWords, fonts: Fonts) {
-    this.root.name = "CreatorCards";
-    const { width, height, centre } = CREATOR.card;
+  constructor(station: FloorStation, level: number, categories: readonly Category[], posters: ReadonlyMap<string, Texture>, words: CategoryWords, fonts: Fonts) {
+    this.root.name = "CategoryPanels";
+    const { width, height, centre } = CATEGORY_WALL.panel;
     const [nx, nz] = faceVector(station.face);
-    for (const spot of creatorCards(station)) {
-      const channel = channels.find((candidate) => candidate.id === spot.channel)!;
-      const texture = cardTexture(channel, words, fonts);
+    // Along the wall, left to right as one faces it (facing a wall that looks -z, the right hand is -x).
+    const along = station.face === "-z" ? -1 : 1;
+    const glowTexture = glowPicture(width, height);
+    this.textures.push(glowTexture);
+    for (const spot of categoryPanels(station)) {
+      const category = categories.find((candidate) => candidate.id === spot.category)!;
+      const texture = panelTexture(category, words, fonts);
       this.textures.push(texture);
-      const card = wallText(texture, width, height);
-      card.name = `Creator:${channel.id}`;
-      place(card, spot.x, level + centre, spot.z + nz * 0.045, nx, nz);
-      this.materials.push(card.material);
-      this.geometries.push(card.geometry);
-      // Its films: in a row across the card's middle, in the channel's shape.
-      const films = channel.films.slice(0, STUDIO.thumbs).filter((film) => posters.has(film.slug));
-      const thumb = channel.wide ? { w: 0.84, h: 0.4725 } : { w: 0.5, h: 0.889 };
-      const gap = 0.1;
-      const row = films.length * thumb.w + (films.length - 1) * gap;
-      films.forEach((film, index) => {
-        const geometry = new PlaneGeometry(thumb.w, thumb.h);
-        const material = new MeshBasicMaterial({ map: posters.get(film.slug)!, color: new Color().setScalar(0.9), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+      const panel = wallText(texture, width, height);
+      panel.name = `Category:${category.id}`;
+      panel.material.color.setScalar(PANEL.rest);
+      place(panel, spot.x, level + centre, spot.z + nz * 0.045, nx, nz);
+      this.materials.push(panel.material);
+      this.geometries.push(panel.geometry);
+      // Its glow, behind it, out past its edges: nothing at rest.
+      const glowGeometry = new PlaneGeometry(width + 2 * PANEL.glow, height + 2 * PANEL.glow);
+      const glow = new MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: AdditiveBlending });
+      const halo = new Mesh(glowGeometry, glow);
+      halo.name = `Category:${category.id}:glow`;
+      place(halo, spot.x, level + centre, spot.z + nz * 0.035, nx, nz);
+      this.root.add(halo);
+      this.materials.push(glow);
+      this.geometries.push(glowGeometry);
+      // Its films, laid out its own way across the middle of the mosaic.
+      const pictures: MeshBasicMaterial[] = [panel.material];
+      const mosaicY = level + centre + height / 2 - PANEL.mosaic.middle;
+      const shown = category.wall.filter((film) => posters.has(film.slug));
+      MOSAICS[category.id].forEach((place_, index) => {
+        const film = shown[index];
+        if (!film) return;
+        const map = cropped(posters.get(film.slug)!, place_.w, place_.h);
+        this.textures.push(map);
+        const geometry = new PlaneGeometry(place_.w, place_.h);
+        const material = new MeshBasicMaterial({ map, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 - index, polygonOffsetUnits: -6 - index });
+        material.color.setScalar(PANEL.rest);
         const mesh = new Mesh(geometry, material);
-        mesh.name = `Creator:${channel.id}:${film.slug}`;
-        // Along the wall, left to right as one faces it (facing a wall that looks -z, the right hand is -x).
-        const along = station.face === "-z" ? -1 : 1;
-        const offset = -row / 2 + thumb.w / 2 + index * (thumb.w + gap);
-        place(mesh, spot.x + along * offset, level + centre - 0.08, spot.z + nz * 0.05, nx, nz);
+        mesh.name = `Category:${category.id}:${film.slug}`;
+        place(mesh, spot.x + along * place_.x, mosaicY + place_.y, spot.z + nz * (0.05 + index * 0.002), nx, nz);
+        // Facing the visitor, its own x runs to their right: a turn about its own z is anticlockwise as they see it.
+        if (place_.turn) {
+          mesh.rotateZ(place_.turn);
+          mesh.updateMatrix();
+        }
         this.root.add(mesh);
         this.materials.push(material);
         this.geometries.push(geometry);
+        pictures.push(material);
       });
-      this.root.add(card);
+      this.root.add(panel);
+      this.lit.push({ stand: { x: spot.x, z: spot.z + nz * CATEGORY_WALL.stand.out }, weight: 0, glow, pictures });
     }
+  }
+
+  /** The panel the visitor stands at (the nearest within reach, as the prompt picks it) lights up; the others go back to rest. */
+  update(delta: number, visitor: { x: number; z: number } | null): void {
+    let nearest = -1;
+    let best = Infinity;
+    if (visitor) {
+      this.lit.forEach((item, index) => {
+        const distance = Math.hypot(visitor.x - item.stand.x, visitor.z - item.stand.z);
+        if (distance <= CATEGORY_WALL.stand.reach && distance < best) {
+          best = distance;
+          nearest = index;
+        }
+      });
+    }
+    const step = 1 - Math.exp(-PANEL.ease * delta);
+    this.lit.forEach((item, index) => {
+      const wanted = index === nearest ? 1 : 0;
+      if (item.weight === wanted) return;
+      item.weight += (wanted - item.weight) * step;
+      if (Math.abs(wanted - item.weight) < 0.002) item.weight = wanted;
+      item.glow.opacity = item.weight * 0.9;
+      const bright = PANEL.rest + (1 - PANEL.rest) * item.weight;
+      for (const picture of item.pictures) picture.color.setScalar(bright);
+    });
+  }
+
+  /** How lit each panel is, left to right as one faces the wall (0 at rest, 1 with the visitor at it). */
+  get weights(): number[] {
+    return this.lit.map((item) => item.weight);
   }
 
   dispose(): void {
@@ -305,27 +444,94 @@ export class CreatorCards {
   }
 }
 
-/** A channel's card: a dark field, a line of the one colour on its top, its name, its handle, its shape at its foot. */
-function cardTexture(channel: Channel, words: CreatorWords, fonts: Fonts): CanvasTexture {
-  const { width, height } = CREATOR.card;
+/** A panel's glow: the one colour, soft round a rectangle the panel's size, clear in its middle (the panel covers it). */
+function glowPicture(width: number, height: number): CanvasTexture {
+  const px = (metres: number) => Math.round(metres * 80);
+  return paintedTexture(px(width + 2 * PANEL.glow), px(height + 2 * PANEL.glow), (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.shadowColor = INK.signal;
+    ctx.shadowBlur = px(PANEL.glow * 0.7);
+    ctx.strokeStyle = INK.signal;
+    ctx.lineWidth = px(0.03);
+    ctx.strokeRect(px(PANEL.glow), px(PANEL.glow), px(width), px(height));
+  });
+}
+
+/** A category's panel: a dark field, a line of the one colour on its top, its number, name and line, what lies under its films, and its count at its foot. */
+function panelTexture(category: Category, words: CategoryWords, fonts: Fonts): CanvasTexture {
+  const { width, height } = CATEGORY_WALL.panel;
   const px = (metres: number) => Math.round(metres * STUDIO.pixels);
   return paintedTexture(px(width), px(height), (ctx, w, h) => {
-    ctx.fillStyle = "rgba(21,19,17,0.92)";
+    ctx.fillStyle = "rgba(21,19,17,0.94)";
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = INK.signal;
-    ctx.fillRect(0, 0, w, px(0.025));
-    const margin = px(0.16);
+    ctx.fillRect(0, 0, w, px(0.022));
+    const margin = px(PANEL.margin);
+    const room = w - 2 * margin;
+    ctx.fillStyle = INK.signal;
+    ctx.font = heading(px(PANEL.number.size), fonts);
+    track(ctx, -px(0.006));
+    ctx.fillText(category.number, margin, px(PANEL.number.baseline));
+    // Its name, on two lines where it needs them.
     ctx.fillStyle = INK.paper;
-    ctx.font = heading(px(0.26), fonts);
-    track(ctx, -px(0.004));
-    ctx.fillText(channel.name, margin, px(0.44));
-    ctx.font = label(px(0.1), fonts);
-    track(ctx, px(0.015));
-    ctx.fillStyle = channel.handle ? INK.signal : INK.smoke;
-    ctx.fillText((channel.handle ?? words.noAddress).toUpperCase(), margin, px(0.62));
+    ctx.font = heading(px(PANEL.name.size), fonts);
+    track(ctx, -px(0.002));
+    wrap(ctx, words.names[category.id], room, 2).forEach((line, index) => ctx.fillText(line, margin, px(PANEL.name.baseline + index * PANEL.name.leading)));
+    // What it is for, under the name: closer to it when the name took one line.
+    const nameLines = wrap(ctx, words.names[category.id], room, 2).length;
+    const lineAt = PANEL.line.baseline - (nameLines > 1 ? 0 : PANEL.name.leading * 0.6);
     ctx.fillStyle = INK.ash;
-    ctx.fillText(words.lines[channel.id].toUpperCase(), margin, h - px(0.16));
+    ctx.font = label(px(PANEL.line.size), fonts);
+    track(ctx, px(0.008));
+    wrap(ctx, words.lines[category.id].toUpperCase(), room, 2).forEach((line, index) => ctx.fillText(line, margin, px(lineAt + index * PANEL.line.leading)));
+    // What lies under the films: the phones' bodies, the strip of film.
+    const middle = px(PANEL.mosaic.middle);
+    const cx = w / 2;
+    if (category.id === "social") {
+      ctx.fillStyle = "#2b2724";
+      for (const spot of MOSAICS.social) {
+        const bw = px(spot.w + 0.05);
+        const bh = px(spot.h + 0.09);
+        roundRect(ctx, cx + px(spot.x) - bw / 2, middle - px(spot.y) - bh / 2, bw, bh, px(0.05));
+      }
+    }
+    if (category.id === "bastidores") {
+      const band = px(0.82);
+      ctx.fillStyle = "#0a0908";
+      ctx.fillRect(0, middle - band / 2, w, band);
+      ctx.fillStyle = "#2c2824";
+      const hole = { w: px(0.06), h: px(0.045) };
+      for (let x = px(0.04); x < w - hole.w; x += px(0.12)) {
+        ctx.fillRect(x, middle - band / 2 + px(0.04), hole.w, hole.h);
+        ctx.fillRect(x, middle + band / 2 - px(0.04) - hole.h, hole.w, hole.h);
+      }
+    }
+    if (category.id === "comercial") {
+      // A bar of the one colour under the large piece, as a campaign's call to act.
+      const hero = MOSAICS.comercial[0]!;
+      ctx.fillStyle = INK.signal;
+      ctx.fillRect(cx + px(hero.x - hero.w / 2), middle - px(hero.y) + px(hero.h / 2) + px(0.03), px(hero.w), px(0.025));
+    }
+    // Its count and how long its films run, at its foot.
+    ctx.fillStyle = INK.smoke;
+    ctx.font = label(px(PANEL.foot.size), fonts);
+    track(ctx, px(0.01));
+    ctx.fillText(words.count(category.films.length).toUpperCase(), margin, px(PANEL.foot.baseline));
+    ctx.textAlign = "right";
+    ctx.fillText(`${category.minutes} MIN`, w - margin, px(PANEL.foot.baseline));
+    ctx.textAlign = "left";
   });
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + width, y, x + width, y + height, radius);
+  ctx.arcTo(x + width, y + height, x, y + height, radius);
+  ctx.arcTo(x, y + height, x, y, radius);
+  ctx.arcTo(x, y, x + width, y, radius);
+  ctx.closePath();
+  ctx.fill();
 }
 
 /** The words of the skill's board. */

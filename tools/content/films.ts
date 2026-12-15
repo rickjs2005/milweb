@@ -33,19 +33,60 @@
  * its title-and-description file, the words it says aloud, what it shows. `source` is under
  * projetos/, or under the home folder when it starts with `~/`. A machine without it keeps the
  * film made from it before (public/portfolio/films); one without either leaves the film out.
+ *
+ * 15 Dec 2026, his words: "vamos organizar nossos videos no milweb sede. adiciona os videos que
+ * forem feitos agora. ai já tem criar uma seção para cada um tipo esse são edit,esse são
+ * comercial,esses são apresentação de projeto, esses são divulgação e etc". So:
+ *   - the programme is in parts by what kind of film each is, no longer by whose it is: edits,
+ *     commercials made for a client, projects shown, MilWeb's own ads, explainers, and the films
+ *     made in code. Whose it is (MilWeb's, the Gojinho Dev channel's, nobody's) is `brand`, which
+ *     the Creator Station still reads to put each film under a channel;
+ *   - the films finished since 3 Dec came in: the headquarters' own (how it was made, for TikTok
+ *     and Reels in two versions and for YouTube, and the four Reels of its floors), the Reels in
+ *     the Minas Gerais accent (the site, the HQ, Kavita Drones), the "caso Xerex" series, the HQ
+ *     for the Gojinho Dev channel and the Christmas tree made in code. None of them had Rick's
+ *     verdict yet when they came in; the first cut of the YouTube one, which he turned down, is
+ *     not here (it was made over: this is the second).
+ * The list below is not in the programme's order: content:sync puts it in order, by part.
+ *
+ * 15 Dec 2026: a brief Rick pasted and approved ("sim") turns the room into a Central
+ * Audiovisual: five categories by what a film is for (SECTIONS), the three channel cards of the
+ * south wall replaced by a panel for each, and for each film what it is for, which networks it
+ * was made for, when it was finished and where it was posted (FACTS, below the list). Where a
+ * film went into two categories, the first was kept: the Xerex series with the edits (Rick calls
+ * them edits), the films made in code with Edits & Motion, the headquarters' Reels with the
+ * commercials, the YouTube film of the headquarters with the making-of.
  */
 type Words = { pt: string; en: string; es: string };
 
-/** The sections of the programme, in the order they are shown. */
-export const SECTIONS = ["code", "milweb", "sites", "gojinho", "music"] as const;
+/**
+ * The parts of the programme, in the order they are shown: the five categories of the Central
+ * Audiovisual (15 Dec 2026), by what each film is for. Edits & Motion, Presentations,
+ * Commercial & Advertising, Content & Social, Behind the scenes & Experiments.
+ */
+export const SECTIONS = ["edits", "apresentacoes", "comercial", "social", "bastidores"] as const;
 export type FilmSection = (typeof SECTIONS)[number];
 
-/** The light site's own films are films made in code. */
-export const LIGHT_SECTION: FilmSection = "code";
+/** A network a film was made for, or posted on. */
+export type Platform = "youtube" | "instagram" | "tiktok";
+/** Where and when a film was posted, as a record of Rick's says so. Nothing is posted that no record shows. */
+export interface Posting {
+  readonly on: Platform;
+  readonly account: string;
+  /** The day, as "2026-12-13". */
+  readonly date: string;
+}
+
+/** Whose film it is: MilWeb's, the Gojinho Dev channel's, or nobody's (a site filmed, a film made in code). */
+export type FilmBrand = "milweb" | "gojinho" | null;
+
+/** The light site's own films are films made in code (motion), and nobody's brand. */
+export const LIGHT_SECTION: FilmSection = "edits";
 
 export interface ExtraFilm {
   readonly slug: string;
   readonly section: FilmSection;
+  readonly brand: FilmBrand;
   readonly source: string;
   readonly title: Words;
   readonly description: Words;
@@ -83,12 +124,12 @@ const siteFilm = (name: string): Words => ({
 });
 
 export const EXTRA_FILMS: readonly ExtraFilm[] = [
-  // -- made in code ------------------------------------------------------------------------
   {
     // remotion-video/src/ai-evolution/AIEvolutionVideo.tsx, its comment.
     slug: "ai-evolution",
-    section: "code",
-    source: "remotion-video/out/ai-evolution.mp4",
+    section: "edits",
+    brand: null,
+    source: "midia/_producao/remotion-video/out/ai-evolution.mp4",
     title: same("AI Evolution"),
     description: {
       pt: "Dos primeiros cálculos binários ao olho digital: sete cenas que nunca cortam, cada uma explode ou converge onde a anterior parou.",
@@ -102,8 +143,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // remotion-video/src/cerebro-llm/README.md.
     slug: "cerebro-llm",
-    section: "code",
-    source: "remotion-video/out/cerebro-llm/cerebro-llm.mp4",
+    section: "social",
+    brand: null,
+    source: "midia/_producao/remotion-video/out/cerebro-llm/cerebro-llm.mp4",
     title: { pt: "Cérebro × LLM", en: "Brain × LLM", es: "Cerebro × LLM" },
     description: {
       pt: "Documentário de bolso sobre o paralelo entre o cérebro humano e os modelos de linguagem, narrado, com a tokenização de verdade de uma frase.",
@@ -115,12 +157,12 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.02,
     unofficial: false,
   },
-  // -- MilWeb ------------------------------------------------------------------------------
   {
     // remotion-video, branch reels-marketing: src/notebook/props.ts and .tts/narrate.py (v4, 13 Aug 2026).
     slug: "fala-comigo",
-    section: "milweb",
-    source: "remotion-video/out/notebook-showcase.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/notebook-showcase.mp4",
     title: { pt: "Fala comigo", en: "Talk to me", es: "Habla conmigo" },
     description: {
       pt: "A MilWeb num notebook em 3D: o site abrindo, o orçamento montado até cair no WhatsApp, a nota que o Google dá ao vivo e projetos entregues. O site como era em agosto de 2026.",
@@ -137,8 +179,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // (.tmp-render/showreel-voz), the final file being gone. Seen at two frames a second: the
     // logistics site reads "Logistics demo" all through.
     slug: "showreel",
-    section: "milweb",
-    source: "remotion-video/out/milweb-portfolio-showreel-vertical.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/milweb-portfolio-showreel-vertical.mp4",
     title: { pt: "Eu fiz todos eles", en: "I made all of them", es: "Los hice todos" },
     description: {
       pt: "“Os sites mais absurdos que você vai ver hoje — e espera até ver o último”: uma logística que vira experiência interativa, um filme sobre café, tecnologia agrícola sem cara de site corporativo… e todos têm uma coisa em comum. Showreel narrado, com trilha e efeitos feitos em código. Entre os sites, um conceito não oficial do Real Madrid.",
@@ -152,8 +195,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // kavita-comercial/README.md (v2).
     slug: "kavita-comercial",
-    section: "milweb",
-    source: "kavita-comercial/entrega/kavita-comercial-v2.mp4",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/kavita-comercial/entrega/kavita-comercial-v2.mp4",
     title: same("Kavita Drones · comercial"),
     description: {
       pt: "Comercial vertical de 60 s: por que considerar um drone agrícola, por que comprar da Kavita, onde encontrar as cinco unidades e como usar o site. Com vídeos da própria Kavita e trechos do vídeo da DJI do T55.",
@@ -169,8 +213,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   // on 3 Dec 2026, their files being gone. Their words are what they say.
   {
     slug: "site-importa",
-    section: "milweb",
-    source: "remotion-video/out/milweb/site-importa.mp4",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/milweb/site-importa.mp4",
     title: { pt: "Site importa", en: "A site matters", es: "El sitio importa" },
     description: {
       pt: "“O principal é ter um site: é a única coisa que está sob o seu domínio.” Um trecho real do podcast @codigoearte — a voz e a abertura são dele — cortado em motion graphics, com legenda palavra por palavra e o milweb.com.br como prova.",
@@ -183,8 +228,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "auditoria",
-    section: "milweb",
-    source: "remotion-video/out/milweb/auditoria-ao-vivo.mp4",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/milweb/auditoria-ao-vivo.mp4",
     title: { pt: "Auditoria ao vivo", en: "A live audit", es: "Auditoría en vivo" },
     description: {
       pt: "A nota que o próprio Google dá ao milweb.com.br, ao vivo, sem editar nada — o que ela quer dizer para quem abre o site — e o convite: comenta “auditoria” que eu mando a do seu de graça.",
@@ -197,8 +243,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "parece-amador",
-    section: "milweb",
-    source: "remotion-video/out/milweb/parece-amador.mp4",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/milweb/parece-amador.mp4",
     title: { pt: "Parece amador", en: "It looks amateur", es: "Parece amateur" },
     description: {
       pt: "O cliente decide em três segundos se confia em você: um site lento ou malfeito parece amador e ele vai embora; um rápido e bem feito muda o julgamento antes de qualquer palavra.",
@@ -214,7 +261,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // OneDrive/Imagens/milweb/milo_video_corrigido.mp4, made with a video model (Veo, by the
     // names of its takes); the rest is the Nexus Geek concept site, then MilWeb's mark.
     slug: "milo-nexus",
-    section: "milweb",
+    section: "apresentacoes",
+    brand: "milweb",
     source: "~/Downloads/milo_nexus_reel.mp4",
     title: { pt: "O Milo e o Nexus Geek", en: "Milo and Nexus Geek", es: "Milo y Nexus Geek" },
     description: {
@@ -229,7 +277,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // Downloads, 25 Jun 2026, named by its prompt ("Prompt Veo…"): what it says and shows.
     slug: "milweb-invisivel",
-    section: "milweb",
+    section: "comercial",
+    brand: "milweb",
     source: "~/Downloads/Prompt_Veo_PT_ou_EN_EN_costu.mp4",
     title: { pt: "Sem site, você fica invisível", en: "Without a site, you're invisible", es: "Sin sitio, eres invisible" },
     description: {
@@ -244,7 +293,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // Downloads, 24 Jun 2026, named by its prompt ("Narração: Enquanto muitos lojistas…").
     slug: "milweb-lojas",
-    section: "milweb",
+    section: "comercial",
+    brand: "milweb",
     source: "~/Downloads/Narração__Enquanto_muitos_loji.mp4",
     title: { pt: "Sua loja precisa de um site", en: "Your shop needs a site", es: "Tu tienda necesita un sitio" },
     description: {
@@ -260,7 +310,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // OneDrive/Vídeos/Clipchamp, Video Project 6 (10 Jun 2026): the takes of a video model
     // (Downloads, same day) cut with music for the iPhone shop.
     slug: "iphone-vinheta",
-    section: "milweb",
+    section: "comercial",
+    brand: "milweb",
     source: "~/OneDrive/Vídeos/Clipchamp/Video Project 6/Exports/Video Project 7.mp4",
     title: { pt: "Loja de iPhone · vinheta", en: "iPhone shop · ident", es: "Tienda de iPhone · cortinilla" },
     description: {
@@ -275,8 +326,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-rolagem/peca.md (v5).
     slug: "vingadores-rolagem",
-    section: "milweb",
-    source: "milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-rolagem/vingadores-doomsday-v5.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-rolagem/vingadores-doomsday-v5.mp4",
     title: { pt: "Vingadores: o site inteiro", en: "Avengers: the whole site", es: "Vengadores: el sitio entero" },
     description: {
       pt: `“Fiz o site que a Marvel não fez”: o site conceito de Vingadores: Doutor Destino numa rolagem só, do topo ao rodapé, sem corte. ${STUDY.pt}`,
@@ -290,8 +342,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // …-vingadores-doomsday/peca.md (v2).
     slug: "vingadores-cortes",
-    section: "milweb",
-    source: "milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-doomsday/vingadores-doomsday-v2.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-doomsday/vingadores-doomsday-v2.mp4",
     title: { pt: "Vingadores: o site em cortes", en: "Avengers: the site in cuts", es: "Vengadores: el sitio en cortes" },
     description: {
       pt: `O mouse arrasta e o Tony Stark vira o Victor von Doom, as duas Terras colidem e o dossiê do Destino abre: o site conceito em 20 s de cortes. Mudo: a música entra no app que publica. ${STUDY.pt}`,
@@ -305,8 +358,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // …-vingadores-notebook/peca.md (v3).
     slug: "vingadores-notebook",
-    section: "milweb",
-    source: "milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-notebook/vingadores-doomsday-v3.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-notebook/vingadores-doomsday-v3.mp4",
     title: { pt: "Vingadores: o site no notebook", en: "Avengers: the site on a laptop", es: "Vengadores: el sitio en el portátil" },
     description: {
       pt: `O site conceito posto na tela de um notebook filmado (vídeo de banco da Mixkit), numa tomada só, com a tela rastreada quadro a quadro. Mudo. ${STUDY.pt}`,
@@ -320,8 +374,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // …-vingadores-antes-depois/ (v1): its marks file and the film's own titles.
     slug: "vingadores-antes-depois",
-    section: "milweb",
-    source: "milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-antes-depois/vingadores-antes-depois-v1.mp4",
+    section: "apresentacoes",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-11-27-tiktok-reels-vingadores-antes-depois/vingadores-antes-depois-v1.mp4",
     title: { pt: "Vingadores: antes e depois", en: "Avengers: before and after", es: "Vengadores: antes y después" },
     description: {
       pt: `Antes, o site oficial do filme; depois, o redesign conceito, em cortes no ritmo de 120 batidas por minuto. Mudo. ${STUDY.pt}`,
@@ -332,11 +387,11 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.5,
     unofficial: true,
   },
-  // -- sites on film --------------------------------------------------------------------------
   {
     // Videos/TERRAL/terral-60s-master.mp4 (30 Jul 2026), the one of the three still there.
     slug: "terral-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/terral-60s-master.mp4",
     title: same("Terral · 60 s"),
     description: siteFilm("Terral"),
@@ -346,7 +401,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "kavita-drones-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/kavita-drones-60s-divulgacao.mp4",
     title: same("Kavita Drones · 60 s"),
     description: siteFilm("da Kavita Drones"),
@@ -356,7 +412,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "kavita-institucional-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/kavita-institucional-60s-web.mp4",
     title: same("Kavita · 60 s"),
     description: siteFilm("institucional da Kavita"),
@@ -366,7 +423,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "atelier-vertex-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/atelier-vertex-v2-60s-web.mp4",
     title: same("Atelier Vertex · 60 s"),
     description: siteFilm("Atelier Vertex"),
@@ -376,7 +434,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "aurex-timepieces-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/aurex-timepieces-60s-web.mp4",
     title: same("Aurex Timepieces · 60 s"),
     description: siteFilm("Aurex Timepieces"),
@@ -386,7 +445,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "aurex-motors-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/aurex-motors-60s-web.mp4",
     title: same("Aurex Motors · 60 s"),
     description: siteFilm("Aurex Motors"),
@@ -396,7 +456,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "rockverse-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/rockverse-60s-web.mp4",
     title: same("Rockverse · 60 s"),
     description: siteFilm("Rockverse"),
@@ -406,7 +467,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   },
   {
     slug: "one-piece-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Videos/TERRAL/one-piece-site-60s-web.mp4",
     title: same("One Piece · 60 s"),
     description: siteFilm("conceito de One Piece"),
@@ -417,7 +479,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // Downloads, 25 Jun 2026: the iPhone shop and its admin panel, recorded, with music.
     slug: "loja-iphone-filme",
-    section: "sites",
+    section: "apresentacoes",
+    brand: null,
     source: "~/Downloads/202606251548.mp4",
     title: { pt: "Loja de iPhone · a loja e o painel", en: "iPhone shop · the shop and its panel", es: "Tienda de iPhone · la tienda y el panel" },
     description: {
@@ -430,12 +493,12 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.1,
     unofficial: false,
   },
-  // -- Gojinho Dev ---------------------------------------------------------------------------
   {
     // gojinho-voz/README.md and TITULO-E-DESCRICAO.md.
     slug: "gojinho-voz",
-    section: "gojinho",
-    source: "gojinho-voz/entrega/gojinho-voz.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/gojinho-voz/entrega/gojinho-voz.mp4",
     title: { pt: "Como uma IA copia a sua voz", en: "How an AI copies your voice", es: "Cómo una IA copia tu voz" },
     description: {
       pt: "O Gojinho Dev explica, sem complicar, como uma inteligência artificial copia uma voz: o que ela analisa (timbre, sotaque, ritmo, pronúncia), como vira uma “receita digital” e como um modelo diz frases que a pessoa nunca disse — e o golpe que pode vir junto.",
@@ -449,8 +512,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // gojinho-landing/README.md and entrega/TITULO-E-DESCRICAO.md.
     slug: "gojinho-landing",
-    section: "gojinho",
-    source: "gojinho-landing/entrega/gojinho-landing.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/gojinho-landing/entrega/gojinho-landing.mp4",
     title: { pt: "Landing page: criar ficou fácil. E fazer funcionar?", en: "A landing page: easy to make. And to make work?", es: "Landing page: crearla es fácil. ¿Y que funcione?" },
     description: {
       pt: "O que é uma landing page, para que serve e o que faz uma funcionar: público certo, oferta clara, confiança e uma página rápida e fácil de usar.",
@@ -461,11 +525,62 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.36,
     unofficial: false,
   },
+  // The "caso Xerex" series (11 to 14 Dec 2026) opens the edits: the Gojinho Dev channel's most seen film.
+  {
+    // remotion-video/src/sherex (roteiro.json) and the memory of the piece: "quero apenas um
+    // edit", Rick's words of 12 Dec. Clips of El Gato's live from the El Gato Clipadas channel.
+    slug: "quem-e-o-xerex",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/sherex/quem-e-o-xerex.mp4",
+    title: { pt: "Quem é o Xerex?", en: "Who is Xerex?", es: "¿Quién es Xerex?" },
+    description: {
+      pt: "Caso Xerex, parte 1. Na live do El Gato, o robô que fazia o jogo dele avisou que um tal de Xerex estava comendo 28 gigas: era o ShareX, um programa de tirar print, e na pasta havia mais de oito mil prints, quase seis mil de um rato do jogo. Contado como investigação policial por um robô narrador, com os cortes reais da live (canal El Gato Clipadas).",
+      en: "The Xerex case, part 1. On El Gato's live stream, the AI building his game warned that something called Xerex was eating 28 GB: it was ShareX, a screenshot tool, and its folder held over eight thousand screenshots, almost six thousand of a rat from the game. Told as a police investigation by a robot narrator, with real clips of the stream (El Gato Clipadas channel). In Portuguese.",
+      es: "Caso Xerex, parte 1. En el directo de El Gato, la IA que hacía su juego avisó que un tal Xerex se estaba comiendo 28 gigas: era ShareX, un programa de capturas, y en su carpeta había más de ocho mil capturas, casi seis mil de una rata del juego. Contado como investigación policial por un robot narrador, con los cortes reales del directo (canal El Gato Clipadas). En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "FFmpeg"],
+    poster: 0.3,
+    unofficial: true,
+  },
+  {
+    // remotion-video/src/tribunal (roteiro.json). Clips from Clipa El Prompt and dudu void.
+    slug: "xerex-no-tribunal",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/tribunal/xerex-no-tribunal.mp4",
+    title: { pt: "O Xerex foi parar no tribunal", en: "The Xerex case goes to court", es: "El caso Xerex llega al tribunal" },
+    description: {
+      pt: "Caso Xerex, parte 2: o mesmo robô era o réu, a acusação e o juiz, e sobrou para o El Gato ser o advogado de defesa. No meio, uma ideia de verdade: o robô não faz o que você quis dizer, faz o que você escreveu. Com cortes da live (canais Clipa El Prompt e dudu void) e um robô narrador.",
+      en: "The Xerex case, part 2: the same AI was the defendant, the prosecution and the judge, which left El Gato as counsel for the defence. In the middle, a real idea: the AI does not do what you meant, it does what you wrote. With clips of the stream (Clipa El Prompt and dudu void channels) and a robot narrator. In Portuguese.",
+      es: "Caso Xerex, parte 2: la misma IA era la acusada, la fiscalía y el juez, y a El Gato le tocó ser el abogado defensor. En medio, una idea de verdad: la IA no hace lo que quisiste decir, hace lo que escribiste. Con cortes del directo (canales Clipa El Prompt y dudu void) y un robot narrador. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "FFmpeg"],
+    poster: 0.1,
+    unofficial: true,
+  },
+  {
+    // remotion-video/src/processo (roteiro.json). Clips from dudu void.
+    slug: "xerex-o-processo",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/processo/xerex-o-processo.mp4",
+    title: { pt: "Caso Xerex: o processo", en: "The Xerex case: the lawsuit", es: "Caso Xerex: el juicio" },
+    description: {
+      pt: "Caso Xerex, parte 3: o robô do El Gato fez um jogo de Roblox, um fã lançou outro com a mesma ideia e ele quis processar. O robô acertou: pela lei de direito autoral, ideia não tem dono; o que tem dono é o que foi feito, o código, o desenho, a música. Com cortes do canal dudu void e um robô narrador.",
+      en: "The Xerex case, part 3: El Gato's AI made a Roblox game, a fan put out another with the same idea, and he wanted to sue. The AI got it right: under copyright law an idea has no owner; what is owned is what was made, the code, the drawing, the music. With clips from the dudu void channel and a robot narrator. In Portuguese.",
+      es: "Caso Xerex, parte 3: la IA de El Gato hizo un juego de Roblox, un fan lanzó otro con la misma idea y él quiso demandar. La IA acertó: según la ley de derechos de autor, una idea no tiene dueño; lo que tiene dueño es lo que se hizo, el código, el dibujo, la música. Con cortes del canal dudu void y un robot narrador. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "FFmpeg"],
+    poster: 0.7,
+    unofficial: true,
+  },
   {
     // remotion-video/src/cenas/exemplos/apps-mudaram.json.
     slug: "apps-mudaram",
-    section: "gojinho",
-    source: "remotion-video/out/cenas/apps-mudaram.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/cenas/apps-mudaram.mp4",
     title: { pt: "Os aplicativos mudaram. O vício continuou.", en: "The apps changed. The habit stayed.", es: "Las apps cambiaron. El vicio siguió." },
     description: {
       pt: "Aos 9 anos, os jogos de celular; aos 17, as redes sociais; hoje, a programação: os aplicativos mudaram, o vício continuou.",
@@ -479,8 +594,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // remotion-video/src/binance-ataque/BinanceAtaqueVideo.tsx, its comment, and script.json.
     slug: "binance-ataque",
-    section: "gojinho",
-    source: "remotion-video/out/binance-ataque/binance-ataque-legendado.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/binance-ataque/binance-ataque-legendado.mp4",
     title: { pt: "Binance: o que já sabemos", en: "Binance: what we know so far", es: "Binance: lo que ya sabemos" },
     description: {
       pt: "O ataque à Binance contado pelo Gojinho Dev só com o que as fontes confirmavam na época, entre papéis, recortes e carimbos, com legenda palavra por palavra.",
@@ -495,8 +611,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // remotion-video/src/ultron-tech/UltronTech.tsx, its comment; the opening's source in
     // milweb-conteudos/marcas/gojinho-dev/referencias/2026-11-09-tiktok-ultron-nogueira.
     slug: "ultron-tech",
-    section: "gojinho",
-    source: "remotion-video/out/ultron-tech/ultron-tech-v1.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/ultron-tech/ultron-tech-v1.mp4",
     title: { pt: "A tecnologia por trás do Ultron", en: "The technology behind Ultron", es: "La tecnología detrás de Ultrón" },
     description: {
       pt: "Abre com a fala original do Ultron e segue com a narração sobre o que da tecnologia do filme existe de verdade, com prints das fontes citadas. Cenas de Vingadores: Era de Ultron (Marvel Studios), abertura do edit de @nogueirarx7 no TikTok e imagens da Mixkit.",
@@ -511,8 +628,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // remotion-video/src/barba-negra/BarbaNegraVibes.tsx, its comment; the audio's source in
     // milweb-conteudos/marcas/gojinho-dev/referencias/2026-11-08-tiktok-barba-negra/nota.md.
     slug: "barba-negra",
-    section: "gojinho",
-    source: "remotion-video/out/barba-negra/barba-negra-vibes.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/barba-negra/barba-negra-vibes.mp4",
     title: same("Barba Negra vibes"),
     description: {
       pt: "A fala do Barba Negra, um print do VS Code e a vida que se quer com programação. Cenas de One Piece (Eiichiro Oda / Toei Animation) e o áudio do edit de @s.0uzar no TikTok, com “Anjos (Pra Quem Tem Fé)”, d'O Rappa.",
@@ -526,8 +644,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // gojinho-novela-nvidia/ESTADO.md and the piece's TITULO-E-DESCRICAO.md.
     slug: "novela-nvidia",
-    section: "gojinho",
-    source: "gojinho-novela-nvidia/entrega/a-novela-da-nvidia.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/gojinho-novela-nvidia/entrega/a-novela-da-nvidia.mp4",
     title: { pt: "A novela da Nvidia", en: "The Nvidia soap opera", es: "La telenovela de Nvidia" },
     description: {
       pt: "Hora da fofoca: o CEO da Nvidia saiu no meio de um escândalo e voltou 11 dias depois. Quem é Jensen Huang, como placas de vídeo viraram o motor da IA e por que a volta dele mexeu com a bolsa. Foto de Jensen Huang: Wikimedia Commons, CC BY 4.0.",
@@ -541,8 +660,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // gojinho-html-css/README.md and entrega/TITULO-E-DESCRICAO.md.
     slug: "resumo-html-css",
-    section: "gojinho",
-    source: "gojinho-html-css/entrega/resumo-honesto-html-css.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/gojinho-html-css/entrega/resumo-honesto-html-css.mp4",
     title: { pt: "Um resumo honesto de HTML e CSS", en: "An honest summary of HTML and CSS", es: "Un resumen honesto de HTML y CSS" },
     description: {
       pt: "Dez minutos de HTML e CSS com narração debochada e um desenho por ideia, em fundo branco: o HTML é um esqueleto de cabeça laranja e o CSS, um estilista azul. Tem palavrão, como no formato.",
@@ -556,8 +676,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // gojinho-logica-pao/ESTADO.md and the piece's TITULO-E-DESCRICAO.md.
     slug: "resumo-logica",
-    section: "gojinho",
-    source: "milweb-conteudos/marcas/gojinho-dev/pecas/2026-11-22-youtube-resumo-honesto-logica/resumo-honesto-logica-de-programacao.mp4",
+    section: "social",
+    brand: "gojinho",
+    source: "midia/_producao/milweb-conteudos/marcas/gojinho-dev/pecas/2026-11-22-youtube-resumo-honesto-logica/resumo-honesto-logica-de-programacao.mp4",
     title: { pt: "Um resumo honesto da lógica de programação", en: "An honest summary of programming logic", es: "Un resumen honesto de la lógica de programación" },
     description: {
       pt: "A lógica de programação explicada numa padaria: um boneco, a tela do caixa e um recibo de R$ 42 — eu só queria comprar pão.",
@@ -571,7 +692,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // Downloads, 23 Oct 2026: what it says (heard) and shows; remotion-video/src/rea.
     slug: "gojinho-rea",
-    section: "gojinho",
+    section: "social",
+    brand: "gojinho",
     source: "~/Downloads/Gojinho_Dev_REA_30s.mp4",
     title: { pt: "REA: engenharia reversa com IA", en: "REA: reverse engineering with AI", es: "REA: ingeniería inversa con IA" },
     description: {
@@ -588,8 +710,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     // 2026 and its song laid as its comment says: Cornfield Chase from 1:18, the rise (1:24.01) on
     // frame 180 — the official audio's loudness rises there, measured.
     slug: "buraco-negro-edit",
-    section: "gojinho",
-    source: "remotion-video/out/buraco-negro-edit-com-musica.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/buraco-negro-edit-com-musica.mp4",
     title: { pt: "Do código ao buraco negro", en: "From code to a black hole", es: "Del código al agujero negro" },
     description: {
       pt: "A gravação real da tela — o código no VS Code, o Live Server — entra no código e mergulha no buraco negro que o Rick renderizou quadro a quadro com o próprio ray tracer. Com “Cornfield Chase” (Hans Zimmer, de Interstellar) a partir de 1:18: a subida da música cai no clarão do sexto segundo.",
@@ -603,7 +726,8 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // Downloads, 5 Nov 2026: what it shows and says.
     slug: "gojinho-barulho",
-    section: "gojinho",
+    section: "edits",
+    brand: "gojinho",
     source: "~/Downloads/video-com-audio.mp4",
     title: { pt: "O barulho que os códigos fazem", en: "The noise code makes", es: "El ruido que hace el código" },
     description: {
@@ -615,12 +739,12 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.36,
     unofficial: false,
   },
-  // -- lyrics into code ----------------------------------------------------------------------
   {
     // remotion-video/src/lyric-code/starshopping.ts, its comment; the version with the song, made 29 Nov 2026.
     slug: "star-shopping-code",
-    section: "music",
-    source: "remotion-video/out/star-shopping-code-com-musica.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/star-shopping-code-com-musica.mp4",
     title: { pt: "Star Shopping em código", en: "Star Shopping in code", es: "Star Shopping en código" },
     description: lyric("Star Shopping", "Lil Peep", "1:35"),
     tags: ["Remotion", "React", "faster-whisper"],
@@ -630,8 +754,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // remotion-video/src/lyric-code/cinnamon.ts (approved by Rick on 15 Nov 2026), rendered again on 3 Dec 2026, the song laid from t0 that evening.
     slug: "cinnamon-code",
-    section: "music",
-    source: "remotion-video/out/lyric/cinnamon-code-com-musica.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/lyric/cinnamon-code-com-musica.mp4",
     title: { pt: "Cinnamon Girl em código", en: "Cinnamon Girl in code", es: "Cinnamon Girl en código" },
     description: lyric("Cinnamon Girl", "Lana Del Rey", "0:40"),
     tags: ["Remotion", "React", "faster-whisper"],
@@ -641,8 +766,9 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // remotion-video/src/lyric-code/mockingbird.ts, rendered again on 3 Dec 2026, the song laid from t0 that evening.
     slug: "mockingbird-code",
-    section: "music",
-    source: "remotion-video/out/lyric/mockingbird-code-com-musica.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/lyric/mockingbird-code-com-musica.mp4",
     title: { pt: "Mockingbird em código", en: "Mockingbird in code", es: "Mockingbird en código" },
     description: lyric("Mockingbird", "Eminem", "3:30"),
     tags: ["Remotion", "React", "faster-whisper"],
@@ -652,15 +778,322 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
   {
     // remotion-video/src/lyric-code/kids.ts, rendered again on 3 Dec 2026, the song laid from t0 that evening.
     slug: "kids-code",
-    section: "music",
-    source: "remotion-video/out/lyric/kids-code-com-musica.mp4",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/lyric/kids-code-com-musica.mp4",
     title: { pt: "Kids em código", en: "Kids in code", es: "Kids en código" },
     description: lyric("Kids", "Current Joys", "0:31"),
     tags: ["Remotion", "React", "faster-whisper"],
     poster: 0.9,
     unofficial: true,
   },
+  // Finished from 4 to 15 Dec 2026, in the order of the programme's parts (the "caso Xerex" series is with the edits, above).
+  {
+    // kavita-comercial/pecas/2026-12-15-reels-mineiro/peca.md. Kavita's own footage, from its
+    // public Instagram, as in the 60-second commercial.
+    slug: "kavita-mineiro",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/kavita-comercial/pecas/2026-12-15-reels-mineiro/kavita-mineiro.mp4",
+    title: { pt: "Kavita Drones · bomba nas costas", en: "Kavita Drones · the backpack sprayer", es: "Kavita Drones · la mochila fumigadora" },
+    description: {
+      pt: "Reel de 26 s com sotaque mineiro e bordão: “Bomba nas costas é trem do passado!”. O drone da Kavita sobre o café, o kavita.com.br de verdade em tela cheia, do T25P de 20 litros ao T100 de 100, o filtro de baterias, o produto entrando no orçamento e a promessa de levar o drone na roça antes da compra. Com vídeos da própria Kavita; voz sintética, sem música.",
+      en: "A 26-second Reel in a Minas Gerais accent, with a catchphrase: “a sprayer on your back is a thing of the past!”. Kavita's drone over the coffee, the real kavita.com.br full screen, from the 20-litre T25P to the 100-litre T100, the battery filter, a product going into the quote, and the offer to bring the drone to the farm before buying. With Kavita's own footage; a synthetic voice, no music. In Portuguese.",
+      es: "Reel de 26 s con acento de Minas Gerais y un lema: “¡la mochila fumigadora es cosa del pasado!”. El dron de Kavita sobre el café, el kavita.com.br real a pantalla completa, del T25P de 20 litros al T100 de 100, el filtro de baterías, el producto entrando en el presupuesto y la promesa de llevar el dron a la finca antes de comprar. Con vídeos de la propia Kavita; voz sintética, sin música. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "Playwright", "FFmpeg"],
+    poster: 0.2,
+    unofficial: false,
+  },
+  {
+    // milweb-conteudos/marcas/milweb/pecas/2026-12-04-tiktok-reels-sede-como-foi-feita/peca.md.
+    slug: "sede-como-foi-feita-a",
+    section: "bastidores",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-04-tiktok-reels-sede-como-foi-feita/sede-como-foi-feita-A.mp4",
+    title: { pt: "Como a sede foi feita · nascendo", en: "How the headquarters was made · rising", es: "Cómo se hizo la sede · naciendo" },
+    description: {
+      pt: "Um notebook numa mesa escura, como se filmado de celular, e na tela 144 capturas reais tiradas enquanto a sede era construída, de 28 de novembro a 3 de dezembro, na ordem em que foram tiradas. Aos 18 s o endereço vira milweb.com.br e entra a chegada gravada no site publicado. O notebook é uma cena do Blender. Mudo: a música entra no app que publica.",
+      en: "A laptop on a dark desk, as if filmed on a phone, and on its screen 144 real captures taken while the headquarters was being built, from 28 November to 3 December, in the order they were taken. At 18 s the address becomes milweb.com.br and the arrival recorded on the live site comes in. The laptop is a Blender scene. Silent: the song is laid on in the app that posts it.",
+      es: "Un portátil en una mesa oscura, como filmado con el móvil, y en su pantalla 144 capturas reales tomadas mientras se construía la sede, del 28 de noviembre al 3 de diciembre, en el orden en que se tomaron. A los 18 s la dirección pasa a milweb.com.br y entra la llegada grabada en el sitio publicado. El portátil es una escena de Blender. Mudo: la música entra en la app que lo publica.",
+    },
+    tags: ["Blender", "Python", "FFmpeg"],
+    poster: 0.9,
+    unofficial: false,
+  },
+  {
+    // The same piece, its version B.
+    slug: "sede-como-foi-feita-b",
+    section: "bastidores",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-04-tiktok-reels-sede-como-foi-feita/sede-como-foi-feita-B.mp4",
+    title: { pt: "Como a sede foi feita · o terminal", en: "How the headquarters was made · the terminal", es: "Cómo se hizo la sede · la terminal" },
+    description: {
+      pt: "O mesmo notebook com a tela dividida: à esquerda, dez pedidos reais do Rick ao Claude Code e o que veio depois de cada um, segundo os registros das sessões (arquivos editados, linhas de código, comandos); à direita, as capturas da sede entre um pedido e o seguinte. O último é “sobe para o GitHub”, com a saída real do push, e o navegador vira milweb.com.br. Mudo: a música entra no app que publica.",
+      en: "The same laptop with a split screen: on the left, ten real requests of Rick's to Claude Code and what followed each, as the session logs record it (files edited, lines of code, commands); on the right, captures of the headquarters between one request and the next. The last is “push it to GitHub”, with the push's real output, and the browser becomes milweb.com.br. Silent: the song is laid on in the app that posts it.",
+      es: "El mismo portátil con la pantalla dividida: a la izquierda, diez pedidos reales de Rick a Claude Code y lo que vino después de cada uno, según los registros de las sesiones (archivos editados, líneas de código, comandos); a la derecha, capturas de la sede entre un pedido y el siguiente. El último es “súbelo a GitHub”, con la salida real del push, y el navegador pasa a milweb.com.br. Mudo: la música entra en la app que lo publica.",
+    },
+    tags: ["Blender", "Python", "FFmpeg"],
+    poster: 0.4,
+    unofficial: false,
+  },
+  {
+    // …/2026-12-04-youtube-sede-como-foi-feita/peca.md: the second cut (11 Dec 2026).
+    slug: "sede-youtube",
+    section: "bastidores",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-04-youtube-sede-como-foi-feita/sede-como-foi-feita-youtube.mp4",
+    title: { pt: "Como foi feita a sede da MilWeb", en: "How the MilWeb headquarters was made", es: "Cómo se hizo la sede de MilWeb" },
+    description: {
+      pt: "Sete minutos e meio para o YouTube abrindo o prédio inteiro: cada parte da sede, a tecnologia que faz ela funcionar, por que foi escolhida e os repositórios que ajudaram. A gravação contínua do site é a espinha, com o código de cada parte entrando num painel ao lado. Narrado em primeira pessoa.",
+      en: "Seven and a half minutes for YouTube opening up the whole building: each part of the headquarters, the technology that makes it work, why it was chosen and the repositories that helped. A continuous recording of the site runs underneath, with each part's code coming in on a panel beside it. Narrated in Portuguese.",
+      es: "Siete minutos y medio para YouTube que abren el edificio entero: cada parte de la sede, la tecnología que la hace funcionar, por qué se eligió y los repositorios que ayudaron. La grabación continua del sitio va de fondo, con el código de cada parte entrando en un panel al lado. Narrado en portugués.",
+    },
+    tags: ["Kokoro", "Python", "FFmpeg", "Playwright"],
+    poster: 0.06,
+    unofficial: false,
+  },
+  {
+    // remotion-video/src/hq-gojinho (roteiro.json) and the memory of the piece (14 Dec 2026).
+    slug: "isso-nao-e-um-jogo",
+    section: "apresentacoes",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/hq-gojinho/isso-nao-e-um-jogo.mp4",
+    title: { pt: "Isso não é um jogo", en: "This isn't a game", es: "Esto no es un juego" },
+    description: {
+      pt: "Parece um jogo, mas é uma empresa de seis andares com doze funcionários, e nenhum é humano: o MilWeb HQ, onde cada bonequinho é o Claude Code trabalhando de verdade no computador do dono. Juntos já entregaram setenta e cinco tarefas; quando acaba o limite do plano, todo mundo entra em pausa. Narrado por um robô, no formato do caso Xerex.",
+      en: "It looks like a game, but it is a six-floor company with twelve employees, none of them human: the MilWeb HQ, where each little figure is Claude Code really working on its owner's computer. Together they have delivered seventy-five tasks; when the plan's limit runs out, everyone goes on pause. Narrated by a robot, in the shape of the Xerex case. In Portuguese.",
+      es: "Parece un juego, pero es una empresa de seis pisos con doce empleados, y ninguno es humano: el MilWeb HQ, donde cada muñequito es Claude Code trabajando de verdad en el ordenador de su dueño. Juntos ya entregaron setenta y cinco tareas; cuando se acaba el límite del plan, todos entran en pausa. Narrado por un robot, en el formato del caso Xerex. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "Playwright"],
+    poster: 0.1,
+    unofficial: false,
+  },
+  {
+    // milweb-conteudos/marcas/milweb/pecas/2026-12-10-reels-sede-01-terreo-direto/peca.md.
+    slug: "sede-01-terreo",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-10-reels-sede-01-terreo-direto/sede-01-terreo-direto.mp4",
+    title: { pt: "A sede · 1 · o térreo", en: "The headquarters · 1 · the lobby", es: "La sede · 1 · la planta baja" },
+    description: {
+      pt: "“Até no site, o empresário é enganado.” Um site de template, inventado para o vídeo, desmorona, e no lugar entra a sede de verdade: a recepção e um andar para cada parte do trabalho. Bordão “código que não vende é enfeite” e o convite para o WhatsApp. Primeiro Reel da série da sede, no estilo direto.",
+      en: "“Even with websites, business owners get fooled.” A template site, made up for the film, falls apart, and the real headquarters takes its place: the lobby and a floor for each part of the work. The catchphrase “code that doesn't sell is decoration” and the call to WhatsApp. The first Reel of the headquarters series, in a direct style. Narrated in Portuguese.",
+      es: "“Hasta con el sitio web, al empresario lo engañan.” Un sitio de plantilla, inventado para el vídeo, se desmorona, y en su lugar entra la sede de verdad: la recepción y un piso para cada parte del trabajo. El lema “código que no vende es adorno” y la invitación al WhatsApp. Primer Reel de la serie de la sede, en estilo directo. Narrado en portugués.",
+    },
+    tags: ["Blender", "Python", "Kokoro", "FFmpeg"],
+    poster: 0.55,
+    unofficial: false,
+  },
+  {
+    // …/2026-12-11-reels-sede-02-projetos-direto/peca.md.
+    slug: "sede-02-projetos",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-11-reels-sede-02-projetos-direto/sede-02-projetos-direto.mp4",
+    title: { pt: "A sede · 2 · projetos", en: "The headquarters · 2 · projects", es: "La sede · 2 · proyectos" },
+    description: {
+      pt: "“Até no portfólio, o empresário é enganado.” Te mostram marca bonita e você nem sabe se foi cliente; no andar de projetos da sede está escrito: a Kavita Drones é cliente de verdade, com o site no ar, e o resto é estudo, com o selo na tela. Segundo Reel da série da sede.",
+      en: "“Even with portfolios, business owners get fooled.” You are shown fine brands and never know whether they were clients; on the headquarters' projects floor it is written: Kavita Drones is a real client, its site live, and the rest are studies, with a seal on screen. The second Reel of the headquarters series. Narrated in Portuguese.",
+      es: "“Hasta con el portafolio, al empresario lo engañan.” Te muestran marcas bonitas y no sabes si fueron clientes; en el piso de proyectos de la sede está escrito: Kavita Drones es cliente de verdad, con el sitio publicado, y el resto es estudio, con el sello en pantalla. Segundo Reel de la serie de la sede. Narrado en portugués.",
+    },
+    tags: ["Blender", "Python", "Kokoro", "FFmpeg"],
+    poster: 0.45,
+    unofficial: false,
+  },
+  {
+    // …/2026-12-11-reels-sede-03-midia-direto/peca.md. It says the floor had 47 films: it did then.
+    slug: "sede-03-midia",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-11-reels-sede-03-midia-direto/sede-03-midia-direto.mp4",
+    title: { pt: "A sede · 3 · mídia", en: "The headquarters · 3 · media", es: "La sede · 3 · medios" },
+    description: {
+      pt: "“Até no vídeo, o empresário é enganado.” Contra o vídeo de banco de imagem que serve para qualquer empresa, um andar só de vídeo: comercial de cliente, site em filme, vídeo curto e vídeo longo, feitos pela mesma mão que faz o site. Terceiro Reel da série da sede.",
+      en: "“Even with video, business owners get fooled.” Against stock footage that would do for any company, a floor just for film: a client's commercial, a site on film, short and long videos, made by the same hand that makes the site. The third Reel of the headquarters series. Narrated in Portuguese.",
+      es: "“Hasta con el vídeo, al empresario lo engañan.” Frente al vídeo de banco de imágenes que sirve para cualquier empresa, un piso solo de vídeo: comercial de cliente, sitio en película, vídeo corto y vídeo largo, hechos por la misma mano que hace el sitio. Tercer Reel de la serie de la sede. Narrado en portugués.",
+    },
+    tags: ["Blender", "Python", "Kokoro", "FFmpeg"],
+    poster: 0.45,
+    unofficial: false,
+  },
+  {
+    // …/2026-12-11-reels-sede-04-rascunho-direto/peca.md.
+    slug: "sede-04-rascunho",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-11-reels-sede-04-rascunho-direto/sede-04-rascunho-direto.mp4",
+    title: { pt: "A sede · 4 · rascunho", en: "The headquarters · 4 · the sketch room", es: "La sede · 4 · borradores" },
+    description: {
+      pt: "“Até no teste, o empresário é enganado.” Contra quem aprende no site do cliente com o dinheiro dele, um andar só para errar: a sala de rascunho, com onze peças que ninguém pagou. Quando chega ao site do cliente, já foi testado. Quarto Reel da série da sede.",
+      en: "“Even with testing, business owners get fooled.” Against those who learn on a client's site with the client's money, a floor just for getting it wrong: the sketch room, with eleven pieces nobody paid for. By the time it reaches a client's site, it has been tested. The fourth Reel of the headquarters series. Narrated in Portuguese.",
+      es: "“Hasta con las pruebas, al empresario lo engañan.” Frente a quien aprende en el sitio del cliente con su dinero, un piso solo para equivocarse: la sala de borradores, con once piezas que nadie pagó. Cuando llega al sitio del cliente, ya está probado. Cuarto Reel de la serie de la sede. Narrado en portugués.",
+    },
+    tags: ["Blender", "Python", "Kokoro", "FFmpeg"],
+    poster: 0.45,
+    unofficial: false,
+  },
+  {
+    // milweb-conteudos/marcas/milweb/pecas/2026-12-13-reels-site-mineiro-piloto/peca.md.
+    slug: "site-mineiro",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/milweb-conteudos/marcas/milweb/pecas/2026-12-13-reels-site-mineiro-piloto/site-mineiro-piloto.mp4",
+    title: { pt: "O site mineiro", en: "The site, Minas Gerais style", es: "El sitio, al estilo de Minas Gerais" },
+    description: {
+      pt: "“Uai! Cê acha que isso é jogo? Isso é o meu site!” O milweb.com.br em tela cheia, com sotaque mineiro: a recepção, o elevador, o andar de projetos, um site fraco inventado que racha e cai, a Kavita Drones como cliente de verdade e o sofá onde se pergunta quanto tempo demora. Bordão: “Site que não vende é trem à toa!”.",
+      en: "“Uai! You think this is a game? This is my site!” milweb.com.br full screen, in a Minas Gerais accent: the lobby, the lift, the projects floor, a weak made-up site that cracks and falls, Kavita Drones as a real client, and the sofa where one asks how long a site takes. The catchphrase: “a site that doesn't sell is good for nothing!”. In Portuguese.",
+      es: "“¡Uai! ¿Crees que esto es un juego? ¡Esto es mi sitio!” milweb.com.br a pantalla completa, con acento de Minas Gerais: la recepción, el ascensor, el piso de proyectos, un sitio flojo inventado que se agrieta y cae, Kavita Drones como cliente de verdad y el sofá donde se pregunta cuánto tarda. El lema: “¡un sitio que no vende no sirve para nada!”. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "Playwright"],
+    poster: 0.1,
+    unofficial: false,
+  },
+  {
+    // remotion-video/src/hq-mineiro and scripts/hq-mineiro/voz.py (14 Dec 2026).
+    slug: "hq-agencia-mineiro",
+    section: "comercial",
+    brand: "milweb",
+    source: "midia/_producao/remotion-video/out/hq-mineiro/hq-agencia-mineiro.mp4",
+    title: { pt: "A agência de IA, em mineiro", en: "The AI agency, Minas Gerais style", es: "La agencia de IA, al estilo de Minas Gerais" },
+    description: {
+      pt: "O MilWeb HQ no jeito do site mineiro: seis andares e doze funcionários, todos inteligência artificial; a Marina distribui o serviço, a Bia escreve, a Clara edita vídeo, o Vítor trabalha ao vivo, e são setenta e cinco serviços entregues. “Eles cuidam do conteúdo. O seu site, quem cuida sou eu.”",
+      en: "The MilWeb HQ in the style of the Minas Gerais site: six floors and twelve employees, all of them artificial intelligence; Marina hands out the work, Bia writes, Clara edits video, Vítor works live, and seventy-five jobs have been delivered. “They look after the content. Your site, I look after.” In Portuguese.",
+      es: "El MilWeb HQ al estilo del sitio de Minas Gerais: seis pisos y doce empleados, todos inteligencia artificial; Marina reparte el trabajo, Bia escribe, Clara edita vídeo, Vítor trabaja en directo, y son setenta y cinco trabajos entregados. “Ellos se ocupan del contenido. De tu sitio me ocupo yo.” En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "Playwright"],
+    poster: 0.12,
+    unofficial: false,
+  },
+  {
+    // milweb-conteudos/marcas/gojinho-dev/pecas/2026-12-13-tiktok-arvore-de-natal/peca.md.
+    slug: "arvore-de-natal",
+    section: "bastidores",
+    brand: "gojinho",
+    source: "midia/gojinho-dev/videos/curtos/2026-12-13-arvore-de-natal-em-codigo.mp4",
+    title: { pt: "Árvore de Natal em código", en: "A Christmas tree in code", es: "Árbol de Navidad en código" },
+    description: {
+      pt: "Primeiro o código, depois a árvore se montando, num plano só de 15 segundos: um programa em Python, com numpy e pygame, que desenha a árvore e grava o próprio vídeo. Sem som e sem texto na tela.",
+      en: "The code first, then the tree putting itself together, in a single 15-second shot: a Python program, with numpy and pygame, that draws the tree and records its own film. No sound and no words on screen.",
+      es: "Primero el código, después el árbol armándose, en un solo plano de 15 segundos: un programa en Python, con numpy y pygame, que dibuja el árbol y graba su propio vídeo. Sin sonido y sin texto en pantalla.",
+    },
+    tags: ["Python", "numpy", "pygame", "FFmpeg"],
+    poster: 0.85,
+    unofficial: false,
+  },
 ];
+
+/** What the Central Audiovisual says of a film beside its title and description. */
+export interface FilmFacts {
+  /** What it is for, in a line. */
+  readonly objective: Words;
+  /** The networks it was made for, as its piece's notes say; none where they do not say. */
+  readonly madeFor: readonly Platform[];
+  /** Where it was posted: only what a record of Rick's shows. */
+  readonly posted: readonly Posting[];
+  /** The day it was finished ("2026-12-15"), as its file's name in midia/ or its notes say; null where nothing does. */
+  readonly date: string | null;
+}
+
+const IG: Platform = "instagram";
+const TT: Platform = "tiktok";
+const YT: Platform = "youtube";
+const facts = (objective: Words, date: string | null, madeFor: readonly Platform[] = [], posted: readonly Posting[] = []): FilmFacts => ({ objective, madeFor, posted, date });
+const LYRICS: Words = {
+  pt: "Sincronizar código digitado com a letra da música",
+  en: "Sync typed code with the song's lyrics",
+  es: "Sincronizar código tecleado con la letra de la canción",
+};
+const MINUTE: Words = { pt: "Mostrar o site inteiro em um minuto", en: "Show the whole site in one minute", es: "Mostrar el sitio entero en un minuto" };
+
+/**
+ * Every film of the room, the light site's included, by its slug. The dates are the finished
+ * film's: the day in its name in midia/INDICE.md, or the day its notes give where the file was
+ * made again later (the three ads of 15 Aug 2026 rendered again on 3 Dec). The one film posted
+ * on record is "Quem é o Xerex?" (Instagram @gojinhodev, 13 Dec 2026: the numbers Rick pasted on 14 Dec).
+ */
+export const FACTS: Readonly<Record<string, FilmFacts>> = {
+  // -- Edits & Motion --
+  "quem-e-o-xerex": facts(
+    { pt: "Contar um meme do momento com ritmo de investigação", en: "Tell a trending meme at the pace of an investigation", es: "Contar un meme del momento con ritmo de investigación" },
+    "2026-12-11",
+    [IG, TT],
+    [{ on: IG, account: "@gojinhodev", date: "2026-12-13" }],
+  ),
+  "xerex-no-tribunal": facts(
+    { pt: "Continuar a série e explicar como a IA lê um pedido", en: "Carry on the series and explain how an AI reads a request", es: "Seguir la serie y explicar cómo la IA lee un pedido" },
+    "2026-12-14",
+    [IG, TT],
+  ),
+  "xerex-o-processo": facts(
+    { pt: "Fechar a trilogia explicando direito autoral", en: "Close the trilogy by explaining copyright", es: "Cerrar la trilogía explicando los derechos de autor" },
+    "2026-12-14",
+    [IG, TT],
+  ),
+  "apps-mudaram": facts({ pt: "Fazer quem programa se reconhecer em 20 segundos", en: "Make programmers see themselves in 20 seconds", es: "Que quien programa se reconozca en 20 segundos" }, "2026-11-03"),
+  "barba-negra": facts({ pt: "Edit de cenas e música no ritmo de uma trend", en: "An edit of scenes and music on a trend's beat", es: "Edit de escenas y música al ritmo de una tendencia" }, "2026-11-08"),
+  "buraco-negro-edit": facts({ pt: "Ir do código ao render no tempo da música", en: "Go from the code to the render on the music's beat", es: "Ir del código al render al ritmo de la música" }, "2026-11-15"),
+  "gojinho-barulho": facts({ pt: "Entrar numa trend com código no lugar dos objetos", en: "Join a trend with code in place of the objects", es: "Sumarse a una tendencia con código en lugar de objetos" }, "2026-11-05"),
+  "star-shopping-code": facts(LYRICS, "2026-11-29"),
+  "cinnamon-code": facts(LYRICS, "2026-12-03"),
+  "mockingbird-code": facts(LYRICS, "2026-12-03"),
+  "kids-code": facts(LYRICS, "2026-12-03"),
+  cosmos: facts({ pt: "Um zoom contínuo em shader, sem nenhum corte", en: "A continuous shader zoom, without a single cut", es: "Un zoom continuo en shader, sin ningún corte" }, null),
+  explosion: facts({ pt: "Física de partículas que vira interface", en: "Particle physics that turns into an interface", es: "Física de partículas que se vuelve interfaz" }, null),
+  reel: facts({ pt: "Um site nascendo, todo animado em código", en: "A site being born, all animated in code", es: "Un sitio naciendo, todo animado en código" }, null),
+  unveil: facts({ pt: "Revelar um produto em 3D com partículas", en: "Reveal a product in 3D with particles", es: "Revelar un producto en 3D con partículas" }, null),
+  timescale: facts({ pt: "Uma história longa numa só jornada de câmera", en: "A long story in a single camera journey", es: "Una historia larga en un solo viaje de cámara" }, null),
+  blackhole: facts({ pt: "Física real de buraco negro, com trilha feita em código", en: "Real black-hole physics, with a score made in code", es: "Física real de agujero negro, con banda sonora hecha en código" }, null),
+  "ai-evolution": facts({ pt: "Sete cenas que se transformam sem cortar", en: "Seven scenes that transform without a cut", es: "Siete escenas que se transforman sin cortar" }, "2026-07-12"),
+  // -- Presentations --
+  "terral-filme": facts(MINUTE, "2026-07-30"),
+  "kavita-drones-filme": facts(MINUTE, "2026-08-01"),
+  "kavita-institucional-filme": facts(MINUTE, "2026-08-01"),
+  "atelier-vertex-filme": facts(MINUTE, "2026-08-01"),
+  "aurex-timepieces-filme": facts(MINUTE, "2026-08-01"),
+  "aurex-motors-filme": facts(MINUTE, "2026-08-01"),
+  "rockverse-filme": facts(MINUTE, "2026-08-01"),
+  "one-piece-filme": facts(MINUTE, "2026-08-01"),
+  "loja-iphone-filme": facts({ pt: "Mostrar a loja e o painel por dentro", en: "Show the shop and its dashboard from the inside", es: "Mostrar la tienda y su panel por dentro" }, "2026-06-25"),
+  "vingadores-rolagem": facts({ pt: "Mostrar o site conceito numa rolagem só", en: "Show the concept site in a single scroll", es: "Mostrar el sitio conceptual en un solo scroll" }, "2026-11-27", [TT, IG]),
+  "vingadores-cortes": facts({ pt: "Mostrar o site conceito em cortes rápidos", en: "Show the concept site in quick cuts", es: "Mostrar el sitio conceptual en cortes rápidos" }, "2026-11-27", [TT, IG]),
+  "vingadores-notebook": facts({ pt: "Mostrar o site conceito num notebook", en: "Show the concept site on a laptop", es: "Mostrar el sitio conceptual en un portátil" }, "2026-11-27", [TT, IG]),
+  "vingadores-antes-depois": facts({ pt: "Mostrar o antes e o depois do site conceito", en: "Show the concept site before and after", es: "Mostrar el antes y el después del sitio conceptual" }, "2026-11-27", [TT, IG]),
+  "milo-nexus": facts({ pt: "Apresentar um site conceito pelo mascote da MilWeb", en: "Present a concept site through MilWeb's mascot", es: "Presentar un sitio conceptual con la mascota de MilWeb" }, "2026-07-02"),
+  "fala-comigo": facts({ pt: "Apresentar a MilWeb e o caminho até o orçamento", en: "Present MilWeb and the way to a quote", es: "Presentar MilWeb y el camino hasta el presupuesto" }, "2026-08-13"),
+  showreel: facts({ pt: "Mostrar vários sites da MilWeb num vídeo só", en: "Show many of MilWeb's sites in a single film", es: "Mostrar varios sitios de MilWeb en un solo vídeo" }, "2026-09-04"),
+  "isso-nao-e-um-jogo": facts({ pt: "Apresentar o MilWeb HQ, a agência de IA", en: "Present the MilWeb HQ, the AI agency", es: "Presentar el MilWeb HQ, la agencia de IA" }, "2026-12-14", [IG]),
+  // -- Commercial & Advertising --
+  "kavita-comercial": facts({ pt: "Mostrar por que comprar o drone da Kavita", en: "Show why to buy Kavita's drone", es: "Mostrar por qué comprar el dron de Kavita" }, "2026-10-24", [IG]),
+  "kavita-mineiro": facts({ pt: "Levar o produtor ao orçamento no site", en: "Bring the farmer to the quote on the site", es: "Llevar al productor al presupuesto en el sitio" }, "2026-12-15", [IG]),
+  "iphone-vinheta": facts({ pt: "Abrir os anúncios da Loja de iPhone", en: "Open the iPhone shop's ads", es: "Abrir los anuncios de la tienda de iPhone" }, "2026-06-10"),
+  "milweb-invisivel": facts({ pt: "Vender site para quem ainda não tem", en: "Sell a site to whoever has none yet", es: "Vender un sitio a quien todavía no tiene" }, "2026-06-25"),
+  "milweb-lojas": facts({ pt: "Vender site para lojista que só usa rede social", en: "Sell a site to shopkeepers who only use social media", es: "Vender un sitio al comerciante que solo usa redes" }, "2026-06-24"),
+  "site-importa": facts({ pt: "Convencer quem ainda não tem site", en: "Win over whoever has no site yet", es: "Convencer a quien todavía no tiene sitio" }, "2026-08-15"),
+  auditoria: facts({ pt: "Trazer pedidos de auditoria grátis", en: "Bring in requests for a free audit", es: "Traer pedidos de auditoría gratis" }, "2026-08-15"),
+  "parece-amador": facts({ pt: "Mostrar o custo de um site lento", en: "Show what a slow site costs", es: "Mostrar lo que cuesta un sitio lento" }, "2026-08-15"),
+  "sede-01-terreo": facts({ pt: "Levar ao WhatsApp mostrando a sede", en: "Lead to WhatsApp by showing the headquarters", es: "Llevar al WhatsApp mostrando la sede" }, "2026-12-10", [IG, TT]),
+  "sede-02-projetos": facts({ pt: "Mostrar que cliente é cliente e estudo é estudo", en: "Show that a client is a client and a study a study", es: "Mostrar que cliente es cliente y estudio es estudio" }, "2026-12-11", [IG, TT]),
+  "sede-03-midia": facts({ pt: "Vender o vídeo junto com o site", en: "Sell the video along with the site", es: "Vender el vídeo junto con el sitio" }, "2026-12-11", [IG, TT]),
+  "sede-04-rascunho": facts({ pt: "Mostrar que o erro fica na sala de rascunho", en: "Show that mistakes stay in the sketch room", es: "Mostrar que el error se queda en la sala de borradores" }, "2026-12-11", [IG, TT]),
+  "site-mineiro": facts({ pt: "Chamar atenção com sotaque e bordão", en: "Catch the eye with an accent and a catchphrase", es: "Llamar la atención con acento y un lema" }, "2026-12-14", [IG]),
+  "hq-agencia-mineiro": facts({ pt: "Vender o site, com a agência de prova", en: "Sell the site, with the agency as proof", es: "Vender el sitio, con la agencia como prueba" }, "2026-12-14", [IG]),
+  // -- Content & Social --
+  "cerebro-llm": facts({ pt: "Explicar como um modelo de linguagem funciona", en: "Explain how a language model works", es: "Explicar cómo funciona un modelo de lenguaje" }, "2026-10-20"),
+  "gojinho-voz": facts({ pt: "Explicar como uma IA copia uma voz", en: "Explain how an AI copies a voice", es: "Explicar cómo una IA copia una voz" }, "2026-10-23"),
+  "gojinho-landing": facts({ pt: "Explicar o que faz uma landing page funcionar", en: "Explain what makes a landing page work", es: "Explicar qué hace funcionar una landing page" }, "2026-10-29"),
+  "binance-ataque": facts({ pt: "Explicar um ataque com o que já se sabe", en: "Explain an attack with what is known so far", es: "Explicar un ataque con lo que ya se sabe" }, "2026-11-02"),
+  "ultron-tech": facts({ pt: "Separar o que é filme do que já existe", en: "Tell what is film from what already exists", es: "Separar lo que es película de lo que ya existe" }, "2026-11-09"),
+  "novela-nvidia": facts({ pt: "Contar a história da Nvidia em capítulos", en: "Tell Nvidia's story in chapters", es: "Contar la historia de Nvidia en capítulos" }, "2026-11-23", [YT]),
+  "resumo-html-css": facts({ pt: "Ensinar HTML e CSS sem enrolação", en: "Teach HTML and CSS without the padding", es: "Enseñar HTML y CSS sin rodeos" }, "2026-11-15", [YT]),
+  "resumo-logica": facts({ pt: "Ensinar lógica de programação do zero", en: "Teach programming logic from scratch", es: "Enseñar lógica de programación desde cero" }, "2026-11-22", [YT]),
+  "gojinho-rea": facts({ pt: "Explicar engenharia reversa com IA em 30 segundos", en: "Explain reverse engineering with AI in 30 seconds", es: "Explicar ingeniería inversa con IA en 30 segundos" }, "2026-10-23"),
+  // -- Behind the scenes & Experiments --
+  "sede-como-foi-feita-a": facts({ pt: "Mostrar a sede sendo construída, captura a captura", en: "Show the headquarters being built, capture by capture", es: "Mostrar la sede construyéndose, captura a captura" }, "2026-12-04", [TT, IG]),
+  "sede-como-foi-feita-b": facts({ pt: "Mostrar os pedidos e o código por trás da sede", en: "Show the requests and the code behind the headquarters", es: "Mostrar los pedidos y el código detrás de la sede" }, "2026-12-04", [TT, IG]),
+  "sede-youtube": facts({ pt: "Explicar cada parte da sede e a tecnologia dela", en: "Explain each part of the headquarters and its technology", es: "Explicar cada parte de la sede y su tecnología" }, "2026-12-11", [YT]),
+  "arvore-de-natal": facts({ pt: "Testar uma animação feita só com Python", en: "Try out an animation made with nothing but Python", es: "Probar una animación hecha solo con Python" }, "2026-12-13", [TT]),
+};
 
 /**
  * The films on the Media Studio's Content Wall (3 Dec 2026, night: Rick's brief turns the media

@@ -17,7 +17,7 @@ import { SOCIAL } from "../../../milweb/src/data/social";
 import { buildProjectGuide } from "../../../milweb/src/data/project-guide";
 import { DELIVERABLES, FAIR_PRICE, FAQ, LAB, LAB_PAGE, PROCESS, PROFILE, TECH, UI } from "../../../milweb/src/lib/content";
 import { extraBySlug } from "./extras";
-import { EXTRA_FILMS, FOYER, LIGHT_SECTION, SKILL } from "./films";
+import { EXTRA_FILMS, FACTS, FOYER, LIGHT_SECTION, SECTIONS, SKILL } from "./films";
 import { FILM_POSTERS, FLOORS, UNOFFICIAL } from "./floors";
 
 const SITE_PUBLIC = path.resolve("../milweb/public");
@@ -346,6 +346,13 @@ for (const [floor, slugs] of Object.entries(FLOORS)) {
   floors[floor] = await Promise.all(slugs.map(work));
 }
 
+/** What the Central Audiovisual says of a film (films.ts: FACTS): every film of the room has it. */
+function factsOf(slug: string) {
+  const facts = FACTS[slug];
+  if (!facts) throw new Error(`[content] "${slug}" has no facts in tools/content/films.ts (FACTS): what it is for, what it was made for, its day`);
+  return { objective: facts.objective, madeFor: facts.madeFor, posted: facts.posted, date: facts.date };
+}
+
 // The media floor: the films made in code, as the light site's lab shows them. They are films
 // for a phone, upright, and the building plays the light site's whole version of each — the one
 // with its sound — made lighter for a page to stream (encodeFilm). Each is measured as it comes
@@ -383,6 +390,8 @@ for (const clip of LAB) {
     ...edit,
     unofficial: false,
     section: LIGHT_SECTION,
+    brand: null,
+    ...factsOf(name),
     wide: measure ? measure.width > measure.height : false,
   });
 }
@@ -416,9 +425,60 @@ for (const film of EXTRA_FILMS) {
     ...filmEdit(to, measure.sound),
     unofficial: film.unofficial,
     section: film.section,
+    brand: film.brand,
+    ...factsOf(film.slug),
     wide: measure.width > measure.height,
   });
 }
+
+// The programme in its parts, in their order (films.ts: SECTIONS), each part in the order its
+// films came above: the light site's first, then the list of films.ts.
+media.sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section));
+
+// The video wall over the Content Wall (15 Dec 2026, Rick: "do outro lado poderia ser igual
+// aquela tela jornal nacional com monte imagens passando"): three frames of every film of the
+// room, upright (a film made wide shows its middle, filling the cell), in one picture the wall's
+// screens read from. Made again only when the films changed.
+const WALL = { cell: [108, 192] as const, frames: 3, columns: 18, at: [0.22, 0.5, 0.78] as const };
+async function wallAtlas(): Promise<{ atlas: string; columns: number; rows: number; frames: number; order: string[] } | null> {
+  const films = media.filter((clip) => clip.video);
+  if (films.length === 0) return null;
+  const [cw, ch] = WALL.cell;
+  const rows = Math.ceil((films.length * WALL.frames) / WALL.columns);
+  const to = path.join(FILMS, "wall-atlas.webp");
+  const stampFile = path.join(EDIT_CACHE, "wall-atlas.from");
+  const stamp = films.map((clip) => `${clip.slug}:${statSync(path.join(MEDIA, "..", clip.video!)).size}`).join("|") + `|${WALL.cell.join("x")}|${WALL.at.join(",")}|cover`;
+  const order = films.map((clip) => clip.slug);
+  const result = { atlas: "/portfolio/films/wall-atlas.webp", columns: WALL.columns, rows, frames: WALL.frames, order };
+  if (existsSync(to) && existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp) {
+    bytes += statSync(to).size;
+    return result;
+  }
+  const cells: { input: Buffer; left: number; top: number }[] = [];
+  for (const [index, clip] of films.entries()) {
+    const file = path.join(MEDIA, "..", clip.video!);
+    const duration = clip.duration ?? measureFilm(file).duration;
+    for (const [frame, at] of WALL.at.entries()) {
+      const grab = spawnSync("ffmpeg", ["-v", "error", "-ss", String(duration * at), "-i", file, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], { maxBuffer: 32 * 1024 * 1024 });
+      if (grab.status !== 0 || grab.stdout.length === 0) throw new Error(`[content] no frame of ${clip.slug} at ${at}`);
+      const picture = await sharp(grab.stdout)
+        .resize(cw, ch, { fit: "cover" })
+        .png()
+        .toBuffer();
+      const cell = index * WALL.frames + frame;
+      cells.push({ input: picture, left: (cell % WALL.columns) * cw, top: Math.floor(cell / WALL.columns) * ch });
+    }
+  }
+  await sharp({ create: { width: WALL.columns * cw, height: rows * ch, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+    .composite(cells)
+    .webp({ quality: 72 })
+    .toFile(to);
+  mkdirSync(EDIT_CACHE, { recursive: true });
+  writeFileSync(stampFile, stamp);
+  bytes += statSync(to).size;
+  return result;
+}
+const videoWall = await wallAtlas();
 
 // Rick's own picture, for the office's panel: the one the light site already shows.
 let avatar: string | null = null;
@@ -463,6 +523,8 @@ const portfolio = {
     // skill they are made with, as its own repository describes it.
     foyer: FOYER.filter((slug) => media.some((clip) => clip.slug === slug && clip.video)),
     skill: SKILL,
+    // The video wall's picture: three frames of each film, in `order`, row after row.
+    wall: videoWall,
   },
   office: {
     headline: PROFILE.headline ?? null,

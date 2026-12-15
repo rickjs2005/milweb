@@ -390,17 +390,30 @@ export interface Dictionary {
     core: string;
   };
 
-  /** The Media Studio: its main station's name, the channels' cards and panel, the skill's board and panel. */
+  /** The Media Studio: its main station's name, the Central Audiovisual's panels, gallery and player, the skill's board and panel. */
   studio: {
     suite: string;
-    /** Each channel's shape and kind, on its card. */
-    channels: { youtube: string; instagram: string; tiktok: string };
-    /** What a channel without an address says instead of its handle. */
-    noAddress: string;
-    /** Over the room's films in a channel's shape, in its panel. */
-    inRoom: string;
-    open: (name: string) => string;
+    /** Each category of film: its name, what it is for (a line, on its panel) and what it holds (its gallery). */
+    categories: Record<"edits" | "apresentacoes" | "comercial" | "social" | "bastidores", { name: string; line: string; about: string }>;
+    /** "18 vídeos". */
+    count: (films: number) => string;
+    /** The facts of a film, in the player. */
+    facts: { objective: string; format: string; madeFor: string; posted: string; madeWith: string; date: string; brand: string };
+    /** Whether a film has sound, after its shape: "com som". */
+    sound: { on: string; off: string };
+    platforms: { youtube: string; instagram: string; tiktok: string };
+    brands: { milweb: string; gojinho: string };
+    /** On a film of the gallery, for whoever cannot see its picture: "Assistir". */
     watch: string;
+    back: string;
+    /** Puts the film on the room's big screen, the visitor at the editing desk. */
+    big: string;
+    previous: string;
+    next: string;
+    /** "2 / 14". */
+    position: (at: number, of: number) => string;
+    /** The keys of the gallery, and of the player. */
+    keys: { gallery: string; player: string };
     flow: string;
     tools: string;
     does: string;
@@ -433,7 +446,7 @@ export interface Dictionary {
     /** The bar that says how far into the film it is, and moves it. */
     seek: string;
     /** The parts of the programme, by name. */
-    sections: { code: string; milweb: string; sites: string; gojinho: string; music: string };
+    sections: { edits: string; apresentacoes: string; comercial: string; social: string; bastidores: string };
     /** What the room is, on the board beside the screen at rest: a title, the words lit after it, a line under them. */
     room: { title: string; highlight: string; sub: string };
     /** Over the far board's timeline of the film on: "Timeline". */

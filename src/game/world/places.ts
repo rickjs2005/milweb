@@ -1,3 +1,4 @@
+import { FILM_SECTIONS, type FilmSection } from "@/data/portfolio";
 import { NETWORKS, type NetworkId } from "@/data/social";
 import { HQ, type Vec3 } from "./layout";
 import rawFloors from "./layout/floors.json";
@@ -326,32 +327,36 @@ export interface FloorCore {
 
 /**
  * The stations of a floor, in the order one meets them from the lifts: the Research Lab's four,
- * then the Media Studio's two on its south wall (the Creator Station, Editing Technology).
+ * then the Media Studio's two on its south wall (the Central Audiovisual, whose id is still
+ * "creator", and Editing Technology).
  */
 export const STATION_IDS = ["development", "intelligence", "creative", "systems", "creator", "technology"] as const;
 export type StationId = (typeof STATION_IDS)[number];
 
 /**
- * The Media Studio's Creator Station: a card for each of Rick's channels on its panel, left to
- * right as one faces it — how wide and tall a card is, how high its middle, the gap between two;
- * and where one stands at a card to open it (this far out from the wall, this near).
+ * The Media Studio's Central Audiovisual (15 Dec 2026; its station keeps the id "creator", as the
+ * plan and the bake know it): a panel for each category of film on its wall, left to right as one
+ * faces it, in the categories' order — how wide and tall a panel is, how high its middle, the gap
+ * between two; and where one stands at a panel to open it (this far out from the wall, this near:
+ * the nearest panel answers, so the reaches of two neighbours may overlap).
  */
-export const CREATOR = {
-  channels: ["youtube", "instagram", "tiktok"] as const,
-  card: { width: 3.0, height: 2.4, centre: 2.1, gap: 0.5 },
-  stand: { out: 1.7, reach: 1.45 },
+export const CATEGORY_WALL = {
+  categories: FILM_SECTIONS,
+  panel: { width: 1.84, height: 2.4, centre: 2.1, gap: 0.2 },
+  stand: { out: 1.7, reach: 1.2 },
 } as const;
-export type ChannelId = (typeof CREATOR.channels)[number];
+export type CategoryId = FilmSection;
 
-/** The cards of a Creator Station, left to right as one faces its wall: each its channel and its middle on the wall. */
-export function creatorCards(station: { readonly x0: number; readonly x1: number; readonly z: number; readonly face: WallFace }): { channel: ChannelId; x: number; z: number; face: WallFace }[] {
-  const { width, gap } = CREATOR.card;
+/** The panels of the Central Audiovisual, left to right as one faces its wall: each its category and its middle on the wall. */
+export function categoryPanels(station: { readonly x0: number; readonly x1: number; readonly z: number; readonly face: WallFace }): { category: CategoryId; x: number; z: number; face: WallFace }[] {
+  const { width, gap } = CATEGORY_WALL.panel;
   const middle = (station.x0 + station.x1) / 2;
-  // Facing a wall that looks -z one faces +z, and the right hand is -x: the first card is the one at the greatest x.
+  const half = (CATEGORY_WALL.categories.length - 1) / 2;
+  // Facing a wall that looks -z one faces +z, and the right hand is -x: the first panel is the one at the greatest x.
   const along = station.face === "-z" ? -1 : 1;
-  return CREATOR.channels.map((channel, index) => ({
-    channel,
-    x: middle + along * (index - 1) * (width + gap),
+  return CATEGORY_WALL.categories.map((category, index) => ({
+    category,
+    x: middle + along * (index - half) * (width + gap),
     z: station.z,
     face: station.face,
   }));

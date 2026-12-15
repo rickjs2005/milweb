@@ -504,6 +504,12 @@ const FAR = {
   time: { baseline: 3.36, size: 0.17 },
   timeline: { heading: 1.98, gutter: 0.28, video: { top: 2.1, height: 0.34 }, sound: { top: 2.52, height: 0.34 } },
   playhead: 0.024,
+  /**
+   * The programme at rest, at full size: the first part's number this far under the heading's
+   * line (`top`), each part's minutes this far under its number's line, and the next part this
+   * far on; the last part's minutes end at least `foot` over the board's foot (the count is there).
+   */
+  programme: { top: 0.3, gap: 0.62, drop: 0.05, step: 0.58, foot: 0.55 },
 } as const;
 
 /** The shots of a film on its timeline: from one cut to the next, the first from its start and the last to its end. */
@@ -740,27 +746,31 @@ export class FilmBoards {
     const showing = this.showing;
     if (!showing) {
       ctx.fillText(words.onNow.toUpperCase(), margin, y);
-      y += px(0.62);
-      // The programme by its parts: how many films each, and how long they run together.
-      for (const section of FILM_SECTIONS) {
-        const films = this.programme.filter((clip) => clip.section === section);
-        if (films.length === 0) continue;
+      // The programme by its parts: how many films each, and how long they run together. Five
+      // parts fill the board at full size; more are drawn closer and smaller (k), so the last
+      // clears the count at its foot.
+      const parts = FILM_SECTIONS.map((section) => ({ section, films: this.programme.filter((clip) => clip.section === section) })).filter((part) => part.films.length > 0);
+      const room = height / px(1) - FAR.programme.foot - FAR.programme.top;
+      const k = Math.min(1, room / (FAR.programme.gap + FAR.programme.drop + Math.max(0, parts.length - 1) * FAR.programme.step));
+      y += px(FAR.programme.gap * k);
+      for (const { section, films } of parts) {
         const minutes = Math.round(films.reduce((sum, clip) => sum + (clip.duration ?? 0), 0) / 60);
         ctx.fillStyle = INK.signal;
-        ctx.font = heading(px(0.38), fonts);
-        track(ctx, -px(0.01));
+        ctx.font = heading(px(0.38 * k), fonts);
+        track(ctx, -px(0.01 * k));
         ctx.fillText(String(films.length).padStart(2, "0"), margin, y);
         // The name clear of the number, however wide its figures are.
-        const indent = margin + ctx.measureText("00").width + px(0.18);
+        const indent = margin + ctx.measureText("00").width + px(0.18 * k);
+        // The name, smaller where it would run past the board's edge ("Bastidores & Experimentos").
         ctx.fillStyle = INK.paper;
-        ctx.font = heading(px(0.2), fonts);
-        track(ctx, -px(0.004));
-        ctx.fillText(words.sections[section], indent, y - px(0.13));
+        track(ctx, -px(0.004 * k));
+        fit(ctx, words.sections[section], right - indent, px(0.2 * k), px(0.11 * k), (size) => heading(size, fonts));
+        ctx.fillText(words.sections[section], indent, y - px(0.13 * k));
         ctx.fillStyle = INK.ash;
-        ctx.font = label(px(0.1), fonts);
-        track(ctx, px(0.02));
-        ctx.fillText(`${minutes} MIN`, indent, y + px(0.05));
-        y += px(0.58);
+        ctx.font = label(px(0.1 * k), fonts);
+        track(ctx, px(0.02 * k));
+        ctx.fillText(`${minutes} MIN`, indent, y + px(FAR.programme.drop * k));
+        y += px(FAR.programme.step * k);
       }
       ctx.fillStyle = INK.smoke;
       ctx.font = label(px(0.09), fonts);
