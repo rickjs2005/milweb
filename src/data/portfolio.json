@@ -4839,6 +4839,79 @@
         "wide": false
       },
       {
+        "slug": "xerex-o-dedo-duro",
+        "title": {
+          "pt": "Caso Xerex: o robô dedo-duro",
+          "en": "The Xerex case: the AI that told on him",
+          "es": "Caso Xerex: la IA soplona"
+        },
+        "description": {
+          "pt": "Caso Xerex, parte 4: ao vivo, o robô do El Gato disse que a única regra dele era não montar banco do Vorcaro e, quando o El Gato negou, respondeu “foi ontem na live, gato”. Depois explicou por que tinha recusado o CDB de 150% ao ano: pirâmide, mesmo “leve”, é crime. No meio, uma ideia de verdade: para a IA, o que está na conversa pode ser usado. Com cortes do canal JvGm45 e um robô narrador.",
+          "en": "The Xerex case, part 4: live on stream, El Gato's AI said its one rule was not to build a Vorcaro bank and, when he denied ever asking, answered “it was on yesterday's stream, gato”. Then it explained why it had turned down a 150%-a-year deposit: a pyramid scheme, even a “light” one, is a crime. In the middle, a real idea: to an AI, whatever is in the conversation can be used. With clips from the JvGm45 channel and a robot narrator. In Portuguese.",
+          "es": "Caso Xerex, parte 4: en directo, la IA de El Gato dijo que su única regla era no montar un banco como el de Vorcaro y, cuando él lo negó, respondió “fue ayer en el directo, gato”. Después explicó por qué había rechazado un CDB al 150% anual: una pirámide, aunque sea “ligera”, es delito. En medio, una idea de verdad: para la IA, lo que está en la conversación se puede usar. Con cortes del canal JvGm45 y un robot narrador. En portugués."
+        },
+        "tags": [
+          {
+            "pt": "Remotion",
+            "en": "Remotion",
+            "es": "Remotion"
+          },
+          {
+            "pt": "Kokoro",
+            "en": "Kokoro",
+            "es": "Kokoro"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/xerex-o-dedo-duro-poster.webp",
+        "video": "/portfolio/films/xerex-o-dedo-duro.mp4",
+        "fps": 30,
+        "frames": 2130,
+        "duration": 71,
+        "sound": true,
+        "tint": {
+          "rate": 3,
+          "colours": "1c262c292d33282c33282d33282d33282d33282d33282d33212b32212c32212c332a2d332f2d34302d343d3d3e151517201c19221e19221e1a221e1a221e1a221e1a221e1a2d363b1c252b1c252c1d262c21292f262c32352e342c2d331812121d1413493d35483c34483c34483c34483c34483c34504242150f0e140e0e1f191826201e2d27252d27252d27252d27253c36343c34323c34323c34323c34323c34323c34323d34323d35333d35333d35333d35333d35333d35333d35333d35323e3a353f3d373f3d373f3d37101011101011371d1c1b13141913132a20203026273026273026273026273939390c0c0c111112111111111111111111111111111111111111111111161a1e161a1d1c1d201e1d201e1d201e1d201e1d201e1d2038443b0a0e0b0a0e0b0a0e0b0e120f101311101311101311101311101311171917141614141614131614131614131614181a18181a18181a18181a18181a18181a18181a18181a18201b19221c19221c19211c19262525262524231f1f231d1d231d1d2624262624262624262624262624262624262624262624262624260a0a0a201413130e0e120e0d120e0d120e0d120e0d1711101711101711101711101711101711100b0d0b0b0d0b0b0d0b0b0d0b0b0d0b0b0d0b0b0d0b14120d311e15281d14271c141010111010111010111210121210121816181816181e171845494c282a2c28292c28292c28292c28292c28292c28292c282a2c23292c23292c23292c23292c2c2e31333235333235973732343235030605040605040706040706050706050707050807060807060908060908060908070b090c0d0d0c0e0d0c0f0e0c0e0d0c0f0e1c181a291e202e1f202f1f212e1f202f1f212e1f202f1f21"
+        },
+        "cuts": [
+          4.77,
+          7.73,
+          10.2,
+          13.1,
+          22.57,
+          26.1,
+          32.1,
+          41.27,
+          45.87,
+          53.9,
+          56.77,
+          62.03,
+          62.6,
+          68.2
+        ],
+        "wave": "0ono8qqj4hpnolfppljnlnkmj5blhnpnkqmmkkmjomidmmocnonkimlljlikm9gmllmmlnmmmihdollmflnmkjednllnklnk4nmmmnmmklgdmkklfoonlmimnmnlk5mnnhmjlmhkkb0pnmnl7klllhmkinombmkminommmj0mmmnljmnkmig0lojnminmj0lljlokjiblpqplilkkqllknlmmfnnokakkokkolf600000000",
+        "unofficial": true,
+        "section": "edits",
+        "brand": "gojinho",
+        "objective": {
+          "pt": "Continuar a série com um caso que se entende sozinho e menos corte de terceiros",
+          "en": "Carry on the series with a self-contained case and less third-party footage",
+          "es": "Seguir la serie con un caso que se entiende solo y menos cortes de terceros"
+        },
+        "madeFor": [
+          "instagram",
+          "tiktok",
+          "youtube"
+        ],
+        "posted": [],
+        "date": "2026-12-16",
+        "wide": false
+      },
+      {
         "slug": "apps-mudaram",
         "title": {
           "pt": "Os aplicativos mudaram. O vício continuou.",
@@ -5273,6 +5346,67 @@
         "madeFor": [],
         "posted": [],
         "date": "2026-12-03",
+        "wide": false
+      },
+      {
+        "slug": "nojo-code",
+        "title": {
+          "pt": "Nojo de bebida em Python",
+          "en": "“Nojo de bebida” in Python",
+          "es": "“Nojo de bebida” en Python"
+        },
+        "description": {
+          "pt": "O refrão “Eu tô com nojo de bebida”, do áudio ao vivo que viralizou no TikTok com a marcação #thiagobrava, escrito em Python no tempo do canto: na primeira vez a letra é digitada; na segunda, o mesmo código acende palavra por palavra. No fim a câmera se afasta e mostra o código inteiro. Com o som a partir de 0:00.",
+          "en": "The chorus “Eu tô com nojo de bebida” (“I'm sick of booze”), from the live audio that went viral on TikTok tagged #thiagobrava, written in Python in time with the singing: the first time the lyrics are typed; the second, the same code lights up word by word. At the end the camera draws back to show the whole code. With the sound from 0:00.",
+          "es": "El estribillo “Eu tô com nojo de bebida” (“estoy harto de la bebida”), del audio en vivo que se hizo viral en TikTok con la etiqueta #thiagobrava, escrito en Python al ritmo del canto: la primera vez la letra se teclea; la segunda, el mismo código se enciende palabra por palabra. Al final la cámara se aleja y muestra el código entero. Con el sonido desde 0:00."
+        },
+        "tags": [
+          {
+            "pt": "Remotion",
+            "en": "Remotion",
+            "es": "Remotion"
+          },
+          {
+            "pt": "React",
+            "en": "React",
+            "es": "React"
+          },
+          {
+            "pt": "Python",
+            "en": "Python",
+            "es": "Python"
+          },
+          {
+            "pt": "faster-whisper",
+            "en": "faster-whisper",
+            "es": "faster-whisper"
+          }
+        ],
+        "image": "/portfolio/films/nojo-code-poster.webp",
+        "video": "/portfolio/films/nojo-code.mp4",
+        "fps": 30,
+        "frames": 462,
+        "duration": 15.4,
+        "sound": true,
+        "tint": {
+          "rate": 3,
+          "colours": "0f08021008021009021009031009021009021009021109021009031109030f0802110903120903120a03120a03110903110903120a03110903110a03100a03110a03110a03110b03110b03110b03110a03110a03110a03110a03110a03110b03120b04110b03110b03110b03100a03100a03110a03110a03120b03110b03110a031009030f08020f0802"
+        },
+        "cuts": [],
+        "wave": "monlonmppmnqokmminmjpngqpnmmloqnlnmiqpllngmkjonmnqnloljqohonhppononnnnnonlonnmmmlihprlnqojmldmkammikmlloeknkjnlipnnonmnnnonmopnnnlkqojlgeppkknhmmhnnlkqoholfppjnmhnqnimkjmmkomlqpmnmmpqmkielqplpoimononnonjjnmlkikqonn00000000000000000000000000",
+        "unofficial": true,
+        "section": "edits",
+        "brand": "gojinho",
+        "objective": {
+          "pt": "Sincronizar código digitado com a letra da música",
+          "en": "Sync typed code with the song's lyrics",
+          "es": "Sincronizar código tecleado con la letra de la canción"
+        },
+        "madeFor": [
+          "tiktok"
+        ],
+        "posted": [],
+        "date": "2026-12-16",
         "wide": false
       },
       {
@@ -8077,6 +8211,7 @@
         "quem-e-o-xerex",
         "xerex-no-tribunal",
         "xerex-o-processo",
+        "xerex-o-dedo-duro",
         "apps-mudaram",
         "barba-negra",
         "buraco-negro-edit",
@@ -8085,6 +8220,7 @@
         "cinnamon-code",
         "mockingbird-code",
         "kids-code",
+        "nojo-code",
         "fala-comigo",
         "showreel",
         "milo-nexus",

@@ -576,6 +576,22 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     unofficial: true,
   },
   {
+    // remotion-video/src/vorcaro (roteiro.json). Clips from the JvGm45 channel (the live itself is not on YouTube).
+    slug: "xerex-o-dedo-duro",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/vorcaro/xerex-o-dedo-duro.mp4",
+    title: { pt: "Caso Xerex: o robô dedo-duro", en: "The Xerex case: the AI that told on him", es: "Caso Xerex: la IA soplona" },
+    description: {
+      pt: "Caso Xerex, parte 4: ao vivo, o robô do El Gato disse que a única regra dele era não montar banco do Vorcaro e, quando o El Gato negou, respondeu “foi ontem na live, gato”. Depois explicou por que tinha recusado o CDB de 150% ao ano: pirâmide, mesmo “leve”, é crime. No meio, uma ideia de verdade: para a IA, o que está na conversa pode ser usado. Com cortes do canal JvGm45 e um robô narrador.",
+      en: "The Xerex case, part 4: live on stream, El Gato's AI said its one rule was not to build a Vorcaro bank and, when he denied ever asking, answered “it was on yesterday's stream, gato”. Then it explained why it had turned down a 150%-a-year deposit: a pyramid scheme, even a “light” one, is a crime. In the middle, a real idea: to an AI, whatever is in the conversation can be used. With clips from the JvGm45 channel and a robot narrator. In Portuguese.",
+      es: "Caso Xerex, parte 4: en directo, la IA de El Gato dijo que su única regla era no montar un banco como el de Vorcaro y, cuando él lo negó, respondió “fue ayer en el directo, gato”. Después explicó por qué había rechazado un CDB al 150% anual: una pirámide, aunque sea “ligera”, es delito. En medio, una idea de verdad: para la IA, lo que está en la conversación se puede usar. Con cortes del canal JvGm45 y un robot narrador. En portugués.",
+    },
+    tags: ["Remotion", "Kokoro", "FFmpeg"],
+    poster: 0.13,
+    unofficial: true,
+  },
+  {
     // remotion-video/src/cenas/exemplos/apps-mudaram.json.
     slug: "apps-mudaram",
     section: "edits",
@@ -784,6 +800,22 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     title: { pt: "Kids em código", en: "Kids in code", es: "Kids en código" },
     description: lyric("Kids", "Current Joys", "0:31"),
     tags: ["Remotion", "React", "faster-whisper"],
+    poster: 0.9,
+    unofficial: true,
+  },
+  {
+    // remotion-video/src/lyric-code/nojo.ts, made 16 Dec 2026 from a TikTok by @eduardo.rkz; its sound laid from 0:00.
+    slug: "nojo-code",
+    section: "edits",
+    brand: "gojinho",
+    source: "midia/_producao/remotion-video/out/lyric/nojo-code-com-musica.mp4",
+    title: { pt: "Nojo de bebida em Python", en: "“Nojo de bebida” in Python", es: "“Nojo de bebida” en Python" },
+    description: {
+      pt: "O refrão “Eu tô com nojo de bebida”, do áudio ao vivo que viralizou no TikTok com a marcação #thiagobrava, escrito em Python no tempo do canto: na primeira vez a letra é digitada; na segunda, o mesmo código acende palavra por palavra. No fim a câmera se afasta e mostra o código inteiro. Com o som a partir de 0:00.",
+      en: "The chorus “Eu tô com nojo de bebida” (“I'm sick of booze”), from the live audio that went viral on TikTok tagged #thiagobrava, written in Python in time with the singing: the first time the lyrics are typed; the second, the same code lights up word by word. At the end the camera draws back to show the whole code. With the sound from 0:00.",
+      es: "El estribillo “Eu tô com nojo de bebida” (“estoy harto de la bebida”), del audio en vivo que se hizo viral en TikTok con la etiqueta #thiagobrava, escrito en Python al ritmo del canto: la primera vez la letra se teclea; la segunda, el mismo código se enciende palabra por palabra. Al final la cámara se aleja y muestra el código entero. Con el sonido desde 0:00.",
+    },
+    tags: ["Remotion", "React", "Python", "faster-whisper"],
     poster: 0.9,
     unofficial: true,
   },
@@ -1030,6 +1062,11 @@ export const FACTS: Readonly<Record<string, FilmFacts>> = {
     "2026-12-14",
     [IG, TT],
   ),
+  "xerex-o-dedo-duro": facts(
+    { pt: "Continuar a série com um caso que se entende sozinho e menos corte de terceiros", en: "Carry on the series with a self-contained case and less third-party footage", es: "Seguir la serie con un caso que se entiende solo y menos cortes de terceros" },
+    "2026-12-16",
+    [IG, TT, YT],
+  ),
   "apps-mudaram": facts({ pt: "Fazer quem programa se reconhecer em 20 segundos", en: "Make programmers see themselves in 20 seconds", es: "Que quien programa se reconozca en 20 segundos" }, "2026-11-03"),
   "barba-negra": facts({ pt: "Edit de cenas e música no ritmo de uma trend", en: "An edit of scenes and music on a trend's beat", es: "Edit de escenas y música al ritmo de una tendencia" }, "2026-11-08"),
   "buraco-negro-edit": facts({ pt: "Ir do código ao render no tempo da música", en: "Go from the code to the render on the music's beat", es: "Ir del código al render al ritmo de la música" }, "2026-11-15"),
@@ -1038,6 +1075,7 @@ export const FACTS: Readonly<Record<string, FilmFacts>> = {
   "cinnamon-code": facts(LYRICS, "2026-12-03"),
   "mockingbird-code": facts(LYRICS, "2026-12-03"),
   "kids-code": facts(LYRICS, "2026-12-03"),
+  "nojo-code": facts(LYRICS, "2026-12-16", [TT]),
   cosmos: facts({ pt: "Um zoom contínuo em shader, sem nenhum corte", en: "A continuous shader zoom, without a single cut", es: "Un zoom continuo en shader, sin ningún corte" }, null),
   explosion: facts({ pt: "Física de partículas que vira interface", en: "Particle physics that turns into an interface", es: "Física de partículas que se vuelve interfaz" }, null),
   reel: facts({ pt: "Um site nascendo, todo animado em código", en: "A site being born, all animated in code", es: "Un sitio naciendo, todo animado en código" }, null),
