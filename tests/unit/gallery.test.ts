@@ -314,7 +314,7 @@ describe("what a panel shows of a piece beyond its first screen", () => {
     expect(works.filter((work) => work.gallery.length > 0).length).toBeGreaterThan(works.length * 0.6);
   });
 
-  it("shows a piece that is online as a desktop, a tablet and a phone show it: screenshots, each a file in the site", () => {
+  it("shows every project, and every piece that is online, as a desktop, a tablet and a phone show it: screenshots, each a file in the site", () => {
     const shown = all.filter((work) => work.devices);
     expect(shown.length).toBeGreaterThanOrEqual(8);
     for (const work of shown) {
@@ -328,6 +328,10 @@ describe("what a panel shows of a piece beyond its first screen", () => {
     // film, which is one fixed stage and not a page that fits a screen.
     expect(works[0]!.devices).not.toBeNull();
     for (const work of all) if (work.live && work.slug !== "vorcaro-film") expect(work.devices, work.slug).not.toBeNull();
+    // Every project of the Projects floor is shown on the three screens, online or not (Rick, 15
+    // Dec 2026: "todos os projetos têm que mostrar no mobile, tablet e desktop"). One whose site
+    // is down was photographed from its repository, run here (tools/content/devices.mts --from).
+    for (const work of works) for (const device of ["desktop", "tablet", "phone"] as const) expect(work.devices?.[device], `${work.slug} ${device}`).toBeTruthy();
     for (const locale of LOCALES) {
       const words = DICTIONARIES[locale].exhibit.devices;
       expect(new Set([words.desktop, words.tablet, words.phone]).size).toBe(3);
@@ -421,9 +425,10 @@ describe("the bay where a quote is asked for", () => {
     expect(asked[0]!.position).toEqual([pitch.stand.x, y, pitch.stand.z]);
     expect(asked[0]!.radius).toBe(pitch.reach);
     expect(withinReach("projects", pitch.stand.x, pitch.stand.z)?.kind).toBe("quote");
-    // Out of the lifts one is offered the lift, not the counter; in the nave, nothing.
+    // Out of the lifts one is offered the lift, not the counter; in the nave, not the counter
+    // either (since 15 Dec 2026 Sofia, the floor's guide, stands there: one talks to her).
     for (const z of HQ.lifts.centersZ) expect(withinReach("projects", ROOM.east - 1.2, z)?.kind ?? null).not.toBe("quote");
-    expect(withinReach("projects", pitch.stand.x, (nave.z0 + nave.z1) / 2)).toBeNull();
+    expect(withinReach("projects", pitch.stand.x, (nave.z0 + nave.z1) / 2)?.kind ?? null).not.toBe("quote");
     for (const other of ["media", "sketches", "lab", "office", "ground"] as const) {
       expect(interactablesAt(other).some((item) => item.kind === "quote")).toBe(false);
     }

@@ -76,6 +76,7 @@ export const pt: Dictionary = {
     controls: "Controles",
     floors: "Ir direto a um andar",
     networks: "Redes",
+    projects: "Todos os projetos",
     visitor: (name, character) => `${name}, como ${character}`,
   },
   controls: {
@@ -187,7 +188,10 @@ export const pt: Dictionary = {
       social: "Abrir",
       category: "Abrir a categoria",
       skill: "Conhecer a skill",
+      projects: "Ver todos os projetos",
+      guide: "Falar com o guia",
     },
+    enter: "Entrar no projeto",
     close: "Fechar",
   },
   floors: {
@@ -224,6 +228,7 @@ export const pt: Dictionary = {
       more: "Mais projetos",
       quote: "Seu projeto",
     },
+    featured: "Projeto em destaque",
   },
   memorial: {
     title: "Memorial",
@@ -267,6 +272,25 @@ export const pt: Dictionary = {
     hello: (name, visitor) => `${visitor ? `Olá, ${visitor}!` : "Olá!"} Sou a ${name}. Venha até o balcão que eu mostro o prédio.`,
     directory: "O que há em cada andar",
     way: "Os elevadores ficam à direita de quem entra. Dentro da cabine, é só escolher o andar.",
+  },
+  project: {
+    chapters: { overview: "O projeto", challenge: "Desafio e solução", experience: "A experiência", making: "Como foi feito", contact: "Site no ar e contato" },
+    position: (bay, at, of) => `${bay} · projeto ${at} / ${of}`,
+    previous: "Projeto anterior",
+    next: "Próximo projeto",
+    contents: "Neste projeto",
+    quoteHint: "Abre o WhatsApp já com o nome do projeto",
+    keys: "← → muda o capítulo · Esc volta à sala",
+    film: "Vídeo do site",
+    screens: "Telas",
+    upNext: "Próximo projeto",
+    index: {
+      title: "Projetos",
+      lead: (projects, bays) => `${projects} projetos em ${bays} baias · escolha um para ir direto até a estação`,
+      keys: "Escolha um projeto: a sede leva você até a estação dele e abre a apresentação",
+      film: "tem vídeo",
+      live: "site no ar",
+    },
   },
   exhibit: {
     problem: "O problema",
@@ -319,6 +343,98 @@ export const pt: Dictionary = {
     },
     soon: "Endereço a caminho",
     newTab: "abre em outra aba",
+  },
+  guides: {
+    kind: "Agente de IA",
+    roles: { projects: "Gerente de projetos", media: "Diretor de comunicação", lab: "Diretor de pesquisa e desenvolvimento", sketches: "Diretora criativa" },
+    departments: { projects: "Departamento de Projetos", media: "Departamento de Mídia", lab: "Laboratório de Inovação", sketches: "Departamento de Criação" },
+    talk: { projects: "Falar com a Sofia", media: "Falar com o Andre", lab: "Falar com o Leon", sketches: "Falar com a Maya" },
+    hello: (floor, visitor) =>
+      `${visitor ? `Olá, ${visitor}!` : "Olá!"} ${
+        {
+          projects: "Sou a Sofia, gerente de projetos. Venha falar comigo que eu apresento o andar.",
+          media: "Sou o Andre, diretor de comunicação. Chegue mais que eu mostro os vídeos.",
+          lab: "Sou o Leon, diretor de pesquisa e desenvolvimento. Venha ver o que estamos testando.",
+          sketches: "Sou a Maya, diretora criativa. Venha ver os conceitos que nasceram aqui.",
+        }[floor]
+      }`,
+    intro: {
+      projects:
+        "Bem-vindo ao departamento de projetos da MilWeb. Aqui você encontra algumas das experiências digitais que desenvolvemos. Posso apresentar nosso projeto em destaque.",
+      media:
+        "Aqui fica a Central Audiovisual: os vídeos que a MilWeb roteiriza, edita e produz, separados pelo que cada um faz. Escolha uma categoria ou assista à programação no telão.",
+      lab: "Este é o laboratório de inovação: pesquisa e protótipos técnicos. Cada estação testa uma frente, e o núcleo no centro mostra com que tecnologias cada peça foi feita.",
+      sketches:
+        "Esta é a sala de rascunho, onde as ideias nascem: conceitos visuais e estudos de design levados até o fim sem cliente pedindo. Escolha um conceito que eu te levo até ele.",
+    },
+    ways: "O que você quer ver?",
+    options: {
+      featured: (name) => `Apresentar o projeto em destaque: ${name}`,
+      index: "Ver todos os projetos",
+      quote: "Pedir um orçamento",
+      cinema: "Assistir à programação no telão",
+      core: "Abrir o núcleo de tecnologias",
+      skill: "Conhecer a skill de edição",
+    },
+    goes: "A sede leva você até lá",
+    note: {
+      projects: "A Sofia é uma agente de IA da MilWeb, a guia deste andar.",
+      media: "O Andre é um agente de IA da MilWeb, o guia deste andar.",
+      lab: "O Leon é um agente de IA da MilWeb, o guia deste andar.",
+      sketches: "A Maya é uma agente de IA da MilWeb, a guia deste andar.",
+    },
+    specialists: {
+      projects: {
+        role: "Desenvolvedor",
+        talk: "Falar com o Caio",
+        intro:
+          "Eu cuido da parte técnica deste andar: como cada site e sistema das estações foi construído. Posso abrir a lista de projetos para você. Orçamento e prazo são com a Sofia.",
+        note: "O Caio é um agente de IA da MilWeb, desenvolvedor deste andar.",
+      },
+      media: {
+        role: "Editora de vídeo",
+        talk: "Falar com a Lara",
+        intro:
+          "Eu monto e finalizo os vídeos da Central Audiovisual. Posso te mostrar os edits ou a skill de edição que usamos aqui. Campanhas e canais são com o Andre.",
+        note: "A Lara é uma agente de IA da MilWeb, editora de vídeo deste andar.",
+      },
+      lab: {
+        role: "Engenheira de protótipos",
+        talk: "Falar com a Iara",
+        intro:
+          "Eu construo os protótipos das estações: cada uma testa uma ideia até ela funcionar de verdade. Posso te mostrar com que tecnologias eles foram feitos. O que entra em pesquisa quem decide é o Leon.",
+        note: "A Iara é uma agente de IA da MilWeb, engenheira de protótipos deste andar.",
+      },
+      sketches: {
+        role: "Designer de conceito",
+        talk: "Falar com o Theo",
+        intro:
+          "Eu desenho os estudos desta sala junto com a Maya: conceitos visuais que ainda não viraram projeto. Posso te levar a um deles. Para conversar sobre uma ideia nova, chame a Maya.",
+        note: "O Theo é um agente de IA da MilWeb, designer de conceito deste andar.",
+      },
+    },
+    dutiesTitle: "O que faço aqui",
+    duties: {
+      sofia: ["Apresento os projetos da MilWeb", "Explico a solução de cada um", "Acompanho o desenvolvimento", "Recebo os pedidos de orçamento"],
+      caio: ["Cuido da parte técnica dos projetos", "Mostro como cada site foi construído", "Passo o andamento para a Sofia"],
+      andre: ["Administro os canais de comunicação", "Coordeno conteúdos e campanhas", "Acompanho a produção audiovisual", "Supervisiono as redes sociais"],
+      lara: ["Edito e finalizo os vídeos", "Separo os edits por categoria", "Cuido da skill de edição", "Levo cada corte para o Andre"],
+      leon: ["Exploro tecnologias novas", "Pesquiso ferramentas", "Oriento os protótipos", "Investigo o que pode virar inovação"],
+      iara: ["Construo os protótipos das estações", "Testo cada experimento até funcionar", "Anoto o resultado dos testes", "Mostro os resultados ao Leon"],
+      maya: ["Exploro conceitos visuais", "Crio ideias experimentais", "Organizo as referências", "Cuido do que ainda não virou projeto"],
+      theo: ["Desenho os estudos de conceito", "Monto as referências na mesa", "Apresento as ideias à Maya"],
+    },
+    leads: (name, role) => `Equipe: ${name}, ${role.toLowerCase()}`,
+    answers: (name, role) => `Responde a ${name}, ${role.toLowerCase()}`,
+    call: { projects: "Chamar a Sofia", media: "Chamar o Andre", lab: "Chamar o Leon", sketches: "Chamar a Maya" },
+    callLine: {
+      projects: "Ela vem até você e responde o que for de projeto e orçamento",
+      media: "Ele vem até você e responde o que for de comunicação",
+      lab: "Ele vem até você e responde o que for de pesquisa",
+      sketches: "Ela vem até você e conversa sobre as ideias",
+    },
+    elsewhere: "Em outros andares",
+    president: "Presidente da MilWeb",
   },
   host: {
     hello: (visitor) => `${visitor ? `Olá, ${visitor}!` : "Olá!"} Sou o Rick. Chegue até a mesa: um projeto começa com uma conversa.`,

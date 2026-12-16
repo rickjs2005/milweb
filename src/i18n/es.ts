@@ -76,6 +76,7 @@ export const es: Dictionary = {
     controls: "Controles",
     floors: "Ir directo a un piso",
     networks: "Redes",
+    projects: "Todos los proyectos",
     visitor: (name, character) => `${name}, como ${character}`,
   },
   controls: {
@@ -187,7 +188,10 @@ export const es: Dictionary = {
       social: "Abrir",
       category: "Abrir la categoría",
       skill: "Conocer la skill",
+      projects: "Ver todos los proyectos",
+      guide: "Hablar con el guía",
     },
+    enter: "Entrar al proyecto",
     close: "Cerrar",
   },
   floors: {
@@ -224,6 +228,7 @@ export const es: Dictionary = {
       more: "Más proyectos",
       quote: "Tu proyecto",
     },
+    featured: "Proyecto destacado",
   },
   memorial: {
     title: "Memorial",
@@ -267,6 +272,25 @@ export const es: Dictionary = {
     hello: (name, visitor) => `${visitor ? `¡Hola, ${visitor}!` : "¡Hola!"} Soy ${name}. Acércate al mostrador y te enseño el edificio.`,
     directory: "Qué hay en cada piso",
     way: "Los ascensores están a la derecha de quien entra. Dentro de la cabina, solo hay que elegir el piso.",
+  },
+  project: {
+    chapters: { overview: "El proyecto", challenge: "Desafío y solución", experience: "La experiencia", making: "Cómo se hizo", contact: "Sitio en línea y contacto" },
+    position: (bay, at, of) => `${bay} · proyecto ${at} / ${of}`,
+    previous: "Proyecto anterior",
+    next: "Proyecto siguiente",
+    contents: "En este proyecto",
+    quoteHint: "Abre WhatsApp ya con el nombre del proyecto",
+    keys: "← → cambia el capítulo · Esc vuelve a la sala",
+    film: "Vídeo del sitio",
+    screens: "Pantallas",
+    upNext: "Proyecto siguiente",
+    index: {
+      title: "Proyectos",
+      lead: (projects, bays) => `${projects} proyectos en ${bays} bahías · elige uno para ir directo a su estación`,
+      keys: "Elige un proyecto: la sede te lleva a su estación y abre su presentación",
+      film: "tiene vídeo",
+      live: "sitio en línea",
+    },
   },
   exhibit: {
     problem: "El problema",
@@ -329,6 +353,98 @@ export const es: Dictionary = {
     },
     soon: "Dirección en camino",
     newTab: "se abre en otra pestaña",
+  },
+  guides: {
+    kind: "Agente de IA",
+    roles: { projects: "Gerente de proyectos", media: "Director de comunicación", lab: "Director de investigación y desarrollo", sketches: "Directora creativa" },
+    departments: { projects: "Departamento de Proyectos", media: "Departamento de Medios", lab: "Laboratorio de Innovación", sketches: "Departamento de Creación" },
+    talk: { projects: "Hablar con Sofia", media: "Hablar con Andre", lab: "Hablar con Leon", sketches: "Hablar con Maya" },
+    hello: (floor, visitor) =>
+      `${visitor ? `¡Hola, ${visitor}!` : "¡Hola!"} ${
+        {
+          projects: "Soy Sofia, la gerente de proyectos. Ven a hablar conmigo y te presento el piso.",
+          media: "Soy Andre, el director de comunicación. Acércate y te muestro los videos.",
+          lab: "Soy Leon, el director de investigación y desarrollo. Ven a ver lo que estamos probando.",
+          sketches: "Soy Maya, la directora creativa. Ven a ver los conceptos que nacieron aquí.",
+        }[floor]
+      }`,
+    intro: {
+      projects:
+        "Bienvenido al departamento de proyectos de MilWeb. Aquí encuentras algunas de las experiencias digitales que desarrollamos. Puedo presentarte nuestro proyecto destacado.",
+      media:
+        "Aquí está la Central Audiovisual: los videos que MilWeb escribe, edita y produce, separados por lo que hace cada uno. Elige una categoría o mira la programación en la pantalla grande.",
+      lab: "Este es el laboratorio de innovación: investigación y prototipos técnicos. Cada estación prueba un frente, y el núcleo del centro muestra con qué tecnologías se hizo cada pieza.",
+      sketches:
+        "Esta es la sala de bocetos, donde nacen las ideas: conceptos visuales y estudios de diseño llevados hasta el final sin que un cliente los pidiera. Elige un concepto y te llevo hasta él.",
+    },
+    ways: "¿Qué quieres ver?",
+    options: {
+      featured: (name) => `Presentar el proyecto destacado: ${name}`,
+      index: "Ver todos los proyectos",
+      quote: "Pedir un presupuesto",
+      cinema: "Ver la programación en la pantalla grande",
+      core: "Abrir el núcleo de tecnologías",
+      skill: "Conocer la skill de edición",
+    },
+    goes: "La sede te lleva hasta allí",
+    note: {
+      projects: "Sofia es una agente de IA de MilWeb, la guía de este piso.",
+      media: "Andre es un agente de IA de MilWeb, el guía de este piso.",
+      lab: "Leon es un agente de IA de MilWeb, el guía de este piso.",
+      sketches: "Maya es una agente de IA de MilWeb, la guía de este piso.",
+    },
+    specialists: {
+      projects: {
+        role: "Desarrollador",
+        talk: "Hablar con Caio",
+        intro:
+          "Me ocupo de la parte técnica de este piso: cómo se construyó cada sitio y sistema de las estaciones. Puedo abrirte la lista de proyectos. Presupuestos y plazos son con Sofia.",
+        note: "Caio es un agente de IA de MilWeb, el desarrollador de este piso.",
+      },
+      media: {
+        role: "Editora de video",
+        talk: "Hablar con Lara",
+        intro:
+          "Monto y finalizo los videos de la Central Audiovisual. Puedo mostrarte los edits o la skill de edición que usamos aquí. Campañas y canales son con Andre.",
+        note: "Lara es una agente de IA de MilWeb, la editora de video de este piso.",
+      },
+      lab: {
+        role: "Ingeniera de prototipos",
+        talk: "Hablar con Iara",
+        intro:
+          "Construyo los prototipos de las estaciones: cada una prueba una idea hasta que funciona de verdad. Puedo mostrarte con qué tecnologías se hicieron. Lo que entra en investigación lo decide Leon.",
+        note: "Iara es una agente de IA de MilWeb, la ingeniera de prototipos de este piso.",
+      },
+      sketches: {
+        role: "Diseñador de conceptos",
+        talk: "Hablar con Theo",
+        intro:
+          "Dibujo los estudios de esta sala junto con Maya: conceptos visuales que aún no son proyectos. Puedo llevarte a uno de ellos. Para hablar de una idea nueva, llama a Maya.",
+        note: "Theo es un agente de IA de MilWeb, el diseñador de conceptos de este piso.",
+      },
+    },
+    dutiesTitle: "Lo que hago aquí",
+    duties: {
+      sofia: ["Presento los proyectos de MilWeb", "Explico la solución de cada uno", "Acompaño el desarrollo", "Recibo los pedidos de presupuesto"],
+      caio: ["Me ocupo de la parte técnica de los proyectos", "Muestro cómo se construyó cada sitio", "Le paso el avance a Sofia"],
+      andre: ["Administro los canales de comunicación", "Coordino contenidos y campañas", "Acompaño la producción audiovisual", "Superviso las redes sociales"],
+      lara: ["Edito y finalizo los videos", "Separo los edits por categoría", "Me ocupo de la skill de edición", "Le llevo cada corte a Andre"],
+      leon: ["Exploro tecnologías nuevas", "Investigo herramientas", "Oriento los prototipos", "Investigo lo que puede volverse innovación"],
+      iara: ["Construyo los prototipos de las estaciones", "Pruebo cada experimento hasta que funciona", "Anoto el resultado de las pruebas", "Le muestro los resultados a Leon"],
+      maya: ["Exploro conceptos visuales", "Creo ideas experimentales", "Organizo las referencias", "Cuido lo que aún no es proyecto"],
+      theo: ["Dibujo los estudios de concepto", "Armo las referencias en la mesa", "Le presento las ideas a Maya"],
+    },
+    leads: (name, role) => `Equipo: ${name}, ${role.toLowerCase()}`,
+    answers: (name, role) => `Responde a ${name}, ${role.toLowerCase()}`,
+    call: { projects: "Llamar a Sofia", media: "Llamar a Andre", lab: "Llamar a Leon", sketches: "Llamar a Maya" },
+    callLine: {
+      projects: "Viene hasta ti y responde todo sobre proyectos y presupuestos",
+      media: "Viene hasta ti y responde todo sobre comunicación",
+      lab: "Viene hasta ti y responde todo sobre investigación",
+      sketches: "Viene hasta ti y conversa sobre las ideas",
+    },
+    elsewhere: "En otros pisos",
+    president: "Presidente de MilWeb",
   },
   host: {
     hello: (visitor) => `${visitor ? `¡Hola, ${visitor}!` : "¡Hola!"} Soy Rick. Acércate a la mesa: un proyecto empieza con una conversación.`,

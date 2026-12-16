@@ -5,6 +5,7 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   Vector2,
+  type Vector3,
   type Camera,
   type Material,
   type Scene,
@@ -13,7 +14,8 @@ import {
 } from "three";
 import { COMMITS, STACK } from "@/data/office";
 import { CATEGORIES } from "@/data/categories";
-import { CLIPS, FILMS, FOYER, isGallery, OFFICE, worksOf, type Clip, type FilmSection, type Work } from "@/data/portfolio";
+import { clipBySlug, CLIPS, FILMS, FOYER, isGallery, OFFICE, worksOf, type Clip, type FilmSection, type Work } from "@/data/portfolio";
+import { sealsOf } from "@/data/seals";
 import { SITE } from "@/data/site";
 import type { CharacterModel } from "@/game/characters/assets";
 import type { ExteriorAssets } from "@/game/world/exterior/assets";
@@ -22,6 +24,11 @@ import { createExteriorMaterials, type ExteriorMaterials } from "@/game/world/ex
 import { floorTreeSpots, Trees } from "@/game/world/facade/Trees";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
 import { Host, hostSpot } from "@/game/world/office/Host";
+import { crewOf, isGuideFloor, type StaffId } from "@/data/characters";
+import type { StaffBrain } from "@/game/staff/brain";
+import { Crew } from "@/game/staff/crew";
+import { routineOf } from "@/game/staff/routines";
+import { StaffFigure } from "./Guide";
 import { CommitWall, type CommitWords } from "@/game/world/office/CommitWall";
 import { HoloDesk } from "@/game/world/office/HoloDesk";
 import { NetworkTokens, Trophies, type TokenSet } from "@/game/world/office/Tokens";
@@ -59,6 +66,8 @@ import { ScreenShow } from "./ScreenShow";
 import { SketchMarks } from "./SketchMarks";
 import { CategoryPanels, EditBay, skillBoard, type CategoryWords, type SkillWords } from "./MediaStudio";
 import { MediaWall } from "./MediaWall";
+import { FeaturedStation } from "./Featured";
+import { applyMood, GalleryStations, MOODS, paleWalls } from "./Gallery";
 import { Stations, type StationWords } from "./Research";
 import { nearness, TechCore } from "./TechCore";
 import { BenchScreens, RackLights } from "./Workshop";
@@ -72,6 +81,10 @@ export interface FloorWords {
   readonly level: string;
   /** Under a study nobody ordered: says so. */
   readonly concept: string;
+  /** Over the plate of the Projects floor's featured project. */
+  readonly featured: string;
+  /** The plates over the people of a guide floor: what they are (agents of AI), and each one's post; null elsewhere. */
+  readonly guide: { readonly kind: string; readonly roles: Readonly<Partial<Record<StaffId, string>>> } | null;
   /** Under work that was ordered and delivered. */
   readonly client: string;
   /** On the big screen while nothing plays. */
@@ -484,12 +497,18 @@ export class FloorRuntime {
   private boards: FilmBoards | null = null;
   private spill: ScreenSpill | null = null;
   private reel: PosterReel | null = null;
+  /** The Projects floor's featured project: its plate, its glow, its film on its screen. */
+  private featured: FeaturedStation | null = null;
+  /** A darkened floor's stations, lit as works in a gallery (the Projects floor). */
+  private stationsLit: GalleryStations | null = null;
   /** The media floor's video wall, over the Content Wall's posters. */
   private mediaWall: MediaWall | null = null;
   /** How much of its own light the room has (1 as baked): it goes down while a film plays. */
   private light = 1;
   /** Whoever receives on this floor (the office): null on a floor nobody keeps. */
   private keeper: Host | null = null;
+  /** The people who work on the floor (a guide floor), what each decides, and each as seen; null elsewhere. */
+  private people: { crew: Crew; figures: { figure: StaffFigure; brain: StaffBrain }[] } | null = null;
   /** The tokens of Rick's networks (the office): null on a floor that has none, or whose file did not come. */
   private networks: NetworkTokens | null = null;
   /** The console of light on the desk (the office): null on a floor that has none. */
@@ -528,10 +547,15 @@ export class FloorRuntime {
     private readonly assets: ExteriorAssets,
     private readonly hostModel: CharacterModel | null,
     private readonly tokenSet: TokenSet | null,
+    /** The files of the people who work on the floor, which came with it on the ride: the floor's to free. */
+    private readonly staffModels: ReadonlyMap<StaffId, CharacterModel>,
   ) {
     this.id = spec.id;
     this.root.name = `Floor:${spec.id}`;
     this.materials = createExteriorMaterials(assets.lightmap, { mirrors: spec.mirror ? [FLOOR_SURFACE] : [] });
+    // A floor with a mood of its own (the Projects floor: a dark gallery with lines of orange light).
+    const mood = MOODS[spec.id];
+    if (mood) applyMood(this.materials, mood);
     this.stone = bind(assets.scene, this.materials);
     this.root.add(assets.scene);
   }
@@ -548,8 +572,9 @@ export class FloorRuntime {
     options: FloorOptions,
     host: CharacterModel | null = null,
     tokens: TokenSet | null = null,
+    staff: ReadonlyMap<StaffId, CharacterModel> = new Map(),
   ): Promise<FloorRuntime> {
-    const floor = new FloorRuntime(spec, assets, host, tokens);
+    const floor = new FloorRuntime(spec, assets, host, tokens, staff);
     try {
       await floor.furnish(options);
     } catch (error) {
@@ -567,7 +592,7 @@ export class FloorRuntime {
     if (spec.mural) {
       const written = { width: spec.mural.text ?? spec.mural.width, height: spec.mural.height };
       const mural = wallText(
-        muralTexture(written, number, words, fonts, spec.walls === "concrete"),
+        muralTexture(written, number, words, fonts, paleWalls(spec.id, spec.walls)),
         written.width,
         written.height,
       );
@@ -628,7 +653,36 @@ export class FloorRuntime {
         screen.geometry.dispose();
       });
       // A piece of work has more screens than the one on the wall: whoever stops here sees them.
-      if ("gallery" in piece) show.add(piece.slug, screen, picture, piece.gallery.map((shot) => shot.image), SCREEN_LEVEL);
+      // The featured project, in front of the lifts: its plate, and its own film on its screen
+      // for whoever stops there, in place of the round of its other pictures.
+      const featured = spec.id === "projects" && index === 0 && "featured" in piece && piece.featured ? piece : null;
+      if (featured) {
+        const film = clipBySlug(featured.films[0] ?? "")?.video ?? null;
+        const station = new FeaturedStation(
+          featured.slug,
+          spot,
+          S,
+          spec.y,
+          screen,
+          picture,
+          film,
+          SCREEN_LEVEL,
+          {
+            over: words.featured,
+            title: featured.title,
+            tagline: featured.tagline[locale],
+            seals: sealsOf(featured, locale, { client: words.client, concept: words.concept }),
+            metric: featured.metric?.[locale] ?? null,
+            kind: featured.kind,
+            stack: featured.stack,
+          },
+          fonts,
+          calm,
+        );
+        this.root.add(station.root);
+        this.featured = station;
+        this.owned.push(() => station.dispose());
+      } else if ("gallery" in piece) show.add(piece.slug, screen, picture, piece.gallery.map((shot) => shot.image), SCREEN_LEVEL);
       // A film's poster plays the film itself to whoever stops at it.
       if ("video" in piece) reel?.add(piece.slug, screen, picture, piece.video);
 
@@ -667,6 +721,15 @@ export class FloorRuntime {
         this.keep(note, () => disposeWallText(note));
       }
     });
+
+    // A darkened floor (the Projects floor): each station lit as a work in a gallery, the
+    // featured one with its own glow.
+    if (MOODS[spec.id] && spec.exhibits.length > 0) {
+      const lit = new GalleryStations(spec.exhibits, SCREEN, spec.y, this.featured ? 0 : -1);
+      this.root.add(lit.root);
+      this.stationsLit = lit;
+      this.owned.push(() => lit.dispose());
+    }
 
     if (marks) this.textures.push(...marks.textures);
 
@@ -747,6 +810,32 @@ export class FloorRuntime {
       const keeper = new Host(this.hostModel, spot, spec.lounge);
       this.root.add(keeper.root);
       this.keeper = keeper;
+    }
+    // A floor nobody receives on has its people: its director, by the lifts when the visitor comes
+    // up, and its specialist, at work. Whoever's file did not come is not there; the other still is.
+    if (spec.guide && words.guide && isGuideFloor(spec.id) && this.staffModels.size > 0) {
+      const floor = spec.id;
+      const spots = routineOf(floor).spots;
+      const figures = new Map<StaffId, StaffFigure>();
+      for (const member of crewOf(floor)) {
+        const { definition, rank } = member;
+        const model = this.staffModels.get(definition.id);
+        if (!model) continue;
+        // The seat their places have, if any: they learn to sit on it.
+        const seat = spots.find((spot) => spot.sits && (spot.who[definition.id] ?? 0) > 0)?.sits ?? null;
+        const role = words.guide.roles[definition.id] ?? "";
+        const figure = new StaffFigure(model, definition, rank, spec.y, { kind: words.guide.kind, name: definition.name, role }, fonts, seat);
+        this.root.add(figure.root);
+        figures.set(definition.id, figure);
+      }
+      const crew = new Crew(floor, { canSit: (id) => figures.get(id)?.canSit ?? false });
+      this.people = {
+        crew,
+        figures: crew.brains.flatMap((brain) => {
+          const figure = figures.get(brain.id);
+          return figure ? [{ figure, brain }] : [];
+        }),
+      };
     }
 
     if (spec.bigScreen) this.cinema(spec.bigScreen, pieces, pictures, locale, words, fonts, calm, routeFilm, onFilmEnd);
@@ -880,7 +969,7 @@ export class FloorRuntime {
    */
   private gallery(locale: Locale, words: FloorWords, fonts: Fonts): void {
     const { spec } = this;
-    const pale = spec.walls === "concrete";
+    const pale = paleWalls(spec.id, spec.walls);
     const put = (patch: WallPatch, texture: ReturnType<typeof paintedTexture>, name: string, out: number) => {
       const written = wallText(texture, patch.width, patch.height);
       written.name = name;
@@ -926,6 +1015,11 @@ export class FloorRuntime {
     poster: string | null = null,
   ): boolean {
     this.show?.update(delta, looking, opened ? chosen : null);
+    // The featured project lights up, and plays its film, for whoever stands at it or has it open.
+    const featured = this.featured;
+    if (featured) featured.update(delta, looking !== null && looking === featured.slug);
+    // On a darkened floor, the station stood at lights up.
+    this.stationsLit?.update(delta, looking === null ? -1 : this.onWalls.findIndex((piece) => piece.slug === looking));
     this.runCinema(delta, poster);
     this.followScreen();
     this.marks?.update(delta, looking, opened);
@@ -987,12 +1081,34 @@ export class FloorRuntime {
   get cinemaState(): { film: string | null; lights: "up" | "down" | "going"; poster: string | null } {
     const film = this.screenWall?.playing ?? null;
     const lights = this.light === 1 ? "up" : this.light === CINEMA.dark ? "down" : "going";
-    return { film, lights, poster: this.reel?.playing ?? null };
+    return { film, lights, poster: this.reel?.playing ?? this.featured?.playing ?? null };
   }
 
   /** Whoever receives on this floor, or null. */
   get host(): Host | null {
     return this.keeper;
+  }
+
+  /** The people who work on the floor, or null. */
+  get crew(): Crew | null {
+    return this.people?.crew ?? null;
+  }
+
+  /** Each of them as seen (tests and tools read them). */
+  get staff(): readonly StaffFigure[] {
+    return this.people?.figures.map((each) => each.figure) ?? [];
+  }
+
+  /**
+   * One frame of the people of the floor: what each decides, then each as seen. `visitor` is where
+   * the visitor's feet are, or null; `talkingWith`, who the visitor has a panel open with; `busy`,
+   * whether they have something else open; `eye`, where the camera is.
+   */
+  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null): void {
+    const people = this.people;
+    if (!people) return;
+    people.crew.update(delta, visitor, talkingWith, busy);
+    for (const { figure, brain } of people.figures) figure.update(delta, brain, eye);
   }
 
   /** The station of the Research Lab the visitor is at, or "": tests and tools read it. */
@@ -1081,6 +1197,8 @@ export class FloorRuntime {
     this.coreAt = null;
     this.reel?.dispose();
     this.reel = null;
+    this.featured = null;
+    this.stationsLit = null;
     this.mediaWall = null;
     this.screenWall?.dispose();
     this.screenWall = null;
@@ -1090,6 +1208,9 @@ export class FloorRuntime {
     this.spill = null;
     this.keeper?.dispose();
     this.keeper = null;
+    for (const { figure } of this.people?.figures ?? []) figure.dispose();
+    this.people = null;
+    for (const model of this.staffModels.values()) model.dispose();
     this.hostModel?.dispose();
     this.networks?.dispose();
     this.networks = null;

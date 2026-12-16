@@ -20,6 +20,7 @@ import { playerInput } from "@/game/input/InputState";
 import { openSocial } from "@/game/interaction/open";
 import { pointing } from "@/game/interaction/pointing";
 import { playerLink } from "@/game/player/link";
+import { staffLink } from "@/game/staff/link";
 import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary } from "@/i18n/LocaleProvider";
 import type { ControlId, TouchControlId } from "@/i18n/types";
@@ -68,6 +69,9 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const { menu, controls, zones, lift, floors, social, contact, index } = useDictionary();
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
+  const openPanel = useInteraction((state) => state.use);
+  // The index of the Projects floor is a panel that no place of the building is: it opens from here.
+  const openIndex = () => openPanel({ id: "projects-index", place, kind: "projects", position: [0, 0, 0], radius: 0, index: 0 });
 
   const definition = characterById(character);
   const provisional = CHARACTER_ASSETS[definition.model].provisional;
@@ -126,6 +130,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.soundscape = audio.sceneKey;
       element.dataset.music = audio.musicPlaying ? "playing" : "silent";
       element.dataset.steps = String(audio.steps);
+      // The people of the floor on stage: who, doing what, where, how far down (tests and tools).
+      element.dataset.staff = staffLink.report;
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
       if (movedFor > 2.4) setGuideVisible(false);
     }, 200);
@@ -221,6 +227,22 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                       </li>
                     ))}
                   </ul>
+                  {/* Every project of the Projects floor, from anywhere: choosing one goes to its station. */}
+                  <button
+                    type="button"
+                    className="hq-link mt-2 flex min-h-10 w-full items-baseline gap-3 text-left text-sm disabled:text-smoke"
+                    onClick={() => {
+                      close();
+                      openIndex();
+                    }}
+                    disabled={riding}
+                    data-testid="menu-projects"
+                  >
+                    <span className="w-6 shrink-0 font-mono text-xs text-signal" aria-hidden="true">
+                      ▦
+                    </span>
+                    <span>{menu.projects}</span>
+                  </button>
 
                   {/* Rick's networks, for whoever would rather not look for the things that
                       lead to them: the same addresses, as plain links. */}

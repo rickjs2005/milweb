@@ -24,6 +24,13 @@ import { cabinSpot, CABINS, categoryPanels, CATEGORY_WALL, faceVector, FLOORS, f
  *   category    by a panel of the Media Studio's Central Audiovisual: one category of film, its
  *               gallery and a player
  *   skill       by the Media Studio's Editing Technology station: the skill the films are made with
+ *   projects    from the menu, anywhere: the index of every project of the Projects floor (no
+ *               place in the building is this; it is never within reach)
+ *   guide       by one of the people of a floor nobody receives on — its director (Sofia, Andre,
+ *               Leon, Maya) or its specialist (Caio, Lara, Iara, Theo): talk to them, and be taken
+ *               to what their floor has. They walk about: where they are now is given each frame
+ *               (game/staff/reach.ts), and the list here keeps the director's place by the lifts,
+ *               where a visit to them leads.
  */
 export type InteractionKind =
   | "lift"
@@ -38,7 +45,9 @@ export type InteractionKind =
   | "tech"
   | "social"
   | "category"
-  | "skill";
+  | "skill"
+  | "projects"
+  | "guide";
 
 export interface Interactable {
   readonly id: string;
@@ -52,10 +61,15 @@ export interface Interactable {
   readonly index: number;
   /** The piece an exhibit shows, the film a clip plays, which sentence a wall carries, or the network a thing leads to. */
   readonly slug?: string;
+  /** Where on the plan the thing itself is (x, z): a visitor taken to it is stood facing it. */
+  readonly looks?: readonly [number, number];
 }
 
 /** How far in front of a screen one stands to look at it. */
 const VIEWING_DISTANCE = 1.6;
+/** How far in front of a guide one stands to talk to them, and how near that is near enough. */
+export const GUIDE_STAND = 1.3;
+export const GUIDE_REACH = 1.5;
 
 function build(): Interactable[] {
   const { podium, reception, memorial } = HQ;
@@ -122,6 +136,7 @@ function build(): Interactable[] {
         id: `${kind}:${floor.id}:${piece.slug}`,
         place: floor.id,
         kind,
+        looks: [spot.x, spot.z],
         position: [spot.x + nx * VIEWING_DISTANCE, floor.y, spot.z + nz * VIEWING_DISTANCE],
         radius: 1.9,
         index,
@@ -149,6 +164,7 @@ function build(): Interactable[] {
             place: floor.id,
             kind: "category",
             position: [panel.x, floor.y, panel.z + nz * CATEGORY_WALL.stand.out],
+            looks: [panel.x, panel.z],
             radius: CATEGORY_WALL.stand.reach,
             index: CATEGORY_WALL.categories.indexOf(panel.category),
             slug: panel.category,
@@ -157,12 +173,12 @@ function build(): Interactable[] {
       }
       if (station.id === "technology") {
         const middle = (station.x0 + station.x1) / 2;
-        list.push({ id: "skill", place: floor.id, kind: "skill", position: [middle, floor.y, station.z + nz * 2.1], radius: SKILL_BOARD.reach, index: 0 });
+        list.push({ id: "skill", place: floor.id, kind: "skill", position: [middle, floor.y, station.z + nz * 2.1], radius: SKILL_BOARD.reach, index: 0, looks: [middle, station.z] });
       }
     }
     if (floor.core) {
       const { stand, reach } = floor.core;
-      list.push({ id: `tech:${floor.id}`, place: floor.id, kind: "tech", position: [stand.x, floor.y, stand.z], radius: reach, index: 0 });
+      list.push({ id: `tech:${floor.id}`, place: floor.id, kind: "tech", position: [stand.x, floor.y, stand.z], radius: reach, index: 0, looks: [floor.core.x, floor.core.z] });
     }
     if (floor.cinema && CLIPS[0]) {
       // Sitting down from here starts the programme at its first film.
@@ -171,7 +187,29 @@ function build(): Interactable[] {
     }
     if (floor.pitch) {
       const { stand, reach } = floor.pitch;
-      list.push({ id: `quote:${floor.id}`, place: floor.id, kind: "quote", position: [stand.x, floor.y, stand.z], radius: reach, index: 0 });
+      const desk = floor.blocks.find((block) => block.id === "quote-desk");
+      list.push({
+        id: `quote:${floor.id}`,
+        place: floor.id,
+        kind: "quote",
+        position: [stand.x, floor.y, stand.z],
+        radius: reach,
+        index: 0,
+        ...(desk ? { looks: [(desk.x0 + desk.x1) / 2, (desk.z0 + desk.z1) / 2] as const } : {}),
+      });
+    }
+    if (floor.guide) {
+      // In front of the guide, on the side of the lifts it faces: a step from it.
+      const { x, z, heading } = floor.guide;
+      list.push({
+        id: `guide:${floor.id}`,
+        place: floor.id,
+        kind: "guide",
+        position: [x + Math.sin(heading) * GUIDE_STAND, floor.y, z + Math.cos(heading) * GUIDE_STAND],
+        radius: GUIDE_REACH,
+        index: 0,
+        looks: [x, z],
+      });
     }
     const desk = floor.blocks.find((block) => block.id === "desk");
     if (floor.host && desk) {
@@ -207,16 +245,37 @@ export const interactableById = (id: string): Interactable | undefined => INTERA
  * radius it is inside, or null. `holding` is what was within reach a moment ago: it is kept a
  * little past its radius, so the offer does not flicker for somebody standing on the line.
  */
-export function withinReach(place: PlaceId, x: number, z: number, holding: Interactable | null = null): Interactable | null {
+export function withinReach(
+  place: PlaceId,
+  x: number,
+  z: number,
+  holding: Interactable | null = null,
+  people: readonly Interactable[] | null = null,
+): Interactable | null {
   let best: Interactable | null = null;
   let bestDistance = Infinity;
-  for (const item of interactablesAt(place)) {
+  // The people of a floor, where they are now, stand in for the place by the lifts.
+  const consider = (item: Interactable) => {
     const distance = Math.hypot(item.position[0] - x, item.position[2] - z);
-    const reach = item.radius + (item === holding ? 0.25 : 0);
+    const reach = item.radius + (item === holding || (holding !== null && item.id === holding.id) ? 0.25 : 0);
     if (distance <= reach && distance < bestDistance) {
       best = item;
       bestDistance = distance;
     }
-  }
+  };
+  for (const item of interactablesAt(place)) if (!people || item.kind !== "guide") consider(item);
+  for (const item of people ?? []) consider(item);
   return best;
+}
+
+/**
+ * Which way a visitor taken to a thing is stood (a heading: 0 is +z): facing the thing, from
+ * where one stands to use it; the way they were facing, for what has no place of its own.
+ */
+export function facingOf(item: Interactable, otherwise: number): number {
+  if (!item.looks) return otherwise;
+  const [x, z] = item.looks;
+  const dx = x - item.position[0];
+  const dz = z - item.position[2];
+  return Math.hypot(dx, dz) < 1e-3 ? otherwise : Math.atan2(dx, dz);
 }

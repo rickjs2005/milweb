@@ -128,7 +128,7 @@ export interface CinemaWords {
 const darkPaint = "#0b0a0a";
 
 /** A video element for a film: the browser streams it from where it is, and nothing plays until asked. */
-function filmElement(src: string, muted: boolean, loop: boolean): HTMLVideoElement {
+export function filmElement(src: string, muted: boolean, loop: boolean): HTMLVideoElement {
   const video = document.createElement("video");
   video.src = src;
   video.loop = loop;
@@ -140,14 +140,14 @@ function filmElement(src: string, muted: boolean, loop: boolean): HTMLVideoEleme
 }
 
 /** Lets a video go: stops it, and drops what it had fetched. */
-function release(video: HTMLVideoElement): void {
+export function release(video: HTMLVideoElement): void {
   video.pause();
   video.removeAttribute("src");
   video.load();
 }
 
 /** A video's frames as a texture for a screen. */
-function filmTexture(video: HTMLVideoElement): VideoTexture {
+export function filmTexture(video: HTMLVideoElement): VideoTexture {
   const texture = new VideoTexture(video);
   texture.colorSpace = SRGBColorSpace;
   return texture;

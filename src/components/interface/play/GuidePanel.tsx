@@ -1,0 +1,179 @@
+"use client";
+
+import { GUIDE_FLOORS, GUIDES, HOST, isGuideFloor, SPECIALISTS, staffById } from "@/data/characters";
+import type { Interactable } from "@/game/interaction/interactables";
+import { guideWays, specialistWays, type GuideWay } from "@/game/interaction/guideWays";
+import { staffOf } from "@/game/staff/reach";
+import { useDictionary } from "@/i18n/LocaleProvider";
+import { useInteraction } from "@/store/interaction";
+import { PanelShell } from "./PanelShell";
+
+/**
+ * Somebody who works on a floor, spoken to (game/world/floors/Guide.ts, game/staff/): who they
+ * are, who they work with or answer to, and what their floor is, in a sheet on the right while
+ * the camera stands in front of them on the left; the ways into what the floor has, each of which
+ * takes the visitor there — they come along and present it — and opens it; what they do there;
+ * and, for what is not done on their floor, whoever else in the building to ask: a specialist
+ * calls their director over, and everybody points to the other directors and to Rick. It says
+ * what they are at its foot: an agent of AI, not a member of a staff.
+ */
+export function GuidePanel({ target }: { target: Interactable }) {
+  const words = useDictionary();
+  const { guides, studio, stations, floors } = words;
+  const requestVisit = useInteraction((state) => state.requestVisit);
+  const open = useInteraction((state) => state.use);
+  const close = useInteraction((state) => state.close);
+  const call = useInteraction((state) => state.call);
+  const place = target.place;
+  if (!isGuideFloor(place)) return null;
+  const who = staffById(staffOf(target) ?? GUIDES[place].id);
+  if (!who) return null;
+  const { definition, rank } = who;
+  const director = GUIDES[place];
+  const specialist = SPECIALISTS[place];
+  const leads = rank === "director";
+  const role = leads ? guides.roles[place] : guides.specialists[place].role;
+  const ways = leads ? guideWays(place) : specialistWays(place);
+
+  const go = (way: GuideWay) => {
+    // Every project is a panel of its own (the index), not a place: it opens from here.
+    if (way.kind === "index") open({ id: "projects-index", place: "projects", kind: "projects", position: [0, 0, 0], radius: 0, index: 0 });
+    else requestVisit(way.match, place, definition.id);
+  };
+  const say = (way: GuideWay): { title: string; line?: string } => {
+    switch (way.kind) {
+      case "featured":
+        return { title: guides.options.featured(way.name), line: guides.goes };
+      case "index":
+        return { title: guides.options.index };
+      case "category":
+        return { title: studio.categories[way.category].name, line: studio.categories[way.category].line };
+      case "station":
+        return { title: stations[way.station].name, line: way.name };
+      case "piece":
+        return { title: way.name };
+      default:
+        return { title: guides.options[way.kind], line: way.kind === "quote" || way.kind === "cinema" ? guides.goes : undefined };
+    }
+  };
+  const summon = () => {
+    close();
+    call(director.id);
+  };
+  // For what is not done on this floor: the other directors, and Rick.
+  const others = GUIDE_FLOORS.filter((floor) => floor !== place);
+
+  return (
+    <PanelShell label={`${guides.kind} · ${guides.departments[place]}`} title={definition.name} testId="guide-panel" scene>
+      <p className="hq-label -mt-2 text-ash" data-testid="guide-role" data-staff={definition.id}>
+        {role}
+      </p>
+      <p className="mt-1 text-sm text-smoke" data-testid="guide-team">
+        {leads ? guides.leads(specialist.name, guides.specialists[place].role) : guides.answers(director.name, guides.roles[place])}
+      </p>
+      <p className="mt-5 text-base leading-relaxed text-paper" data-testid="guide-intro">
+        {leads ? guides.intro[place] : guides.specialists[place].intro}
+      </p>
+      <h3 className="hq-label mt-8 text-smoke">{guides.ways}</h3>
+      <ul className="mt-3 border-t border-line" data-testid="guide-ways" data-floor={place}>
+        {!leads && (
+          <li className="border-b border-line">
+            <button
+              type="button"
+              onClick={summon}
+              className="group flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left text-signal transition-colors hover:text-signal focus-visible:text-signal"
+              data-testid="guide-call"
+              data-autofocus=""
+            >
+              <span>
+                <span className="block font-display text-base font-semibold leading-snug tracking-tight">{guides.call[place]}</span>
+                <span className="mt-0.5 block text-sm text-ash">{guides.callLine[place]}</span>
+              </span>
+              <span aria-hidden="true" className="font-mono text-sm text-signal transition-transform group-hover:translate-x-1">
+                →
+              </span>
+            </button>
+          </li>
+        )}
+        {ways.map((way, index) => {
+          const { title, line } = say(way);
+          const first = leads && index === 0;
+          return (
+            <li key={way.id} className="border-b border-line">
+              <button
+                type="button"
+                onClick={() => go(way)}
+                className={`group flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:text-signal focus-visible:text-signal ${first ? "text-signal" : "text-paper"}`}
+                data-testid={`guide-way-${way.id}`}
+                data-autofocus={first ? "" : undefined}
+              >
+                <span>
+                  <span className="block font-display text-base font-semibold leading-snug tracking-tight">{title}</span>
+                  {line && <span className="mt-0.5 block text-sm text-ash">{line}</span>}
+                </span>
+                <span aria-hidden="true" className="font-mono text-sm text-signal transition-transform group-hover:translate-x-1">
+                  →
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <h3 className="hq-label mt-8 text-smoke">{guides.dutiesTitle}</h3>
+      <ul className="mt-3 space-y-1.5 text-sm leading-snug text-ash" data-testid="guide-duties">
+        {guides.duties[definition.id].map((duty) => (
+          <li key={duty} className="flex gap-2">
+            <span aria-hidden="true" className="text-signal">
+              ·
+            </span>
+            {duty}
+          </li>
+        ))}
+      </ul>
+      <h3 className="hq-label mt-8 text-smoke">{guides.elsewhere}</h3>
+      <ul className="mt-3 border-t border-line" data-testid="guide-elsewhere">
+        {others.map((floor) => (
+          <li key={floor} className="border-b border-line">
+            <button
+              type="button"
+              onClick={() => requestVisit(`guide:${floor}`, floor)}
+              className="group flex min-h-11 w-full items-center justify-between gap-4 py-2.5 text-left text-paper transition-colors hover:text-signal focus-visible:text-signal"
+              data-testid={`guide-elsewhere-${floor}`}
+            >
+              <span>
+                <span className="block text-sm font-semibold">
+                  {GUIDES[floor].name} · {guides.roles[floor]}
+                </span>
+                <span className="block text-xs text-ash">{floors[floor].name}</span>
+              </span>
+              <span aria-hidden="true" className="font-mono text-sm text-signal">
+                ↗
+              </span>
+            </button>
+          </li>
+        ))}
+        <li className="border-b border-line">
+          <button
+            type="button"
+            onClick={() => requestVisit("contact:office", "office")}
+            className="group flex min-h-11 w-full items-center justify-between gap-4 py-2.5 text-left text-paper transition-colors hover:text-signal focus-visible:text-signal"
+            data-testid="guide-elsewhere-office"
+          >
+            <span>
+              <span className="block text-sm font-semibold">
+                {HOST.name} · {guides.president}
+              </span>
+              <span className="block text-xs text-ash">{floors.office.name}</span>
+            </span>
+            <span aria-hidden="true" className="font-mono text-sm text-signal">
+              ↗
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p className="mt-7 text-xs leading-relaxed text-smoke" data-testid="guide-note">
+        {leads ? guides.note[place] : guides.specialists[place].note}
+      </p>
+    </PanelShell>
+  );
+}

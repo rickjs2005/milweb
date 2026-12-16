@@ -4,7 +4,7 @@ import { TECH } from "@/data/tech";
 import { useFrame } from "@react-three/fiber";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
-import { CAST_MODELS, characterById } from "@/data/characters";
+import { CAST_MODELS, characterById, GUIDES, isGuideFloor, SPECIALISTS } from "@/data/characters";
 import { AssetLoadError, createByteProgress } from "@/game/assets/download";
 import { audio } from "@/game/audio/AudioEngine";
 import { SoundDirector } from "@/game/audio/SoundDirector";
@@ -70,7 +70,7 @@ interface WorldRootProps {
 
 /** What each floor's walls say, from the dictionary of a language. */
 function floorWords(locale: Locale): Record<FloorId, FloorWords> {
-  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio } = DICTIONARIES[locale];
+  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio, guides } = DICTIONARIES[locale];
   const core = technologies.total(TECH.pieces.length, TECH.techs.length);
   return Object.fromEntries(
     FLOORS.map((floor) => {
@@ -80,6 +80,12 @@ function floorWords(locale: Locale): Record<FloorId, FloorWords> {
         ...walls,
         ...office,
         delivers: contact.delivers,
+        guide: isGuideFloor(floor.id)
+          ? {
+              kind: guides.kind,
+              roles: { [GUIDES[floor.id].id]: guides.roles[floor.id], [SPECIALISTS[floor.id].id]: guides.specialists[floor.id].role },
+            }
+          : null,
         core,
         lab,
         stations,

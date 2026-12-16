@@ -18,7 +18,7 @@ import { buildProjectGuide } from "../../../milweb/src/data/project-guide";
 import { DELIVERABLES, FAIR_PRICE, FAQ, LAB, LAB_PAGE, PROCESS, PROFILE, TECH, UI } from "../../../milweb/src/lib/content";
 import { extraBySlug } from "./extras";
 import { EXTRA_FILMS, FACTS, FOYER, LIGHT_SECTION, SECTIONS, SKILL } from "./films";
-import { FILM_POSTERS, FLOORS, UNOFFICIAL } from "./floors";
+import { FEATURED, FILM_POSTERS, FLOORS, PROJECT_FILMS, UNOFFICIAL } from "./floors";
 
 const SITE_PUBLIC = path.resolve("../milweb/public");
 const MEDIA = path.resolve("public/portfolio");
@@ -294,6 +294,8 @@ async function extra(slug: string) {
     highlights: [],
     gallery: [],
     unofficial: piece.unofficial,
+    films: [...(PROJECT_FILMS[slug] ?? [])],
+    featured: slug === FEATURED,
     devices,
   };
 }
@@ -337,13 +339,18 @@ async function work(slug: string) {
     gallery,
     // A fan's or an independent concept about somebody else's brand: the wall says so.
     unofficial: UNOFFICIAL.has(slug),
+    // The films of the media floor that show it, and whether it is the floor's featured project.
+    films: [...(PROJECT_FILMS[slug] ?? [])],
+    featured: slug === FEATURED,
     devices: devicesOf(slug),
   };
 }
 
 const floors: Record<string, unknown> = {};
 for (const [floor, slugs] of Object.entries(FLOORS)) {
-  floors[floor] = await Promise.all(slugs.map(work));
+  // The featured project hangs first on the Projects floor, in front of the lifts, wherever the list has it.
+  const hung = floor === "projects" && (slugs as readonly string[]).includes(FEATURED) ? [FEATURED, ...slugs.filter((slug) => slug !== FEATURED)] : [...slugs];
+  floors[floor] = await Promise.all(hung.map(work));
 }
 
 /** What the Central Audiovisual says of a film (films.ts: FACTS): every film of the room has it. */
@@ -429,6 +436,11 @@ for (const film of EXTRA_FILMS) {
     ...factsOf(film.slug),
     wide: measure.width > measure.height,
   });
+}
+
+// A project's films are films of the room: one that is not here is a mistake in floors.ts.
+for (const [slug, films] of Object.entries(PROJECT_FILMS)) {
+  for (const film of films) if (!media.some((clip) => clip.slug === film)) throw new Error(`[content] ${slug}: the film "${film}" is not on the media floor`);
 }
 
 // The programme in its parts, in their order (films.ts: SECTIONS), each part in the order its

@@ -76,6 +76,7 @@ export const en: Dictionary = {
     controls: "Controls",
     floors: "Go straight to a floor",
     networks: "Networks",
+    projects: "All projects",
     visitor: (name, character) => `${name}, as ${character}`,
   },
   controls: {
@@ -187,7 +188,10 @@ export const en: Dictionary = {
       social: "Open",
       category: "Open the category",
       skill: "Meet the skill",
+      projects: "See all projects",
+      guide: "Talk to the guide",
     },
+    enter: "Enter the project",
     close: "Close",
   },
   floors: {
@@ -224,6 +228,7 @@ export const en: Dictionary = {
       more: "More projects",
       quote: "Your project",
     },
+    featured: "Featured project",
   },
   memorial: {
     title: "Memorial",
@@ -265,6 +270,25 @@ export const en: Dictionary = {
     hello: (name, visitor) => `${visitor ? `Hello, ${visitor}!` : "Hello!"} I'm ${name}. Come up to the desk and I'll show you the building.`,
     directory: "What is on each floor",
     way: "The lifts are on your right as you come in. Inside the cabin, just choose a floor.",
+  },
+  project: {
+    chapters: { overview: "The project", challenge: "Challenge and solution", experience: "The experience", making: "How it was made", contact: "Live site and contact" },
+    position: (bay, at, of) => `${bay} · project ${at} / ${of}`,
+    previous: "Previous project",
+    next: "Next project",
+    contents: "In this project",
+    quoteHint: "Opens WhatsApp with the project's name already in it",
+    keys: "← → changes the chapter · Esc back to the room",
+    film: "Film of the site",
+    screens: "Screens",
+    upNext: "Next project",
+    index: {
+      title: "Projects",
+      lead: (projects, bays) => `${projects} projects in ${bays} bays · choose one to go straight to its station`,
+      keys: "Choose a project: the building takes you to its station and opens its presentation",
+      film: "has a film",
+      live: "live site",
+    },
   },
   exhibit: {
     problem: "The problem",
@@ -327,6 +351,98 @@ export const en: Dictionary = {
     },
     soon: "Address on its way",
     newTab: "opens in another tab",
+  },
+  guides: {
+    kind: "AI agent",
+    roles: { projects: "Project Manager", media: "Communications Director", lab: "Research and Development Director", sketches: "Creative Director" },
+    departments: { projects: "Projects Department", media: "Media Department", lab: "Innovation Lab", sketches: "Creative Department" },
+    talk: { projects: "Talk to Sofia", media: "Talk to Andre", lab: "Talk to Leon", sketches: "Talk to Maya" },
+    hello: (floor, visitor) =>
+      `${visitor ? `Hello, ${visitor}!` : "Hello!"} ${
+        {
+          projects: "I'm Sofia, the project manager. Come and talk to me and I'll show you this floor.",
+          media: "I'm Andre, the communications director. Come closer and I'll show you the videos.",
+          lab: "I'm Leon, the research and development director. Come and see what we're testing.",
+          sketches: "I'm Maya, the creative director. Come and see the concepts that started here.",
+        }[floor]
+      }`,
+    intro: {
+      projects:
+        "Welcome to MilWeb's projects department. Here you'll find some of the digital experiences we've built. I can show you our featured project.",
+      media:
+        "This is the Audiovisual Hub: the videos MilWeb writes, edits and produces, sorted by what each one does. Pick a category or watch the programme on the big screen.",
+      lab: "This is the innovation lab: research and technical prototypes. Each station tests one front, and the core in the middle shows what technologies each piece was made with.",
+      sketches:
+        "This is the sketch room, where ideas start: visual concepts and design studies taken all the way with no client asking. Pick a concept and I'll take you to it.",
+    },
+    ways: "What would you like to see?",
+    options: {
+      featured: (name) => `Show the featured project: ${name}`,
+      index: "See every project",
+      quote: "Ask for a quote",
+      cinema: "Watch the programme on the big screen",
+      core: "Open the core of technologies",
+      skill: "Meet the editing skill",
+    },
+    goes: "The building takes you there",
+    note: {
+      projects: "Sofia is one of MilWeb's AI agents, the guide of this floor.",
+      media: "Andre is one of MilWeb's AI agents, the guide of this floor.",
+      lab: "Leon is one of MilWeb's AI agents, the guide of this floor.",
+      sketches: "Maya is one of MilWeb's AI agents, the guide of this floor.",
+    },
+    specialists: {
+      projects: {
+        role: "Developer",
+        talk: "Talk to Caio",
+        intro:
+          "I look after the technical side of this floor: how each site and system on the stations was built. I can open the list of projects for you. Quotes and deadlines are Sofia's.",
+        note: "Caio is one of MilWeb's AI agents, the developer of this floor.",
+      },
+      media: {
+        role: "Video Editor",
+        talk: "Talk to Lara",
+        intro:
+          "I cut and finish the videos of the Audiovisual Hub. I can show you the edits or the editing skill we use here. Campaigns and channels are Andre's.",
+        note: "Lara is one of MilWeb's AI agents, the video editor of this floor.",
+      },
+      lab: {
+        role: "Prototype Engineer",
+        talk: "Talk to Iara",
+        intro:
+          "I build the stations' prototypes: each one tests an idea until it really works. I can show you what technologies they were made with. What goes into research is Leon's call.",
+        note: "Iara is one of MilWeb's AI agents, the prototype engineer of this floor.",
+      },
+      sketches: {
+        role: "Concept Designer",
+        talk: "Talk to Theo",
+        intro:
+          "I draw this room's studies with Maya: visual concepts that have not become projects yet. I can take you to one of them. To talk about a new idea, call Maya.",
+        note: "Theo is one of MilWeb's AI agents, the concept designer of this floor.",
+      },
+    },
+    dutiesTitle: "What I do here",
+    duties: {
+      sofia: ["I present MilWeb's projects", "I explain each one's solution", "I follow their development", "I take requests for quotes"],
+      caio: ["I look after the projects' technical side", "I show how each site was built", "I report progress to Sofia"],
+      andre: ["I run the communication channels", "I coordinate content and campaigns", "I follow the audiovisual production", "I oversee the social networks"],
+      lara: ["I edit and finish the videos", "I sort the edits by category", "I look after the editing skill", "I take each cut to Andre"],
+      leon: ["I explore new technologies", "I research tools", "I guide the prototypes", "I look into what could become innovation"],
+      iara: ["I build the stations' prototypes", "I test each experiment until it works", "I note the results of the tests", "I show the results to Leon"],
+      maya: ["I explore visual concepts", "I create experimental ideas", "I organise the references", "I look after what is not a project yet"],
+      theo: ["I draw the concept studies", "I lay out the references on the table", "I present the ideas to Maya"],
+    },
+    leads: (name, role) => `Team: ${name}, ${role.toLowerCase()}`,
+    answers: (name, role) => `Reports to ${name}, ${role.toLowerCase()}`,
+    call: { projects: "Call Sofia", media: "Call Andre", lab: "Call Leon", sketches: "Call Maya" },
+    callLine: {
+      projects: "She comes over and answers anything about projects and quotes",
+      media: "He comes over and answers anything about communication",
+      lab: "He comes over and answers anything about research",
+      sketches: "She comes over and talks about the ideas",
+    },
+    elsewhere: "On other floors",
+    president: "President of MilWeb",
   },
   host: {
     hello: (visitor) => `${visitor ? `Hello, ${visitor}!` : "Hello!"} I'm Rick. Come up to the desk: a project starts with a conversation.`,

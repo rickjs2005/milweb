@@ -457,6 +457,11 @@ export interface FloorSpec {
   readonly bigScreen: WallField | null;
   /** Where the person who receives you stands (the office). */
   readonly host: { readonly x: number; readonly z: number } | null;
+  /**
+   * Where the floor's guide stands, and which way it faces (a heading: 0 is +z): who keeps a floor
+   * nobody receives on (game/world/floors/Guide.ts; data/characters.ts, GUIDES), or null.
+   */
+  readonly guide: { readonly x: number; readonly z: number; readonly heading: number } | null;
   /** Sofas, chairs, lamps, shelving, a raft, planters: empty on a floor that has none. */
   readonly furniture: FloorFurniture;
   /** The tokens that float over the table of networks, one for each of Rick's (the office): empty elsewhere. */
@@ -528,6 +533,7 @@ interface RawFloor {
     reach: number;
   };
   host?: { x: number; z: number };
+  guide?: { x: number; z: number; looks: { x: number; z: number } };
   mirror?: boolean;
   sofa?: FloorFurniture["sofa"];
   sofas?: { id: string; x0: number; x1: number; z0: number; z1: number; back: string }[];
@@ -805,6 +811,7 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     mural: floor.mural ?? null,
     bigScreen: floor.bigScreen ?? null,
     host: floor.host ?? null,
+    guide: floor.guide ? { x: floor.guide.x, z: floor.guide.z, heading: Math.atan2(floor.guide.looks.x - floor.guide.x, floor.guide.looks.z - floor.guide.z) } : null,
     furniture: furnitureOf(floor),
     icons,
     console: consoleOf(floor),

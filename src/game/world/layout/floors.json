@@ -7,7 +7,8 @@
   "floors": [
     {
       "id": "projects",
-      "level": 1,
+      "level": 1, "mirror": true,
+      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
       "ceiling": 4.5,
       "walls": "concrete",
       "screen": {"width": 2.4, "height": 1.5, "panelWidth": 3.0, "panelHeight": 2.25},
@@ -87,6 +88,7 @@
     {
       "id": "media",
       "level": 2,
+      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
       "mirror": true,
       "ceiling": 6.3,
       "walls": "blackstone",
@@ -137,6 +139,7 @@
     {
       "id": "sketches",
       "level": 3,
+      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
       "ceiling": 4.5,
       "walls": "concrete",
       "exhibits": [
@@ -165,6 +168,7 @@
     {
       "id": "lab",
       "level": 4,
+      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
       "ceiling": 4.5,
       "walls": "blackstone",
       "screen": {"width": 2.88, "height": 1.8, "centre": 2.3, "panelWidth": 3.0, "panelHeight": 1.92},

@@ -1,15 +1,18 @@
 import {
+  Box3,
   DataTexture,
   Euler,
   Group,
   LinearFilter,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
   RGBAFormat,
+  type SkinnedMesh,
   UnsignedByteType,
   Vector3,
   type AnimationClip,
@@ -77,6 +80,8 @@ export class CharacterAvatar {
   private readonly neck: { bone: Object3D; rest: Quaternion } | null;
   private readonly head: { bone: Object3D; rest: Quaternion } | null;
   private readonly look = { yaw: 0, pitch: 0, wantedYaw: 0, wantedPitch: 0 };
+  /** What it wears or holds (`wear`): freed with it. */
+  private readonly worn: Object3D[] = [];
   /** The model itself and its standing clip: what a seated pose is worked out from. */
   private readonly figure: Object3D;
   private readonly standing: AnimationClip | null;
@@ -236,6 +241,52 @@ export class CharacterAvatar {
     return this.animator.stride;
   }
 
+  /**
+   * Hangs something on one of its bones (three.js's names: "Head", "WristR", "Chest"…), so that
+   * it follows the bone from then on: what a guide wears or holds (game/characters/props.ts).
+   * `place` builds it where it goes in the character's own space as it stands now — metres, feet
+   * at the origin, y up, +z the way it faces (call it before any heading is set) — and is given
+   * the box of the part of the body that bone moves most — with the bones in `also`, for a part
+   * that several move (a hand: the wrist and its fingers). The pose it is placed in is the one
+   * the character stands in at that moment: put it in its idle first.
+   * @returns false when the file has no such bone, or no part of the body on it
+   */
+  wear(boneName: string, place: (part: Box3) => Object3D, also: readonly string[] = []): boolean {
+    let mesh: SkinnedMesh | null = null;
+    this.figure.traverse((object) => {
+      if (!mesh && (object as SkinnedMesh).isSkinnedMesh) mesh = object as SkinnedMesh;
+    });
+    const skinned = mesh as SkinnedMesh | null;
+    if (!skinned) return false;
+    const index = skinned.skeleton.bones.findIndex((bone) => bone.name === boneName);
+    const bone = skinned.skeleton.bones[index];
+    if (!bone) return false;
+    const moving = new Set([index, ...also.map((name) => skinned.skeleton.bones.findIndex((candidate) => candidate.name === name)).filter((at) => at >= 0)]);
+    this.root.updateMatrixWorld(true);
+    // The vertices that bone moves most, where they are in this pose, in the character's space.
+    const geometry = skinned.geometry;
+    const joints = geometry.getAttribute("skinIndex");
+    const weights = geometry.getAttribute("skinWeight");
+    const part = new Box3();
+    const at = new Vector3();
+    for (let i = 0; i < joints.count; i += 1) {
+      let weight = 0;
+      for (let k = 0; k < 4; k += 1) if (moving.has(joints.getComponent(i, k))) weight += weights.getComponent(i, k);
+      if (weight < 0.5) continue;
+      skinned.getVertexPosition(i, at);
+      part.expandByPoint(at.applyMatrix4(skinned.matrixWorld));
+    }
+    if (part.isEmpty()) return false;
+    const thing = place(part);
+    thing.updateMatrix();
+    // Where it is, seen from the bone: it is the bone's from here on.
+    thing.matrix.premultiply(new Matrix4().copy(bone.matrixWorld).invert());
+    thing.matrix.decompose(thing.position, thing.quaternion, thing.scale);
+    bone.add(thing);
+    this.worn.push(thing);
+    return true;
+  }
+
   /** 1 is solid, 0 is gone: a stippled fade, for when the camera is squeezed against it. */
   setOpacity(opacity: number): void {
     if (this.material.opacity === opacity) return;
@@ -272,6 +323,16 @@ export class CharacterAvatar {
   dispose(): void {
     this.animator.dispose();
     this.material.dispose();
+    for (const thing of this.worn) {
+      thing.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
+      });
+      thing.removeFromParent();
+    }
+    this.worn.length = 0;
     this.shadow.geometry.dispose();
     this.shadow.material.dispose();
     this.root.removeFromParent();

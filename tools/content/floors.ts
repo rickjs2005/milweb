@@ -42,6 +42,31 @@ export const FLOORS = {
 } as const;
 
 /**
+ * The piece the Projects floor shows in front of the lifts, as its featured project: a plate
+ * beside its screen, its film on the screen for whoever stops there (15 Dec 2026, the pilot of
+ * the 3D Projects Experience Rick approved). The sync hangs it first, wherever it is in the list:
+ * to feature another piece is to change this name and run the sync, not to touch the building.
+ */
+export const FEATURED = "terral";
+
+/**
+ * The films of the media floor that show a piece of the Projects floor, the site filmed whole
+ * first: the project's presentation plays them. Each is a film the room already has (films.ts
+ * or the light site's lab): nothing is copied.
+ */
+export const PROJECT_FILMS: Readonly<Record<string, readonly string[]>> = {
+  terral: ["terral-filme"],
+  "kavita-drones": ["kavita-drones-filme", "kavita-comercial", "kavita-mineiro"],
+  "kavita-institucional": ["kavita-institucional-filme"],
+  "atelier-vertex": ["atelier-vertex-filme"],
+  "aurex-timepieces": ["aurex-timepieces-filme"],
+  "aurex-motors": ["aurex-motors-filme"],
+  rockverse: ["rockverse-filme"],
+  "loja-de-iphone": ["loja-iphone-filme", "iphone-vinheta"],
+  milweb: ["fala-comigo"],
+};
+
+/**
  * Where the poster of a film of the media floor comes from, where it is not the light site's
  * own: a frame of the film, this far into it (a fraction of its length). The light site's
  * poster for these two is the film's first instant — a scatter of points, a blur of blue — and

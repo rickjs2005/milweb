@@ -316,6 +316,8 @@ export function floorColliders(): BoxCollider[] {
       const half = HOST_POST / 2;
       colliders.push(box(`${id}-host`, "bounds", floor.host.x - half, floor.host.x + half, y, y + 2, floor.host.z - half, floor.host.z + half));
     }
+    // The people of a floor nobody receives on walk about it: their bodies follow them (staffBody,
+    // and game/play/PlayWorld.tsx), and are not here.
   }
   return colliders;
 }
@@ -369,3 +371,10 @@ export function overlapsBody(collider: BoxCollider, x: number, feetY: number, z:
     feetY + lift < cy + hy
   );
 }
+
+/**
+ * The body of one of the people of a floor nobody receives on, with their feet at the origin: it
+ * follows them about (game/staff/link.ts). As a host's post, it stops bodies only, so a camera
+ * beside them is left alone.
+ */
+export const STAFF_BODY = { half: 0.22, height: 1.8 } as const;

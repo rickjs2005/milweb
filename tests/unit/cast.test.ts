@@ -230,6 +230,7 @@ describe("a character that is looked at", () => {
   });
 
   it("is noticed by the receptionist: she turns to them, and waves when they are close", () => {
+    // (Her own work, when nobody is there, is the next test's.)
     const greeter = new Greeter(models);
     let greeted = 0;
     greeter.listen(() => (greeted += 1));
@@ -257,16 +258,43 @@ describe("a character that is looked at", () => {
     expect(greeted).toBe(1);
     expect(greeter.gesturing).toBeNull();
 
-    // Off to the lifts and back to the desk: still the same visit.
-    settle({ x: 12, y: floor, z: -8 }, 2);
-    expect(greeter.looking.yaw).toBeGreaterThan(0.5);
-    settle({ x: 0, y: floor, z: HQ.reception.desk.frontZ + 1 }, 2);
+    // Off to the lifts: she goes back to her work, and glances at them now and then — no stare.
+    let watched = 0;
+    let steps = 0;
+    for (let t = 0; t < 24; t += DT) {
+      greeter.update(DT, { x: 12, y: floor, z: -8 });
+      steps += 1;
+      if (greeter.doing === "visitor") watched += 1;
+    }
+    expect(watched).toBeGreaterThan(0);
+    expect(watched / steps).toBeLessThan(0.4);
+    // Back to the desk: still the same visit, and they have her eyes again.
+    settle({ x: 2, y: floor, z: HQ.reception.desk.frontZ + 1 }, 2);
     expect(greeted).toBe(1);
+    expect(greeter.doing).toBe("visitor");
+    expect(greeter.looking.yaw).toBeGreaterThan(0.05);
 
     // Out to the plaza and in again: she says hello again.
     settle({ x: 0, y: 0, z: 20 }, 2);
     settle({ x: 0, y: floor, z: HQ.reception.desk.frontZ + 1 }, 1);
     expect(greeted).toBe(2);
+    greeter.dispose();
+  });
+
+  it("finds the receptionist at work when nobody comes: the doors, then a screen on the desk, the hand on its keys", () => {
+    const greeter = new Greeter(models);
+    const seen = new Set<string>();
+    let reaches = 0;
+    let was: string | null = null;
+    for (let t = 0; t < 60; t += DT) {
+      greeter.update(DT, null);
+      seen.add(greeter.doing);
+      if (greeter.gesturing === "interact" && was !== "interact") reaches += 1;
+      was = greeter.gesturing;
+    }
+    expect([...seen].sort()).toEqual(["doors", "screen"]);
+    expect(reaches).toBeGreaterThan(0);
+    expect(greeter.gesturing === "greet").toBe(false);
     greeter.dispose();
   });
 });

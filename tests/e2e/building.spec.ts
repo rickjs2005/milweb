@@ -244,7 +244,7 @@ test.describe("inside the building", () => {
     const piece = page.getByTestId("exhibit-panel");
     await expect(piece).toBeVisible();
     await expect(piece.locator("[data-slug]")).toHaveAttribute("data-slug", "terral");
-    await expect(piece.getByRole("heading", { level: 2 })).toHaveText("TERRAL");
+    await expect(piece.getByRole("heading", { level: 2 })).toContainText("TERRAL");
     // The building is milweb.com.br: the case is the panel itself, with no page elsewhere to send to.
     await expect(page.getByTestId("exhibit-case")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -255,7 +255,9 @@ test.describe("inside the building", () => {
     expect(wall.reached).toBe(false);
     expect(wall.at.z).toBeLessThan(0);
 
-    // Back down, in the other cabin.
+    // Back down, in the other cabin: round Sofia, the floor's guide, who stands between the lifts
+    // (floors.json `guide`) — a straight line from the front wall goes through her.
+    expect((await walkTo(page, { x: 12.6, z: -8.55 }, { run: true })).reached).toBe(true);
     expect((await walkTo(page, { x: 10, z: LIFT.z[1] }, { run: true })).reached).toBe(true);
     await intoTheCabin(page, 1);
     await rideTo(page, "ground");

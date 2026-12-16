@@ -1,4 +1,4 @@
-import type { CharacterId } from "@/data/characters";
+import type { CharacterId, GuideFloor, StaffId } from "@/data/characters";
 import type { LoungeQuestion } from "@/data/lounge";
 import type { NetworkId } from "@/data/social";
 import type { ShotId } from "@/game/camera/shots";
@@ -91,6 +91,8 @@ export interface Dictionary {
     floors: string;
     /** Over the list of Rick's networks: the same links the things of the office lead to. */
     networks: string;
+    /** Opens the index of every project of the Projects floor. */
+    projects: string;
     /** Who is walking about, when they said what to be called: their name, and who they chose to be. */
     visitor: (name: string, character: string) => string;
   };
@@ -170,6 +172,8 @@ export interface Dictionary {
     /** The button that stands in for the key on a touch screen. */
     button: string;
     prompts: Record<InteractionKind, string>;
+    /** The prompt at a screen of the Projects floor: its presentation opens. */
+    enter: string;
     close: string;
   };
 
@@ -206,6 +210,8 @@ export interface Dictionary {
     experiment: string;
     /** Over each bay of the gallery of projects: what hangs there, in a word or two. */
     bays: Record<BayId, string>;
+    /** Over the plate beside the Projects floor's featured project. */
+    featured: string;
   };
 
   /** The sentence on the slab in the lobby, and the panel that says where it comes from. */
@@ -240,6 +246,36 @@ export interface Dictionary {
   };
 
   /** The panel of a piece of work. */
+  /** The presentation of a project of the Projects floor (the 3D Projects Experience), and the index of all of them. */
+  project: {
+    chapters: { overview: string; challenge: string; experience: string; making: string; contact: string };
+    /** Over the presentation: the bay, and where the project is in the floor's list: "Destaques · projeto 01 / 27". */
+    position: (bay: string, at: string, of: string) => string;
+    previous: string;
+    next: string;
+    /** Over the chapters' list in the first chapter. */
+    contents: string;
+    /** Under the way to a project of one's own. */
+    quoteHint: string;
+    /** What the presentation's keys do. */
+    keys: string;
+    /** Over a film of the project. */
+    film: string;
+    /** Over the project's screens. */
+    screens: string;
+    /** On the card of the next project, at the foot of the last chapter. */
+    upNext: string;
+    index: {
+      title: string;
+      /** Under the title: how many projects in how many bays, and what choosing one does. */
+      lead: (projects: number, bays: number) => string;
+      keys: string;
+      /** What the marks on a card mean. */
+      film: string;
+      live: string;
+    };
+  };
+
   exhibit: {
     problem: string;
     result: string;
@@ -304,6 +340,57 @@ export interface Dictionary {
   };
 
   /** The office's host: the figure that stands for Rick. `visitor` is their name, or "". */
+  /** The guides of the floors nobody receives on (data/characters.ts, GUIDES; game/world/floors/Guide.ts). */
+  guides: {
+    /** What every guide is: over its name on its plate, and in its panel. */
+    kind: string;
+    /** Each guide's post. */
+    roles: Record<GuideFloor, string>;
+    /** Each floor as a department, in its guide's panel. */
+    departments: Record<GuideFloor, string>;
+    /** What the key does in front of a guide. */
+    talk: Record<GuideFloor, string>;
+    /** What a guide says as it waves, a step out of the lift. */
+    hello: (floor: GuideFloor, visitor: string) => string;
+    /** What a guide says when spoken to: its floor, in two or three sentences. */
+    intro: Record<GuideFloor, string>;
+    /** Over the ways a guide offers. */
+    ways: string;
+    /** The ways that are not a piece, a category or a station of the floor (those go by their own names). */
+    options: {
+      featured: (name: string) => string;
+      index: string;
+      quote: string;
+      cinema: string;
+      core: string;
+      skill: string;
+    };
+    /** Under a way that leads somewhere: the sede takes the visitor there. */
+    goes: string;
+    /** At the foot of a guide's panel: what the guide is. */
+    note: Record<GuideFloor, string>;
+    /**
+     * Each floor's specialist (data/characters.ts, SPECIALISTS): their post, what the key does in
+     * front of them, what they say spoken to, and, at the foot of their panel, what they are.
+     */
+    specialists: Record<GuideFloor, { role: string; talk: string; intro: string; note: string }>;
+    /** Over what somebody does on their floor, in their panel. */
+    dutiesTitle: string;
+    /** What each of them does there: three or four short lines. */
+    duties: Record<StaffId, readonly string[]>;
+    /** Under a director's post: who works with them. */
+    leads: (name: string, role: string) => string;
+    /** Under a specialist's post: who they answer to. */
+    answers: (name: string, role: string) => string;
+    /** A specialist's first way: calling the director of the floor over to the visitor. */
+    call: Record<GuideFloor, string>;
+    /** ... and the line under it. */
+    callLine: Record<GuideFloor, string>;
+    /** Over whoever else in the building can be asked: the other directors, and Rick. */
+    elsewhere: string;
+    /** Rick, at the head of MilWeb, in that list: his post. */
+    president: string;
+  };
   host: {
     /** From across the room, as he waves: one short line. */
     hello: (visitor: string) => string;

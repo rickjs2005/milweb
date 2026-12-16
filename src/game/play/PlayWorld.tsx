@@ -14,7 +14,8 @@ import {
 import { useEffect, useMemo, useRef } from "react";
 import { characterById } from "@/data/characters";
 import { CASTING_HEADING, CASTING_SPOT, SPAWN, SPAWN_HEADING } from "@/game/camera/shots";
-import { doorLeafCollider, exteriorColliders, floorColliders, liftDoorCollider } from "@/game/physics/colliders";
+import { doorLeafCollider, exteriorColliders, floorColliders, liftDoorCollider, STAFF_BODY } from "@/game/physics/colliders";
+import { staffLink } from "@/game/staff/link";
 import { KIND_GROUPS, PLAYER_GROUPS } from "@/game/physics/groups";
 import { CHARACTER_CAPSULE, RapierCharacterBody } from "@/game/physics/RapierCharacterBody";
 import { playerLink } from "@/game/player/link";
@@ -117,6 +118,36 @@ function LiftDoorColliders({ lifts }: { lifts: LiftDoors }) {
   );
 }
 
+/**
+ * The people of the floor on stage, as obstacles (16 Dec 2026): one body each, that follows them
+ * as they go about the floor (game/staff/link.ts), parked under everything when nobody is there.
+ */
+function StaffColliders() {
+  const bodies = useRef<(RapierRigidBody | null)[]>([]);
+  useBeforePhysicsStep(() => {
+    staffLink.bodies.forEach((at, index) => {
+      bodies.current[index]?.setNextKinematicTranslation(at.on ? { x: at.x, y: at.y + STAFF_BODY.height / 2, z: at.z } : { x: at.x, y: PARKED, z: at.z });
+    });
+  });
+  return (
+    <>
+      {staffLink.bodies.map((_, index) => (
+        <RigidBody
+          key={index}
+          ref={(body) => {
+            bodies.current[index] = body;
+          }}
+          type="kinematicPosition"
+          colliders={false}
+          position={[0, PARKED, 0]}
+        >
+          <CuboidCollider args={[STAFF_BODY.half, STAFF_BODY.height / 2, STAFF_BODY.half]} collisionGroups={KIND_GROUPS.bounds} />
+        </RigidBody>
+      ))}
+    </>
+  );
+}
+
 /** React host of the player: gives PlayerSystem a body in the physics world and a heartbeat. */
 function Player({ player }: { player: PlayerSystem }) {
   const { world, rapier } = useRapier();
@@ -201,6 +232,7 @@ export default function PlayWorld({ exterior, player, lifts, onReady }: PlayWorl
       <StaticColliders />
       <DoorColliders exterior={exterior} />
       <LiftDoorColliders lifts={lifts} />
+      <StaffColliders />
       <Player player={player} />
       <PhysicsReady onReady={onReady} />
     </Physics>

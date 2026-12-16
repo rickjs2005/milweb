@@ -1,7 +1,13 @@
 /**
  * Photographs each piece that is online as a desktop, a tablet and a phone show it:
  *
- *   npm run devices:capture [-- --only=terral,milweb] [--force] [--settle=6000]
+ *   npm run devices:capture [-- --only=terral,milweb] [--force] [--settle=6000] [--hidden]
+ *   npm run devices:capture -- --only=rockverse --from=http://localhost:4100 --force
+ *
+ * --from photographs one piece where it is served now instead of at its address: a piece whose
+ * site is no longer online, run from its own repository on this machine (15 Dec 2026: Rick
+ * wants every piece on the Projects floor shown on the three screens, not only the ones online).
+ * --hidden runs the browser without a window (still with the GPU).
  *
  * Opens the piece's own address in the system's Chrome (with the GPU: most of these pages draw
  * in WebGL) at three sizes, waits for the page to settle, and saves what the screen shows into
@@ -23,6 +29,20 @@ mkdirSync(OUT, { recursive: true });
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => arg.replace(/^--/, "").split("=")).map(([key, value]) => [key, value ?? "1"]));
 const only = args.only ? new Set(args.only.split(",")) : null;
 const settle = Number(args.settle ?? 5000);
+const from = args.from ?? null;
+if (from && only?.size !== 1) throw new Error("devices:capture — --from photographs one piece: give it with --only=<slug>");
+
+/**
+ * Pieces online at an address the light site does not give (it gives none, or one that is gone),
+ * checked on 15 Dec 2026 against his map of folders, and by looking at what the address shows.
+ */
+const ALSO_AT: Readonly<Record<string, string>> = {
+  "kavita-institucional": "https://agro.kavita.com.br",
+  // The CRM: all that is open to the public is its sign-in page (the inside is in its gallery).
+  millead: "https://millead.milweb.com.br",
+};
+// Not here: mabrouk-zanzibar and said-zanzibar answer at their Vercel addresses, but with Vercel's
+// sign-in page (the deployments are protected). They are photographed from a local run (--from).
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const IPAD = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -38,11 +58,16 @@ export const DEVICES = {
 const pieces: { slug: string; url: string }[] = [];
 for (const slug of new Set(Object.values(FLOORS).flat())) {
   const project = getProject(slug);
-  const url = project ? (project.live && !LIVE_DOWN.has(slug) ? project.live : null) : (EXTRAS.find((extra) => extra.slug === slug)?.live ?? null);
+  const own = project ? (project.live && !LIVE_DOWN.has(slug) ? project.live : null) : (EXTRAS.find((extra) => extra.slug === slug)?.live ?? null);
+  const url = from && only?.has(slug) ? from : (own ?? ALSO_AT[slug] ?? null);
   if (url && (!only || only.has(slug))) pieces.push({ slug, url });
 }
 
-const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--window-position=0,0", "--window-size=1500,1000"] });
+const browser = await chromium.launch(
+  args.hidden
+    ? { channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] }
+    : { channel: "chrome", headless: false, args: ["--window-position=0,0", "--window-size=1500,1000"] },
+);
 let taken = 0;
 for (const { slug, url } of pieces) {
   for (const [device, spec] of Object.entries(DEVICES)) {

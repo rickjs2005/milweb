@@ -44,6 +44,10 @@ export interface Work {
    * (`npm run devices:capture`). Null for a piece that is not online.
    */
   readonly devices: { readonly desktop: string | null; readonly tablet: string | null; readonly phone: string | null } | null;
+  /** The films of the media floor that show it (their slugs), the site filmed whole first: its presentation plays them. */
+  readonly films: readonly string[];
+  /** The Projects floor's featured project: it hangs in front of the lifts, with a plate and its film on its screen. */
+  readonly featured: boolean;
 }
 
 /**

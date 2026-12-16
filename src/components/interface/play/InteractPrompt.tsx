@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HOST, RECEPTIONIST } from "@/data/characters";
+import { GUIDES, HOST, isGuideFloor, RECEPTIONIST, staffById } from "@/data/characters";
 import { isNetworkId, socialUrl } from "@/data/social";
 import { playerInput } from "@/game/input/InputState";
 import type { Interactable } from "@/game/interaction/interactables";
+import { staffOf } from "@/game/staff/reach";
 import { useDictionary } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
@@ -21,8 +22,9 @@ const HELLO_SECONDS = 7;
 function Hello() {
   const hails = useWorld((state) => state.hails);
   const hailer = useWorld((state) => state.hailer);
+  const place = useWorld((state) => state.place);
   const visitor = useSettings((state) => state.visitorName).trim();
-  const { reception, host } = useDictionary();
+  const { reception, host, guides } = useDictionary();
   // Greetings made before this interface was on screen are not news, and one that has had its
   // time is over.
   const [before] = useState(() => useWorld.getState().hails);
@@ -35,6 +37,23 @@ function Hello() {
   }, [hails]);
 
   if (hails <= before || hails === over) return null;
+  // The guide of the floor the visitor is on: its name and what it is, over what it says.
+  if (hailer === "guide") {
+    if (!isGuideFloor(place)) return null;
+    return (
+      <p
+        key={hails}
+        className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
+        data-testid="guide-hello"
+        data-floor={place}
+      >
+        <span className="hq-label mb-1.5 block text-signal">
+          {GUIDES[place].name} · {guides.kind}
+        </span>
+        {guides.hello(place, visitor)}
+      </p>
+    );
+  }
   const fromHost = hailer === "host";
   return (
     <p
@@ -107,7 +126,7 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
   const target = useInteraction((state) => state.target);
   const pointed = useInteraction((state) => state.pointed);
   const open = useInteraction((state) => state.panel !== null);
-  const { interact } = useDictionary();
+  const { interact, guides } = useDictionary();
 
   // A thing that leads to a network has a card of its own, in place of the one-line prompt:
   // the one pointed at, and the one within reach (they are the same thing, most of the time).
@@ -118,7 +137,17 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
     (card, index, all): card is Interactable => card !== null && all.findIndex((other) => other?.slug === card.slug) === index,
   );
   const keyed = target ?? pointed;
-  const label = target ? interact.prompts[target.kind] : null;
+  // A project of the Projects floor is entered: its presentation fills the screen.
+  const label = target
+    ? target.kind === "exhibit" && target.place === "projects"
+      ? interact.enter
+      : target.kind === "guide" && isGuideFloor(target.place)
+        ? // The director by name, or the specialist.
+          staffById(staffOf(target) ?? "")?.rank === "specialist"
+          ? guides.specialists[target.place].talk
+          : guides.talk[target.place]
+        : interact.prompts[target.kind]
+    : null;
 
   return (
     <div

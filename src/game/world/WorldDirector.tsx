@@ -3,10 +3,15 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PerspectiveCamera } from "three";
+import type gsap from "gsap";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
 import { cameraSeat } from "@/game/camera/seatView";
 import { playerInput } from "@/game/input/InputState";
-import { withinReach } from "@/game/interaction/interactables";
+import { GUIDES, isGuideFloor } from "@/data/characters";
+import { facingOf, interactablesAt, withinReach } from "@/game/interaction/interactables";
+import { staffLink } from "@/game/staff/link";
+import { StaffReach, staffOf } from "@/game/staff/reach";
+import { talkView } from "@/game/staff/talkView";
 import { SocialPointer } from "@/game/interaction/SocialPointer";
 import { playerLink } from "@/game/player/link";
 import type { PlayerSystem } from "@/game/player/PlayerSystem";
@@ -20,7 +25,7 @@ import type { LiftDoors } from "./lifts/LiftDoors";
 import type { LiftSigns } from "./lifts/LiftSigns";
 import type { Greeter } from "./lobby/Greeter";
 import { ARRIVAL_PITCH } from "@/game/camera/follow";
-import { coreView, studyView } from "./floors/study";
+import { coreView, guideView, projectView, studyView } from "./floors/study";
 import { cabinSpot, floorById, LIFT_HEADING, type PlaceId } from "./places";
 import type { PlaceStage } from "./PlaceStage";
 
@@ -70,6 +75,11 @@ export function WorldDirector({ stage, places }: Props) {
   const ride = useWorld((state) => (state.travel ? `${state.travel.from}>${state.travel.to}:${state.travel.cabin}` : null));
   // Which social object is pointed at, its mark and its cursor: kept by an object of its own.
   const [social] = useState(() => new SocialPointer(useInteraction.getState().opened?.count ?? 0));
+  // The people of the floor on stage, as things within reach, where they stand this frame.
+  const [people] = useState(() => new StaffReach());
+  // The camera of a conversation away from the lifts: worked out when it begins, kept while it lasts.
+  const talk = useRef<{ key: string; view: ReturnType<typeof talkView> } | null>(null);
+  const reported = useRef(0);
 
   // The receptionist waves; the interface says her hello.
   useEffect(() => {
@@ -109,6 +119,8 @@ export function WorldDirector({ stage, places }: Props) {
   // A ride: doors shut, dark, the destination brought in, the visitor stood in the same cabin
   // there, light, doors open. If the destination does not load, the ride ends where it began.
   const riding = useRef<AbortController | null>(null);
+  // The dip of a visit from the index, while it runs: one at a time.
+  const visitDip = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
     if (!ride || riding.current) return;
     const travel = useWorld.getState().travel;
@@ -133,6 +145,10 @@ export function WorldDirector({ stage, places }: Props) {
         await stage.floors.show(travel.to, gl, scene, camera, signal, (fraction) => world().reportTravel(fraction));
         // Whoever keeps the floor waves as the receptionist does; the interface says the hello.
         stage.floors.host?.listen(() => useWorld.getState().hail("host"));
+        // On a floor nobody receives on, its director waves a step out of the lifts; the interface says the hello.
+        stage.floors.crew?.listen((id) => {
+          if (isGuideFloor(travel.to) && GUIDES[travel.to].id === id) useWorld.getState().hail("guide");
+        });
         if (travel.from === "media") useInteraction.getState().stopFilm();
         stage.player.place(cabinSpot(travel.to, travel.cabin), LIFT_HEADING, true);
         playerLink.cameraSnapPitch = ARRIVAL_PITCH;
@@ -178,11 +194,58 @@ export function WorldDirector({ stage, places }: Props) {
     [],
   );
 
+  /** The camera of a conversation with somebody of the floor, or null when nobody is being talked to. */
+  const conversationView = (place: Exclude<PlaceId, "ground">) => {
+    const panel = useInteraction.getState().panel;
+    const who = panel ? staffOf(panel) : null;
+    const brain = who ? stage.floors.crew?.brainOf(who) : null;
+    if (!who || !brain || !isGuideFloor(place)) {
+      talk.current = null;
+      return null;
+    }
+    if (brain.rank === "director" && brain.atPost) return guideView(place);
+    const key = `${who}:${panel?.id}`;
+    if (talk.current?.key !== key) talk.current = { key, view: talkView(place, brain.where, brain.facingForTalk) };
+    return talk.current.view;
+  };
+
   useFrame((_, delta) => {
     const playing = useExperience.getState().phase === "playing";
     const world = useWorld.getState();
     const interaction = useInteraction.getState();
     const onStage = playing && playerLink.onStage;
+
+    // Somewhere asked for — a project chosen in the index, or what a floor's guide offers: up in
+    // the lift if the visitor is elsewhere, then — once the ride is quite over, its curtain open —
+    // behind a short dip, stood facing it and it opened. The request stays until the middle of
+    // the dip: a dip cut short (by another curtain) is tried again.
+    const visit = interaction.visit;
+    if (visit && onStage && !world.travel && !riding.current && !visitDip.current?.isActive()) {
+      if (world.place !== visit.place) {
+        interaction.close();
+        world.requestTravel(visit.place, 0);
+      } else {
+        const item = interactablesAt(visit.place).find((thing) => thing.id === visit.match || (thing.kind === "exhibit" && thing.slug === visit.match));
+        if (!item) interaction.clearVisit();
+        else {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          interaction.close();
+          visitDip.current = curtain.dip(() => {
+            const now = useInteraction.getState();
+            now.clearVisit();
+            // Stood where the prompt for it comes up, facing it.
+            stage.player.place(item.position, facingOf(item, LIFT_HEADING), true);
+            playerLink.cameraSnap = true;
+            now.use(item);
+            // Brought there by somebody of the floor, they come along and present it.
+            if (visit.escort && item.looks) {
+              const [tx, tz] = item.looks;
+              stage.floors.crew?.present(visit.escort, { x: item.position[0], z: item.position[2] }, { x: tx, y: 1.45, z: tz });
+            }
+          }, dipSeconds(reduced, 0.35));
+        }
+      }
+    }
 
     stage.lifts.update(delta, onStage ? playerLink.position : null);
     stage.lifts.reflect(stage.exterior.lobbyEnvironment);
@@ -190,7 +253,40 @@ export function WorldDirector({ stage, places }: Props) {
     // Upstairs, whoever keeps the floor does the same.
     const visitor = onStage && !world.travel ? playerLink.position : null;
     if (world.place === "ground") stage.greeter.update(delta, visitor);
-    else stage.floors.host?.update(delta, visitor);
+    else {
+      stage.floors.host?.update(delta, visitor);
+      // The people of the floor: whoever the visitor has a panel open with talks with them; the
+      // others go on with their work. Somebody called over by a colleague comes to the visitor.
+      const crew = stage.floors.crew;
+      if (crew && interaction.called) {
+        crew.summon(interaction.called, { x: playerLink.position.x, z: playerLink.position.z });
+        interaction.clearCall();
+      }
+      const talkingWith = interaction.panel ? staffOf(interaction.panel) : null;
+      stage.floors.stepStaff(delta, visitor, talkingWith, interaction.panel !== null && talkingWith === null, camera.position);
+    }
+    // Their bodies, for the physics: the visitor walks into them, not through them.
+    {
+      const crew = world.place === "ground" ? null : stage.floors.crew;
+      const level = world.place === "ground" ? 0 : floorById(world.place).y;
+      staffLink.bodies.forEach((body, index) => {
+        const brain = crew?.brains[index];
+        body.on = brain !== undefined && !world.travel;
+        if (brain) {
+          body.x = brain.where.x;
+          body.y = level;
+          body.z = brain.where.z;
+        }
+      });
+      // What they are doing, for tests and tools: a few times a second is enough.
+      reported.current += delta;
+      if (reported.current > 0.2) {
+        reported.current = 0;
+        staffLink.report = crew
+          ? crew.brains.map((brain) => `${brain.id}:${brain.state}:${brain.where.x.toFixed(2)},${brain.where.z.toFixed(2)}:${brain.seat.toFixed(2)}`).join(";")
+          : "";
+      }
+    }
     // The conversation in a floor's lounge: while its panel is open the host comes and sits, the
     // visitor's character is shown in the other armchair, and the camera sits down beside them.
     const lounge = world.place === "ground" ? null : floorById(world.place).lounge;
@@ -229,11 +325,17 @@ export function WorldDirector({ stage, places }: Props) {
       // A piece of the sketch room, open: the camera steps up to its screen, and the visitor's
       // character steps out of the picture — it is the visitor who looks.
       const study = reading && world.place === "sketches" && interaction.panel ? studyView(world.place, interaction.panel.index) : null;
+      // A project of the Projects floor, open: the camera steps up to its station (the featured
+      // one with its plate), and the character steps out of the picture, as in the sketch room.
+      const project = reading && world.place === "projects" && interaction.panel ? projectView(world.place, interaction.panel.index) : null;
       // The Lab's core asked about — from its panel, or a technology of a piece's sheet — is
       // shown whole: the camera steps back to it, and the character steps out of the picture.
       const asking = interaction.panel?.kind === "tech" || (interaction.panel?.kind === "exhibit" && interaction.tech !== null);
       const core = onStage && !world.travel && asking && world.place !== "ground" ? coreView(world.place) : null;
-      const view = study ?? core;
+      // Somebody of the floor spoken to: the camera steps in front of them, their panel on the right —
+      // by the lifts, the director's own view; elsewhere, one worked out from where they stand.
+      const guide = onStage && !world.travel && world.place !== "ground" ? conversationView(world.place) : null;
+      const view = study ?? project ?? core ?? guide;
       cameraSeat.view = view;
       stage.player.sit(null);
       stage.player.stepAside(view !== null);
@@ -250,7 +352,8 @@ export function WorldDirector({ stage, places }: Props) {
       return;
     }
     const { x, z } = playerLink.position;
-    const target = withinReach(world.place, x, z, interaction.target);
+    const level = world.place === "ground" ? 0 : floorById(world.place).y;
+    const target = withinReach(world.place, x, z, interaction.target, people.update(world.place === "ground" ? null : stage.floors.crew, level));
     interaction.setTarget(target);
     // What leads to one of Rick's networks can also be pointed at, from where one stands. The
     // token that is pointed at answers; otherwise the one within reach does.

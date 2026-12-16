@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Plane, Texture, Vector3, Vector4 } from "three";
+import { MOODS } from "@/game/world/floors/Gallery";
 import { describe, expect, it } from "vitest";
 import { FOLLOW_CAMERA, REST_PITCH } from "@/game/camera/follow";
 import { SURFACES } from "@/game/world/exterior/contract";
@@ -148,11 +149,14 @@ describe("the mirror pass", () => {
     expect(after[2]).not.toBe(before[2]);
   });
 
-  it("is given to the two rooms that have something to show in their floor, and to no gallery", () => {
-    expect(FLOORS.filter((floor) => floor.mirror).map((floor) => floor.id)).toEqual(["media", "office"]);
-    // The big screen, and the city in the window.
+  it("is given to the rooms that have something to show in their floor: the cinema, the city's window, and the darkened gallery of projects", () => {
+    // The Projects floor since 15 Dec 2026: a dark gallery whose lit stations shine in its floor
+    // (Rick's references for its arrival). The sketch room and the Lab do not mirror.
+    expect(FLOORS.filter((floor) => floor.mirror).map((floor) => floor.id)).toEqual(["projects", "media", "office"]);
+    // The big screen, the city in the window, and the stations lit as works in a gallery.
     expect(FLOORS.find((floor) => floor.id === "media")!.bigScreen).not.toBeNull();
     expect(FLOORS.find((floor) => floor.id === "office")!.window).toBe(true);
+    expect(MOODS.projects).toBeDefined();
   });
 });
 

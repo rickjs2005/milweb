@@ -13,7 +13,7 @@ export interface Travel {
 }
 
 /** Who greets a visitor: the receptionist behind her desk, the host behind his. */
-export type Hailer = "receptionist" | "host";
+export type Hailer = "receptionist" | "host" | "guide";
 
 interface WorldState {
   /** The entrance sensor wants the doors open. Audio (Stage 7) hooks door sounds to this. */

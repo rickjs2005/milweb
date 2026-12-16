@@ -1,6 +1,7 @@
 import { Group, PMREMGenerator, Vector3, type Camera, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
-import { HOST } from "@/data/characters";
-import { loadCharacterModel } from "@/game/characters/assets";
+import { crewOf, HOST, isGuideFloor, type StaffId } from "@/data/characters";
+import { loadCharacterModel, type CharacterModel } from "@/game/characters/assets";
+import type { Crew } from "@/game/staff/crew";
 import type { LightmapSize } from "@/game/world/exterior/assets";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
 import { floorById, ROOM, type FloorId, type PlaceId } from "@/game/world/places";
@@ -9,6 +10,7 @@ import { fontsReady, siteFonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadFloor } from "./assets";
 import type { Host } from "@/game/world/office/Host";
+import type { StaffFigure } from "./Guide";
 import { loadTokens, type NetworkTokens } from "@/game/world/office/Tokens";
 import { FloorRuntime, type FilmRoute, type FloorWords } from "./FloorRuntime";
 
@@ -96,6 +98,21 @@ export class FloorManager {
     return this.current?.station ?? "";
   }
 
+  /** The people who work on the floor on stage, or null. */
+  get crew(): Crew | null {
+    return this.current?.crew ?? null;
+  }
+
+  /** Each of them as seen (tests and tools read them). */
+  get staff(): readonly StaffFigure[] {
+    return this.current?.staff ?? [];
+  }
+
+  /** One frame of the people of the floor on stage (FloorRuntime.stepStaff). */
+  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null): void {
+    this.current?.stepStaff(delta, visitor, talkingWith, busy, eye);
+  }
+
   /** Whoever receives on the floor on stage, or null. */
   get host(): Host | null {
     return this.current?.host ?? null;
@@ -136,6 +153,16 @@ export class FloorManager {
     // fetched before. The room stands without its host: a file that does not come is not a
     // ride that failed.
     const hostFile = spec.host ? loadCharacterModel(HOST.model, () => {}, signal).catch(() => null) : null;
+    // Likewise the people of a floor nobody receives on: its director and its specialist.
+    const staffFiles =
+      spec.guide && isGuideFloor(place)
+        ? Promise.all(
+            crewOf(place).map(async ({ definition }) => {
+              const model = await loadCharacterModel(definition.model, () => {}, signal).catch(() => null);
+              return [definition.id, model] as const;
+            }),
+          ).then((pairs) => new Map(pairs.filter((pair): pair is readonly [StaffId, CharacterModel] => pair[1] !== null)))
+        : null;
     // The same goes for the tokens a floor shows (the logos over the office's table of networks
     // and in its shelving): one file, on the ride, and a room that stands without it.
     const tokenFile =
@@ -154,12 +181,14 @@ export class FloorManager {
       signal.throwIfAborted();
     } catch (error) {
       void hostFile?.then((model) => model?.dispose());
+      void staffFiles?.then((models) => models.forEach((model) => model.dispose()));
       void tokenFile?.then((tokens) => tokens?.dispose());
       throw error;
     }
-    const [host, tokens] = await Promise.all([hostFile, tokenFile]);
+    const [host, tokens, staff] = await Promise.all([hostFile, tokenFile, staffFiles]);
     if (signal.aborted) {
       host?.dispose();
+      staff?.forEach((model) => model.dispose());
       tokens?.dispose();
       assets.dispose();
       signal.throwIfAborted();
@@ -176,6 +205,7 @@ export class FloorManager {
       },
       host,
       tokens,
+      staff ?? new Map(),
     );
     if (signal.aborted) {
       next.dispose();

@@ -39,6 +39,19 @@ const GRAPHITE = [0.05, 0.051, 0.056];
 const BLACK_HAIR = [0.014, 0.011, 0.01];
 /** Leaves a material the colour its author gave it. */
 const KEEP = null;
+// The guides of the departments (15 Dec 2026): a charcoal like a tailored jacket, a white like a
+// lab's, and the hair and skin of four different people.
+const CHARCOAL = [0.04, 0.041, 0.047];
+const LAB_WHITE = [0.6, 0.6, 0.58];
+const CHESTNUT = [0.085, 0.032, 0.014];
+const COPPER = [0.3, 0.085, 0.026];
+const COPPER_DEEP = [0.11, 0.032, 0.011];
+const SILVER = [0.3, 0.3, 0.29];
+const SILVER_BROWS = [0.16, 0.16, 0.155];
+const SKIN_WARM = [0.36, 0.2, 0.11];
+const SKIN_DEEP = [0.15, 0.08, 0.045];
+// The specialists (16 Dec 2026): a mid grey for a hoodie.
+const SLATE = [0.13, 0.13, 0.135];
 
 // Both come from Quaternius's modular people packs and share one skeleton and one clip list.
 const MODULAR_CLIPS = {
@@ -129,6 +142,176 @@ const CHARACTERS = [
     },
     feet: MODULAR_FEET,
   },
+  // The guides of the departments (15 Dec 2026): one for each floor nobody receives on. Nobody
+  // plays them, and each is a person of their own, put together from the same modular packs —
+  // not a visitor, not the receptionist, not the figure that stands for Rick. What they hold
+  // (a tablet, headphones, glasses, a sketchbook) is drawn by the game, not packed here.
+  //
+  // Sofia, the Projects floor's project manager: the casual woman's body in a charcoal top and
+  // black trousers, with the head of the woman in the dress (her hair up), chestnut.
+  {
+    id: "sofia",
+    source: "source/quaternius-casual-woman/Casual.glb",
+    swap: [{ source: "source/quaternius-dress-woman/Dress.glb", part: "Formad_Head", replaces: "Casual_Head" }],
+    credit: "Casual woman with the head of the woman in a dress, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      White: CHARCOAL, // top
+      Orange: INK, // trousers
+      Grey: PAPER, // shoes
+      Skin: SKIN_WARM,
+      Red: CHESTNUT, // hair, done up
+      Brown: KEEP, // eyes and eyebrows
+    },
+    feet: MODULAR_FEET,
+  },
+  // Andre, the media floor's director: the man in the hoodie, all in black, the one colour on his
+  // trainers.
+  {
+    id: "andre",
+    source: "source/quaternius-hoodie-man/Hoodie.glb",
+    credit: "Man in a hoodie from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+    // His body was exported 6.6 mm higher than his other parts, and its bind pose moved to match
+    // (7e-5): noise of the export, not another skeleton. Joined, it sits where the rest does.
+    slack: { bind: 1e-4, place: 0.01 },
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      Purple: INK, // hoodie
+      LightBlue: GRAPHITE, // trousers
+      White: SIGNAL, // trainers
+      Skin: SKIN_DEEP,
+      Eyebrows: BLACK_HAIR,
+      Eye: KEEP,
+      Hair: BLACK_HAIR,
+    },
+    feet: MODULAR_FEET,
+  },
+  // Leon, the Lab's researcher: the hoodie as a white lab jacket, with the casual man's head,
+  // silver-haired.
+  {
+    id: "leon",
+    source: "source/quaternius-hoodie-man/Hoodie.glb",
+    swap: [{ source: "source/quaternius-casual-man/Casual.glb", part: "Casual2_Head", replaces: "Casual_Head" }],
+    slack: { bind: 1e-4, place: 0.01 }, // the hoodie's body, as Andre's
+    credit: "Man in a hoodie with the head of the casual man, both from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      Purple: LAB_WHITE, // jacket
+      LightBlue: GRAPHITE, // trousers
+      White: INK, // trainers
+      Skin: KEEP,
+      Skin_Darker: KEEP,
+      Eyebrows: SILVER_BROWS,
+      Eye: KEEP,
+      Hair: SILVER,
+    },
+    feet: MODULAR_FEET,
+  },
+  // Maya, the sketch room's creative director: the dress in black with the one colour as a belt,
+  // and the casual woman's head, her hair loose, copper.
+  {
+    id: "maya",
+    source: "source/quaternius-dress-woman/Dress.glb",
+    swap: [{ source: "source/quaternius-casual-woman/Casual.glb", part: "Casual_Head", replaces: "Formad_Head" }],
+    credit: "Woman in a dress with the head of the casual woman, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      LimeGreen: INK, // dress
+      Gold: SIGNAL, // belt
+      Red: INK, // shoes
+      Skin: KEEP,
+      Brown: KEEP, // eyes and eyebrows
+      Hair_Blond: COPPER,
+      Hair_Brown: COPPER_DEEP,
+    },
+    feet: MODULAR_FEET,
+  },
+  // The specialists of the departments (16 Dec 2026): one on each of those floors, answering to its
+  // director. Again the same packs, again a person of their own — and not the director of their
+  // floor, so that the two are told apart across the room.
+  //
+  // Caio, the Projects floor's developer: the man in the hoodie, the hoodie a mid grey, brown-haired.
+  {
+    id: "caio",
+    source: "source/quaternius-hoodie-man/Hoodie.glb",
+    credit: "Man in a hoodie from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+    slack: { bind: 1e-4, place: 0.01 }, // the hoodie's body, as Andre's
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      Purple: SLATE, // hoodie
+      LightBlue: INK, // trousers
+      White: PAPER, // trainers
+      Skin: KEEP,
+      Eyebrows: DARK_HAIR,
+      Eye: KEEP,
+      Hair: DARK_HAIR,
+    },
+    feet: MODULAR_FEET,
+  },
+  // Lara, the media floor's video editor: the casual woman in a pale top and black trousers, her hair
+  // loose and black.
+  {
+    id: "lara",
+    source: "source/quaternius-casual-woman/Casual.glb",
+    credit: "Casual woman from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      White: PAPER, // top
+      Orange: INK, // trousers
+      Grey: INK, // shoes
+      Skin: SKIN_DEEP,
+      Hair_Blond: BLACK_HAIR,
+      Hair_Brown: BLACK_HAIR,
+      Brown: KEEP, // eyes and eyebrows
+    },
+    feet: MODULAR_FEET,
+  },
+  // Iara, the Lab's prototype engineer: the casual woman's body in white, as a lab's, with the head
+  // of the woman in the dress, her dark hair up.
+  {
+    id: "iara",
+    source: "source/quaternius-casual-woman/Casual.glb",
+    swap: [{ source: "source/quaternius-dress-woman/Dress.glb", part: "Formad_Head", replaces: "Casual_Head" }],
+    credit: "Casual woman with the head of the woman in a dress, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      White: LAB_WHITE, // top
+      Orange: GRAPHITE, // trousers
+      Grey: SIGNAL, // shoes
+      Skin: KEEP,
+      Red: DARK_HAIR, // hair, done up
+      Brown: KEEP, // eyes and eyebrows
+    },
+    feet: MODULAR_FEET,
+  },
+  // Theo, the sketch room's concept designer: the casual man in a rust T-shirt and graphite trousers,
+  // black-haired.
+  {
+    id: "theo",
+    source: "source/quaternius-casual-man/Casual.glb",
+    credit: "Casual man from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+    provisional: false,
+    clips: MODULAR_CLIPS,
+    colours: {
+      LightBrown: COPPER, // T-shirt
+      LightBlue: GRAPHITE, // trousers
+      Red_Dark: INK, // trainers
+      White: SOLE,
+      Skin: SKIN_WARM,
+      Skin_Darker: KEEP,
+      Eyebrows: BLACK_HAIR,
+      Eye: KEEP,
+      Hair: BLACK_HAIR,
+    },
+    feet: MODULAR_FEET,
+  },
 ];
 
 const fail = (message) => {
@@ -142,15 +325,15 @@ const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
   .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 
-/** True when two skins pose the same joints from the same bind pose. */
-function sameSkeleton(a, b) {
+/** True when two skins pose the same joints from the same bind pose (within `tolerance`). */
+function sameSkeleton(a, b, tolerance = 1e-5) {
   const jointsA = a.listJoints();
   const jointsB = b.listJoints();
   if (jointsA.length !== jointsB.length || jointsA.some((joint, index) => joint !== jointsB[index])) return false;
   const bindA = a.getInverseBindMatrices()?.getArray();
   const bindB = b.getInverseBindMatrices()?.getArray();
   if (!bindA || !bindB || bindA.length !== bindB.length) return false;
-  return bindA.every((value, index) => Math.abs(value - bindB[index]) < 1e-5);
+  return bindA.every((value, index) => Math.abs(value - bindB[index]) < tolerance);
 }
 
 /**
@@ -266,9 +449,10 @@ function unifyFigure(document, character) {
   const [first, ...rest] = skinned;
   if (!first) fail(`${character.id}: no skinned mesh`);
   for (const node of rest) {
-    if (!sameSkeleton(first.getSkin(), node.getSkin())) fail(`${character.id}: "${node.getName()}" hangs on another skeleton`);
+    const slack = character.slack ?? { bind: 1e-5, place: 1e-6 };
+    if (!sameSkeleton(first.getSkin(), node.getSkin(), slack.bind)) fail(`${character.id}: "${node.getName()}" hangs on another skeleton`);
     const [a, b] = [first.getMatrix(), node.getMatrix()];
-    if (a.some((value, index) => Math.abs(value - b[index]) > 1e-6)) {
+    if (a.some((value, index) => Math.abs(value - b[index]) > slack.place)) {
       fail(`${character.id}: "${node.getName()}" is placed differently from "${first.getName()}"`);
     }
     for (const primitive of node.getMesh().listPrimitives()) first.getMesh().addPrimitive(primitive);

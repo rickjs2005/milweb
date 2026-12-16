@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { clipAfter, clipBySlug } from "@/data/portfolio";
 import type { Interactable } from "@/game/interaction/interactables";
+import type { StaffId } from "@/data/characters";
+import type { FloorId } from "@/game/world/places";
 
 /** What, used, sits the visitor down in the cinema of the media floor: a poster, or the seats themselves. */
 const watches = (target: Interactable | null): boolean => target?.kind === "clip" || target?.kind === "cinema";
@@ -49,6 +51,18 @@ interface InteractionState {
   trailer: string | null;
   /** The last thing that was opened in another tab, and how many have been: the scene answers each. */
   opened: { readonly target: Interactable; readonly count: number } | null;
+  /**
+   * Somewhere the visitor asked to be taken, or null: a project chosen in the index, or what a
+   * floor's guide offers (a piece, a category of film, the core, the counter). `match` is the
+   * thing's id, or an exhibit's slug. The scene takes the visitor there — up in the lift if they
+   * are elsewhere —, stands them facing it and opens it.
+   */
+  visit: { readonly place: FloorId; readonly match: string; readonly escort?: StaffId } | null;
+  /**
+   * Somebody of the floor the visitor asked to come over (a specialist calling the director): the
+   * scene sends them, and clears it.
+   */
+  called: StaffId | null;
   setTarget: (target: Interactable | null) => void;
   setPointed: (pointed: Interactable | null) => void;
   setHosted: (hosted: boolean) => void;
@@ -69,6 +83,14 @@ interface InteractionState {
   /** Puts a film of the programme on, chosen by name (the bar's programme). */
   chooseFilm: (slug: string) => void;
   setPaused: (paused: boolean) => void;
+  /** Asks the scene to take the visitor to a thing and open it: a project of the index (its slug), or what a guide offers. */
+  requestVisit: (match: string, place?: FloorId, escort?: StaffId) => void;
+  /** Asks somebody of the floor to come over to the visitor. */
+  call: (id: StaffId) => void;
+  /** The scene has sent them. */
+  clearCall: () => void;
+  /** The scene has taken the visitor there, or given up. */
+  clearVisit: () => void;
   /** Nothing within reach, nothing open, nothing playing (the visitor left the game). */
   reset: () => void;
 }
@@ -80,6 +102,8 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   film: null,
   paused: false,
   opened: null,
+  visit: null,
+  called: null,
   hosted: false,
   screen: 0,
   frame: null,
@@ -149,5 +173,13 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   setPaused: (paused) => {
     if (get().paused !== paused) set({ paused });
   },
-  reset: () => set({ target: null, pointed: null, panel: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, core: "", station: "" }),
+  requestVisit: (match, place = "projects", escort) => set({ visit: escort ? { place, match, escort } : { place, match } }),
+  call: (id) => set({ called: id }),
+  clearCall: () => {
+    if (get().called !== null) set({ called: null });
+  },
+  clearVisit: () => {
+    if (get().visit !== null) set({ visit: null });
+  },
+  reset: () => set({ target: null, pointed: null, panel: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, core: "", station: "", visit: null, called: null }),
 }));

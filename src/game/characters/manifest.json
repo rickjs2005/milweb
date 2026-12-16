@@ -120,6 +120,246 @@
           "duration": 1.6667
         }
       }
+    },
+    "sofia": {
+      "url": "/models/characters/sofia.glb?v=78157e9935",
+      "bytes": 235508,
+      "triangles": 6440,
+      "provisional": false,
+      "credit": "Casual woman with the head of the woman in a dress, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8459,
+      "feetY": -0.0086,
+      "radius": 0.2605,
+      "clips": {
+        "idle": {
+          "duration": 2.0833
+        },
+        "interact": {
+          "duration": 1.5833
+        },
+        "run": {
+          "duration": 1,
+          "speed": 2.5496
+        },
+        "walk": {
+          "duration": 1.6667,
+          "speed": 1.0813
+        },
+        "greet": {
+          "duration": 2.0833
+        }
+      }
+    },
+    "andre": {
+      "url": "/models/characters/andre.glb?v=8b659a7bef",
+      "bytes": 237784,
+      "triangles": 6206,
+      "provisional": false,
+      "credit": "Man in a hoodie from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8625,
+      "feetY": -0.004,
+      "radius": 0.2656,
+      "clips": {
+        "idle": {
+          "duration": 1.6667
+        },
+        "interact": {
+          "duration": 1.25
+        },
+        "run": {
+          "duration": 0.7917,
+          "speed": 3.1585
+        },
+        "walk": {
+          "duration": 1.3333,
+          "speed": 1.3564
+        },
+        "greet": {
+          "duration": 1.6667
+        }
+      }
+    },
+    "leon": {
+      "url": "/models/characters/leon.glb?v=d21e259f00",
+      "bytes": 234376,
+      "triangles": 6002,
+      "provisional": false,
+      "credit": "Man in a hoodie with the head of the casual man, both from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8528,
+      "feetY": -0.0039,
+      "radius": 0.2656,
+      "clips": {
+        "idle": {
+          "duration": 1.6667
+        },
+        "interact": {
+          "duration": 1.25
+        },
+        "run": {
+          "duration": 0.7917,
+          "speed": 3.1585
+        },
+        "walk": {
+          "duration": 1.3333,
+          "speed": 1.3564
+        },
+        "greet": {
+          "duration": 1.6667
+        }
+      }
+    },
+    "maya": {
+      "url": "/models/characters/maya.glb?v=725600db9e",
+      "bytes": 227820,
+      "triangles": 6092,
+      "provisional": false,
+      "credit": "Woman in a dress with the head of the casual woman, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8356,
+      "feetY": 0.0012,
+      "radius": 0.2604,
+      "clips": {
+        "idle": {
+          "duration": 2.0833
+        },
+        "interact": {
+          "duration": 1.5833
+        },
+        "run": {
+          "duration": 1,
+          "speed": 2.5496
+        },
+        "walk": {
+          "duration": 1.6667,
+          "speed": 1.0813
+        },
+        "greet": {
+          "duration": 2.0833
+        }
+      }
+    },
+    "caio": {
+      "url": "/models/characters/caio.glb?v=11d5930a50",
+      "bytes": 237796,
+      "triangles": 6206,
+      "provisional": false,
+      "credit": "Man in a hoodie from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8625,
+      "feetY": -0.004,
+      "radius": 0.2656,
+      "clips": {
+        "idle": {
+          "duration": 1.6667
+        },
+        "interact": {
+          "duration": 1.25
+        },
+        "run": {
+          "duration": 0.7917,
+          "speed": 3.1585
+        },
+        "walk": {
+          "duration": 1.3333,
+          "speed": 1.3564
+        },
+        "greet": {
+          "duration": 1.6667
+        }
+      }
+    },
+    "lara": {
+      "url": "/models/characters/lara.glb?v=5e922bee48",
+      "bytes": 235572,
+      "triangles": 6424,
+      "provisional": false,
+      "credit": "Casual woman from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8454,
+      "feetY": -0.0086,
+      "radius": 0.2605,
+      "clips": {
+        "idle": {
+          "duration": 2.0833
+        },
+        "interact": {
+          "duration": 1.5833
+        },
+        "run": {
+          "duration": 1,
+          "speed": 2.5496
+        },
+        "walk": {
+          "duration": 1.6667,
+          "speed": 1.0813
+        },
+        "greet": {
+          "duration": 2.0833
+        }
+      }
+    },
+    "iara": {
+      "url": "/models/characters/iara.glb?v=98a7d9d3cc",
+      "bytes": 235496,
+      "triangles": 6440,
+      "provisional": false,
+      "credit": "Casual woman with the head of the woman in a dress, both from the Ultimate Modular Women Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.8459,
+      "feetY": -0.0086,
+      "radius": 0.2605,
+      "clips": {
+        "idle": {
+          "duration": 2.0833
+        },
+        "interact": {
+          "duration": 1.5833
+        },
+        "run": {
+          "duration": 1,
+          "speed": 2.5496
+        },
+        "walk": {
+          "duration": 1.6667,
+          "speed": 1.0813
+        },
+        "greet": {
+          "duration": 2.0833
+        }
+      }
+    },
+    "theo": {
+      "url": "/models/characters/theo.glb?v=c7fc4bba44",
+      "bytes": 227032,
+      "triangles": 5776,
+      "provisional": false,
+      "credit": "Casual man from the Ultimate Modular Men Pack by Quaternius — CC0 1.0",
+      "drawCalls": 1,
+      "height": 1.85,
+      "feetY": -0.0012,
+      "radius": 0.2641,
+      "clips": {
+        "idle": {
+          "duration": 1.6667
+        },
+        "interact": {
+          "duration": 1.25
+        },
+        "run": {
+          "duration": 0.7917,
+          "speed": 3.1585
+        },
+        "walk": {
+          "duration": 1.3333,
+          "speed": 1.3564
+        },
+        "greet": {
+          "duration": 1.6667
+        }
+      }
     }
   }
 }

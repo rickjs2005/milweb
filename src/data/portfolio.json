@@ -122,6 +122,10 @@
           }
         ],
         "unofficial": false,
+        "films": [
+          "terral-filme"
+        ],
+        "featured": true,
         "devices": {
           "desktop": "/portfolio/devices/terral-desktop.webp",
           "tablet": "/portfolio/devices/terral-tablet.webp",
@@ -243,6 +247,12 @@
           }
         ],
         "unofficial": false,
+        "films": [
+          "kavita-drones-filme",
+          "kavita-comercial",
+          "kavita-mineiro"
+        ],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/kavita-drones-desktop.webp",
           "tablet": "/portfolio/devices/kavita-drones-tablet.webp",
@@ -349,7 +359,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/mabrouk-zanzibar-desktop.webp",
+          "tablet": "/portfolio/devices/mabrouk-zanzibar-tablet.webp",
+          "phone": "/portfolio/devices/mabrouk-zanzibar-phone.webp"
+        }
       },
       {
         "slug": "debby-tour",
@@ -454,6 +470,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/debby-tour-desktop.webp",
           "tablet": "/portfolio/devices/debby-tour-tablet.webp",
@@ -563,6 +581,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/ace-diving-miami-desktop.webp",
           "tablet": "/portfolio/devices/ace-diving-miami-tablet.webp",
@@ -673,6 +693,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/legends-of-hollywood-tours-desktop.webp",
           "tablet": "/portfolio/devices/legends-of-hollywood-tours-tablet.webp",
@@ -782,6 +804,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/serengeti-wildlife-safaris-desktop.webp",
           "tablet": "/portfolio/devices/serengeti-wildlife-safaris-tablet.webp",
@@ -818,7 +842,13 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/samira-store-desktop.webp",
+          "tablet": "/portfolio/devices/samira-store-tablet.webp",
+          "phone": "/portfolio/devices/samira-store-phone.webp"
+        }
       },
       {
         "slug": "rjjstore",
@@ -940,7 +970,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/rjjstore-desktop.webp",
+          "tablet": "/portfolio/devices/rjjstore-tablet.webp",
+          "phone": "/portfolio/devices/rjjstore-phone.webp"
+        }
       },
       {
         "slug": "rjs-laticinios",
@@ -1061,7 +1097,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/rjs-laticinios-desktop.webp",
+          "tablet": "/portfolio/devices/rjs-laticinios-tablet.webp",
+          "phone": "/portfolio/devices/rjs-laticinios-phone.webp"
+        }
       },
       {
         "slug": "loja-joias",
@@ -1184,7 +1226,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/loja-joias-desktop.webp",
+          "tablet": "/portfolio/devices/loja-joias-tablet.webp",
+          "phone": "/portfolio/devices/loja-joias-phone.webp"
+        }
       },
       {
         "slug": "millead",
@@ -1311,7 +1359,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/millead-desktop.webp",
+          "tablet": "/portfolio/devices/millead-tablet.webp",
+          "phone": "/portfolio/devices/millead-phone.webp"
+        }
       },
       {
         "slug": "inkvision",
@@ -1413,7 +1467,13 @@
         ],
         "gallery": [],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/inkvision-desktop.webp",
+          "tablet": "/portfolio/devices/inkvision-tablet.webp",
+          "phone": "/portfolio/devices/inkvision-phone.webp"
+        }
       },
       {
         "slug": "ecommerce-do-agro",
@@ -1514,7 +1574,13 @@
         ],
         "gallery": [],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/ecommerce-do-agro-desktop.webp",
+          "tablet": "/portfolio/devices/ecommerce-do-agro-tablet.webp",
+          "phone": "/portfolio/devices/ecommerce-do-agro-phone.webp"
+        }
       },
       {
         "slug": "ecoa",
@@ -1636,7 +1702,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/ecoa-desktop.webp",
+          "tablet": "/portfolio/devices/ecoa-tablet.webp",
+          "phone": "/portfolio/devices/ecoa-phone.webp"
+        }
       },
       {
         "slug": "alva-odontologia",
@@ -1709,6 +1781,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/alva-odontologia-desktop.webp",
           "tablet": "/portfolio/devices/alva-odontologia-tablet.webp",
@@ -1816,7 +1890,15 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [
+          "atelier-vertex-filme"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/atelier-vertex-desktop.webp",
+          "tablet": "/portfolio/devices/atelier-vertex-tablet.webp",
+          "phone": "/portfolio/devices/atelier-vertex-phone.webp"
+        }
       },
       {
         "slug": "lumen-architecture",
@@ -1938,7 +2020,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/lumen-architecture-desktop.webp",
+          "tablet": "/portfolio/devices/lumen-architecture-tablet.webp",
+          "phone": "/portfolio/devices/lumen-architecture-phone.webp"
+        }
       },
       {
         "slug": "logistics-demo",
@@ -2065,7 +2153,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/logistics-demo-desktop.webp",
+          "tablet": "/portfolio/devices/logistics-demo-tablet.webp",
+          "phone": "/portfolio/devices/logistics-demo-phone.webp"
+        }
       },
       {
         "slug": "aurex-timepieces",
@@ -2168,7 +2262,15 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [
+          "aurex-timepieces-filme"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/aurex-timepieces-desktop.webp",
+          "tablet": "/portfolio/devices/aurex-timepieces-tablet.webp",
+          "phone": "/portfolio/devices/aurex-timepieces-phone.webp"
+        }
       },
       {
         "slug": "aurex-motors",
@@ -2271,7 +2373,15 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [
+          "aurex-motors-filme"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/aurex-motors-desktop.webp",
+          "tablet": "/portfolio/devices/aurex-motors-tablet.webp",
+          "phone": "/portfolio/devices/aurex-motors-phone.webp"
+        }
       },
       {
         "slug": "rockverse",
@@ -2385,7 +2495,15 @@
           }
         ],
         "unofficial": true,
-        "devices": null
+        "films": [
+          "rockverse-filme"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/rockverse-desktop.webp",
+          "tablet": "/portfolio/devices/rockverse-tablet.webp",
+          "phone": "/portfolio/devices/rockverse-phone.webp"
+        }
       },
       {
         "slug": "milweb",
@@ -2420,6 +2538,10 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [
+          "fala-comigo"
+        ],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/milweb-desktop.webp",
           "tablet": "/portfolio/devices/milweb-tablet.webp",
@@ -2518,7 +2640,15 @@
         ],
         "gallery": [],
         "unofficial": false,
-        "devices": null
+        "films": [
+          "kavita-institucional-filme"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/kavita-institucional-desktop.webp",
+          "tablet": "/portfolio/devices/kavita-institucional-tablet.webp",
+          "phone": "/portfolio/devices/kavita-institucional-phone.webp"
+        }
       },
       {
         "slug": "said-zanzibar",
@@ -2624,7 +2754,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/said-zanzibar-desktop.webp",
+          "tablet": "/portfolio/devices/said-zanzibar-tablet.webp",
+          "phone": "/portfolio/devices/said-zanzibar-phone.webp"
+        }
       },
       {
         "slug": "loja-de-iphone",
@@ -2671,7 +2807,16 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
-        "devices": null
+        "films": [
+          "loja-iphone-filme",
+          "iphone-vinheta"
+        ],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/loja-de-iphone-desktop.webp",
+          "tablet": "/portfolio/devices/loja-de-iphone-tablet.webp",
+          "phone": "/portfolio/devices/loja-de-iphone-phone.webp"
+        }
       },
       {
         "slug": "loja-iphone",
@@ -2789,7 +2934,13 @@
           }
         ],
         "unofficial": false,
-        "devices": null
+        "films": [],
+        "featured": false,
+        "devices": {
+          "desktop": "/portfolio/devices/loja-iphone-desktop.webp",
+          "tablet": "/portfolio/devices/loja-iphone-tablet.webp",
+          "phone": "/portfolio/devices/loja-iphone-phone.webp"
+        }
       }
     ],
     "sketches": [
@@ -2914,6 +3065,8 @@
           }
         ],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -2983,6 +3136,8 @@
           }
         ],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3106,6 +3261,8 @@
           }
         ],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3229,6 +3386,8 @@
           }
         ],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3340,6 +3499,8 @@
           }
         ],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3381,6 +3542,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3422,6 +3585,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3457,6 +3622,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3567,6 +3734,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/panico-de-estado-desktop.webp",
           "tablet": "/portfolio/devices/panico-de-estado-tablet.webp",
@@ -3668,6 +3837,8 @@
         ],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3779,6 +3950,8 @@
           }
         ],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/atlas-politico-desktop.webp",
           "tablet": "/portfolio/devices/atlas-politico-tablet.webp",
@@ -3824,6 +3997,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/llm-interview-academy-desktop.webp",
           "tablet": "/portfolio/devices/llm-interview-academy-tablet.webp",
@@ -3869,6 +4044,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3910,6 +4087,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3948,6 +4127,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -3987,6 +4168,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       },
       {
@@ -4028,6 +4211,8 @@
         "highlights": [],
         "gallery": [],
         "unofficial": false,
+        "films": [],
+        "featured": false,
         "devices": null
       }
     ],
