@@ -261,5 +261,7 @@ export class Trees {
   dispose(): void {
     this.mesh.geometry.dispose();
     (this.mesh.material as ShaderMaterial).dispose();
+    // The instances' own buffer (their matrices) goes with the mesh's "dispose".
+    this.mesh.dispose();
   }
 }

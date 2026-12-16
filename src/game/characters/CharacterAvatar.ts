@@ -323,6 +323,11 @@ export class CharacterAvatar {
   dispose(): void {
     this.animator.dispose();
     this.material.dispose();
+    // Each copy has its own skeleton, and the GPU a texture of its bones (made on the first draw).
+    this.figure.traverse((object) => {
+      const skinned = object as SkinnedMesh;
+      if (skinned.isSkinnedMesh) skinned.skeleton.dispose();
+    });
     for (const thing of this.worn) {
       thing.traverse((object) => {
         const mesh = object as Mesh;

@@ -139,7 +139,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   }, []);
 
   const changeCharacter = () => {
-    if (leaving) return;
+    // Not while a lift is under way: the floor it is bringing would be left on stage behind the selection.
+    if (leaving || useWorld.getState().travel) return;
     setLeaving(true);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     curtain.dip(() => useExperience.getState().changeCharacter(), dipSeconds(reduced));
@@ -187,7 +188,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                     type="button"
                     className="hq-label hq-link mt-2 inline-flex min-h-11 items-center"
                     onClick={changeCharacter}
-                    disabled={leaving}
+                    disabled={leaving || riding}
                     data-testid="change-character"
                   >
                     {menu.change} →

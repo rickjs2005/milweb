@@ -765,15 +765,26 @@ export class FloorRuntime {
       const creator = spec.stations.find((station) => station.id === "creator");
       if (creator) {
         const wanted = new Map(CATEGORIES.flatMap((category) => category.wall.map((film) => [film.slug, film.image] as const)));
-        const loaded = await Promise.all([...wanted].map(async ([slug, url]) => [slug, url ? await loadPicture(url).catch(() => null) : null] as const));
+        // A poster the foyer already hangs is not fetched and decoded a second time: the panels
+        // only crop copies of it, and the foyer's screen is the one that lets it go.
+        const hung = new Map<string, Texture>();
+        pieces.forEach((piece, index) => {
+          const picture = pictures[index];
+          if (piece?.image && picture) hung.set(piece.image, picture);
+        });
+        const loaded = await Promise.all(
+          [...wanted].map(async ([slug, url]) => [slug, url ? (hung.get(url) ?? (await loadPicture(url).catch(() => null))) : null] as const),
+        );
         const posters = new Map(loaded.filter((entry): entry is readonly [string, Texture] => entry[1] !== null));
+        const borrowed = new Set(hung.values());
+        const own = [...posters.values()].filter((texture) => !borrowed.has(texture));
         const panels = new CategoryPanels(creator, spec.y, CATEGORIES, posters, words.studio.panels, fonts);
         this.root.add(panels.root);
-        this.textures.push(...panels.textures, ...posters.values());
+        this.textures.push(...panels.textures, ...own);
         this.categories = panels;
         this.owned.push(() => {
           panels.dispose();
-          for (const texture of posters.values()) texture.dispose();
+          for (const texture of own) texture.dispose();
         });
       }
       const technology = spec.stations.find((station) => station.id === "technology");
@@ -1139,6 +1150,9 @@ export class FloorRuntime {
    */
   setMirror(pass: PlanarReflection | null): void {
     const mine = this.spec.mirror ? pass : null;
+    // A room that does not shine leaves the pass unused while it is on stage: its picture is
+    // given back (whoever draws with it next sizes it again before drawing).
+    if (pass && !mine) pass.release();
     this.pass = mine;
     this.materials.planar.texture.value = mine ? mine.target.texture : null;
     this.materials.planar.mix.value = 0;

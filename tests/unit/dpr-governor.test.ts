@@ -91,6 +91,17 @@ describe("DprGovernor", () => {
     }
   });
 
+  it("after an automatic step down, starts where the last governor was, inside its own range", () => {
+    // A high tier that gave up at its floor (1.0) becomes medium (0.75 to 1.75): not back to 1.75.
+    expect(governorFor({ min: 0.75, max: 1.75, deviceDpr: 2, start: 1 }).dpr).toBe(1);
+    // Never above the new ceiling, never below the new floor.
+    expect(governorFor({ min: 0.6, max: 1.25, deviceDpr: 2, start: 1.6 }).dpr).toBe(1.25);
+    expect(governorFor({ min: 0.75, max: 1.75, deviceDpr: 2, start: 0.5 }).dpr).toBe(0.75);
+    // From there it climbs back as before when the frames allow it.
+    const governor = governorFor({ min: 0.75, max: 1.75, deviceDpr: 2, start: 1 });
+    expect(feed(governor, FAST, 8).at(-1) ?? 1).toBeGreaterThan(1);
+  });
+
   it("exposes the last measured frame rate", () => {
     const governor = governorFor({ min: 0.75, max: 1.5, deviceDpr: 1 });
     expect(governor.fps).toBe(0);

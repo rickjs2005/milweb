@@ -400,7 +400,7 @@ function drift(ctx: Ctx, param: AudioParam, rate: number, depth: number): Oscill
   return oscillator;
 }
 
-function bed(ctx: Ctx, sources: AudioScheduledSourceNode[]): Sustained {
+function bed(sources: AudioScheduledSourceNode[]): Sustained {
   return {
     stop(at, fade = 0) {
       for (const source of sources) source.stop(at + fade);
@@ -423,7 +423,7 @@ export function cityBed(ctx: Ctx, out: AudioNode, bank: NoiseBank): Sustained {
   const tyres = forever(ctx, bank.pink, 2.1);
   const surge = gain(ctx, 0.5);
   tyres.connect(filter(ctx, "bandpass", 700, 0.5)).connect(surge).connect(out);
-  return bed(ctx, [mass, tyres, drift(ctx, surge.gain, 0.07, 0.22)]);
+  return bed([mass, tyres, drift(ctx, surge.gain, 0.07, 0.22)]);
 }
 
 /** Air in the trees of an open plaza. */
@@ -432,7 +432,7 @@ export function windBed(ctx: Ctx, out: AudioNode, bank: NoiseBank): Sustained {
   const band = filter(ctx, "bandpass", 450, 0.8);
   const gust = gain(ctx, 0.75);
   air.connect(band).connect(gust).connect(out);
-  return bed(ctx, [air, drift(ctx, band.frequency, 0.045, 170), drift(ctx, gust.gain, 0.11, 0.25)]);
+  return bed([air, drift(ctx, band.frequency, 0.045, 170), drift(ctx, gust.gain, 0.11, 0.25)]);
 }
 
 /** An enclosed space with its air handling on: what silence sounds like indoors. */
@@ -441,7 +441,7 @@ export function roomBed(ctx: Ctx, out: AudioNode, bank: NoiseBank): Sustained {
   air.connect(filter(ctx, "lowpass", 140, 0.6)).connect(gain(ctx, 0.8)).connect(out);
   const duct = forever(ctx, bank.pink, 0.9);
   duct.connect(filter(ctx, "bandpass", 250, 1.6)).connect(gain(ctx, 0.35)).connect(out);
-  return bed(ctx, [air, duct]);
+  return bed([air, duct]);
 }
 
 /** Machines at rest: mains and its first two harmonics, under everything. */
@@ -462,5 +462,5 @@ export function humBed(ctx: Ctx, out: AudioNode): Sustained {
     oscillator.start();
     return oscillator;
   });
-  return bed(ctx, sources);
+  return bed(sources);
 }

@@ -2,7 +2,7 @@
 
 import { TECH } from "@/data/tech";
 import { useFrame } from "@react-three/fiber";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
 import { CAST_MODELS, characterById, GUIDES, isGuideFloor, SPECIALISTS } from "@/data/characters";
 import { AssetLoadError, createByteProgress } from "@/game/assets/download";
@@ -125,7 +125,7 @@ function liftStops(locale: Locale): LiftStop[] {
 }
 
 /** Everything inside the canvas: loads the building and the character, then stages them. */
-export function WorldRoot({ profile, locale }: WorldRootProps) {
+function WorldScene({ profile, locale }: WorldRootProps) {
   const [stage, setStage] = useState<Stage | null>(null);
   const [places] = useState(() => new PlaceStage());
   // The two groups that are only sometimes on stage hand themselves to whoever switches them.
@@ -276,3 +276,10 @@ export function WorldRoot({ profile, locale }: WorldRootProps) {
     </>
   );
 }
+
+/**
+ * The canvas renders again each time its pixel ratio changes (the quality governor moves it while
+ * the device struggles); the world, physics included, has nothing to do with that, and its props
+ * (a profile from a fixed table, a locale) stay the same, so it is not rendered again with it.
+ */
+export const WorldRoot = memo(WorldScene);

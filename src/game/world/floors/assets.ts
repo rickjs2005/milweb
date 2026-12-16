@@ -46,10 +46,12 @@ export async function loadPicture(url: string): Promise<Texture> {
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
-  // The decoded pixels are only needed until they are on the GPU.
+  // The decoded pixels are only needed until they are on the GPU, or until the picture is let
+  // go without ever getting there (closing a bitmap twice is harmless).
   texture.onUpdate = () => {
     bitmap.close();
     texture.onUpdate = null;
   };
+  texture.addEventListener("dispose", () => bitmap.close());
   return texture;
 }

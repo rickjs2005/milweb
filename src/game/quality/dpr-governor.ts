@@ -5,6 +5,12 @@ export interface DprGovernorOptions {
   readonly deviceDpr: number;
   readonly targetFps?: number;
   readonly windowMs?: number;
+  /**
+   * Where to begin, kept between its floor and ceiling; the ceiling when absent. A governor that
+   * replaces one which gave up (an automatic step down) begins where that one was, rather than at
+   * a ceiling the device has just shown it cannot hold.
+   */
+  readonly start?: number;
 }
 
 const STEP = 0.05;
@@ -39,7 +45,7 @@ export class DprGovernor {
     this.floor = quantize(Math.min(options.min, this.ceiling));
     this.targetFps = options.targetFps ?? 60;
     this.windowMs = options.windowMs ?? 1500;
-    this.value = this.ceiling;
+    this.value = options.start === undefined ? this.ceiling : quantize(Math.max(this.floor, Math.min(this.ceiling, options.start)));
   }
 
   get dpr(): number {

@@ -25,15 +25,22 @@ const startingDpr = (profile: QualityProfile) =>
 
 interface GovernorProps {
   profile: QualityProfile;
+  /** The profile is an automatic step down: the new governor begins at the ratio the last one reached. */
+  demoted: boolean;
   onDprChange: (dpr: number) => void;
   onStruggle: () => void;
 }
 
 /** Runs the adaptive pixel ratio from inside the render loop. */
-function QualityGovernor({ profile, onDprChange, onStruggle }: GovernorProps) {
+function QualityGovernor({ profile, demoted, onDprChange, onStruggle }: GovernorProps) {
   const governor = useMemo(
-    () => new DprGovernor({ ...profile.dpr, deviceDpr: window.devicePixelRatio || 1 }),
-    [profile],
+    () =>
+      new DprGovernor({
+        ...profile.dpr,
+        deviceDpr: window.devicePixelRatio || 1,
+        start: demoted && renderTelemetry.dpr > 0 ? renderTelemetry.dpr : undefined,
+      }),
+    [profile, demoted],
   );
   const reported = useRef(false);
 
@@ -130,7 +137,12 @@ export default function ExperienceCanvas() {
         camera={{ fov: 38, near: 0.1, far: 600, position: [0, 1.7, 40] }}
       >
         <ContextGuard />
-        <QualityGovernor profile={profile} onDprChange={setDpr} onStruggle={handleStruggle} />
+        <QualityGovernor
+          profile={profile}
+          demoted={!override && quality === "auto" && demotion.quality === "auto" && demotion.steps > 0}
+          onDprChange={setDpr}
+          onStruggle={handleStruggle}
+        />
         <WorldRoot profile={profile} locale={locale} />
       </Canvas>
     </SceneErrorBoundary>

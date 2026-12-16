@@ -127,6 +127,33 @@ export interface CinemaWords {
 
 const darkPaint = "#0b0a0a";
 
+/** Every film element not yet let go, and the ones a hidden tab paused (to be played again on its return). */
+const live = new Set<HTMLVideoElement>();
+const heldByHiddenTab = new Set<HTMLVideoElement>();
+let watchingVisibility = false;
+
+/**
+ * A hidden tab draws nothing, but a video element goes on by itself: the screens would keep
+ * playing, and the big screen, at a film's end, would fetch the next one. Hidden, the playing
+ * films are paused; back, those same films play on. One listener for the page's whole life.
+ */
+function watchVisibility(): void {
+  if (watchingVisibility || typeof document === "undefined") return;
+  watchingVisibility = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      for (const video of live) {
+        if (video.paused) continue;
+        heldByHiddenTab.add(video);
+        video.pause();
+      }
+      return;
+    }
+    for (const video of heldByHiddenTab) if (live.has(video)) void video.play().catch(() => {});
+    heldByHiddenTab.clear();
+  });
+}
+
 /** A video element for a film: the browser streams it from where it is, and nothing plays until asked. */
 export function filmElement(src: string, muted: boolean, loop: boolean): HTMLVideoElement {
   const video = document.createElement("video");
@@ -136,11 +163,15 @@ export function filmElement(src: string, muted: boolean, loop: boolean): HTMLVid
   video.playsInline = true;
   video.preload = "auto";
   video.crossOrigin = "anonymous";
+  watchVisibility();
+  live.add(video);
   return video;
 }
 
 /** Lets a video go: stops it, and drops what it had fetched. */
 export function release(video: HTMLVideoElement): void {
+  live.delete(video);
+  heldByHiddenTab.delete(video);
   video.pause();
   video.removeAttribute("src");
   video.load();
@@ -440,7 +471,7 @@ export class GlyphRow {
   private text = "";
 
   constructor(
-    private readonly atlas: GlyphAtlas,
+    atlas: GlyphAtlas,
     private readonly capacity: number,
     size: number,
     material: MeshBasicMaterial,
@@ -547,7 +578,7 @@ export class FilmBoards {
   private readonly trackLength: number;
 
   constructor(
-    private readonly boards: FloorBoards,
+    boards: FloorBoards,
     private readonly programme: readonly Clip[],
     private readonly words: CinemaWords,
     private readonly fonts: Fonts,
