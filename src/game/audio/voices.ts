@@ -444,6 +444,35 @@ export function roomBed(ctx: Ctx, out: AudioNode, bank: NoiseBank): Sustained {
   return bed([air, duct]);
 }
 
+/**
+ * A reef tank close by: water spilling into its overflow (a trickle whose level and pitch
+ * wander), the fizz of fine bubbles, and a low gurgle where the water goes down to the pump.
+ * Quiet: it is heard from a couple of metres, under the room.
+ */
+export function waterBed(ctx: Ctx, out: AudioNode, bank: NoiseBank): Sustained {
+  const spill = forever(ctx, bank.pink, 0.6);
+  const spillBand = filter(ctx, "bandpass", 1300, 0.7);
+  const spillLevel = gain(ctx, 0.55);
+  spill.connect(filter(ctx, "highpass", 380, 0.7)).connect(spillBand).connect(spillLevel).connect(out);
+  const fizz = forever(ctx, bank.pink, 2.7);
+  const fizzLevel = gain(ctx, 0.12);
+  fizz.connect(filter(ctx, "highpass", 3200, 0.7)).connect(fizzLevel).connect(out);
+  const gurgle = forever(ctx, bank.brown, 1.1);
+  const gurgleBand = filter(ctx, "bandpass", 320, 1.4);
+  const gurgleLevel = gain(ctx, 0.4);
+  gurgle.connect(gurgleBand).connect(gurgleLevel).connect(out);
+  return bed([
+    spill,
+    fizz,
+    gurgle,
+    drift(ctx, spillLevel.gain, 0.31, 0.25),
+    drift(ctx, spillBand.frequency, 0.17, 260),
+    drift(ctx, fizzLevel.gain, 2.3, 0.07),
+    drift(ctx, gurgleLevel.gain, 0.53, 0.3),
+    drift(ctx, gurgleBand.frequency, 0.41, 90),
+  ]);
+}
+
 /** Machines at rest: mains and its first two harmonics, under everything. */
 export function humBed(ctx: Ctx, out: AudioNode): Sustained {
   const low = filter(ctx, "lowpass", 500, 0.7);

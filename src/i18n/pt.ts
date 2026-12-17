@@ -190,9 +190,15 @@ export const pt: Dictionary = {
       skill: "Conhecer a skill",
       projects: "Ver todos os projetos",
       guide: "Falar com o guia",
+      aquarium: "Observar o aquário",
     },
     enter: "Entrar no projeto",
     close: "Fechar",
+  },
+  aquarium: {
+    label: "Aquário marinho",
+    title: "Recife de corais",
+    line: "Peixes-palhaço na anêmona, um cirurgião-patela, um cirurgião-amarelo, chromis-verdes, um grama-real, peixes-dardo e dois camarões-limpadores. Fique parado perto do vidro: os curiosos vêm ver você.",
   },
   floors: {
     projects: { name: "Projetos", line: "Sites comerciais, landing pages e o CRM da casa." },

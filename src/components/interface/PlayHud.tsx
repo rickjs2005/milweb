@@ -28,6 +28,7 @@ import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
+import { tankLink } from "@/game/world/office/aquarium/link";
 import { openTextIndex } from "@/lib/text-index";
 
 // What the guide explains, in the order it is shown. The words are the dictionary's.
@@ -132,6 +133,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.steps = String(audio.steps);
       // The people of the floor on stage: who, doing what, where, how far down (tests and tools).
       element.dataset.staff = staffLink.report;
+      // The office's aquarium: somebody by it or looking in, and how many fish came to the glass (tests and tools).
+      element.dataset.tank = tankLink.report;
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
       if (movedFor > 2.4) setGuideVisible(false);
     }, 200);

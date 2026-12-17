@@ -780,6 +780,80 @@ Where the panes stand, where the keys lie and where the model turns is the layou
 rather than placed — a waist-high table one works over, glass one sees through, light in
 thin lines — and from nothing that has an owner: no film's shapes, names or colours are in it.
 
+### The aquarium
+
+`game/world/office/aquarium/`. A reef tank of about 1,100 litres behind the office's east sofa,
+on the axis of the second lift. Its stand is one of the room's blocks (`aquarium-stand` in
+`floors.json`: dark stone floating on its own light, as the low tables do), so the bake makes
+it and lights the floor round it; everything over it is made in the browser, from numbers and
+noise — nothing is downloaded for it. What the layout says of it is under `aquarium`.
+
+- **Water** (`optics.ts`): every shader under the water asks the same questions of its ray —
+  where it comes into the box of water, where what it sees seems to be (refraction, in the
+  vertex shader: a point `d` under a face seems `d·cos i / (n·cos t)` under it, along the face's
+  normal, so the reef is a third shallower head on and flattened against the glass at a
+  glancing look), how much of its colour comes through (absorption by channel, red first) and
+  how much the water's own lit blue veils it (scattering), and how it is lit (from above,
+  through rippling water: caustics, bluer deeper and dimmer away from the lamp). The lamp runs
+  blue, as a reef's do, and
+  the corals glow under it. The room behind the tank is seen through it by two passes over the
+  water's far faces: one multiplies what is there by what the water lets through (and by
+  `uBeyond`, 0.38: the tank is lit far brighter than the room, and its far glass gives back the
+  light inside), one adds the water's glow.
+- **Caustics** (`caustics.ts`): the surface is a dozen ripples of 4–10 cm, each fitting a
+  square of 0.6 m a whole number of times (so it repeats without a seam); the light under it is
+  worked out as it is, from their curvature — how much an area of the surface is squeezed on
+  its way down to a depth, `1 / |det(I + d·(1 − 1/n)·H)|` (after Evan Wallace's WebGL Water) —
+  for two depths, into a texture of 512 px (256 below the highest quality) drawn thirty times a
+  second before the frame, only while the tank is seen. Even light at the surface, nets
+  tightening deeper, softer deeper still (its mips: the lamp is not a point). All of the lamp's
+  direct light plays in that net on what faces up and is in the open. The same field is the
+  surface's slope seen from below, the streaks in the shafts of light (thin bands hanging from
+  the surface, cut off under the rock) and what the drifting specks catch.
+- **Light and shade**: as the reef is made, it is laid on a map seen from above (`TopMap`: how
+  high the highest thing stands over each cell of 1.2 cm), and from every vertex rays go to
+  points along the lamp, bent steeper at the surface, each stopped by what the map has in its
+  way (`aLit`). So the rock shades the sand at its foot, an overhang what is under it, a plate
+  of coral what grows below, and the caustics are only where the lamp gets to. The fish read
+  the same map as a texture and swim into the shade under the arch and out of it.
+- **Glass and surface** (`water.ts`): rimless panes of 15 mm that only mirror the floor's probe
+  (Fresnel), their polished edges drawn as thin pale strips; the surface ripples, mirrors the
+  lamp over it from above and, seen from just under the waterline, mirrors the water itself
+  past the critical angle, as a real tank does. Specks, fine bubbles from the return nozzle (in
+  bursts) and shafts of light are drawn by the GPU alone.
+- **Reef** (`reef.ts`): deterministic. Live rock as lumps of noise with shelves, pits and crags
+  (52 pieces, the biggest finer, the finer relief and the pores raised in the shader by
+  screen-space derivatives), coloured as a year in a tank leaves it: coralline crust in two
+  colours to a stone, turf, sponges in the shade, encrusting corals and star polyps glowing in
+  the open. Sand banked against the rock, with a film of detritus, shells and broken coral on
+  it, cut in section at the glass. What lies 12 mm or more inside other rock (sand under a stone,
+  one stone's side in the next) is left out of the mesh: drawn, it was only painted over. About seventy colonies (Acropora, tiers of Montipora, brain,
+  torch, hammer and frogspawn, Kenya trees, Acans, fields of mushrooms, zoanthids, a bubble-tip
+  anemone, a sea fan, a leather toadstool, a giant clam), the overflow with its comb, the
+  nozzles and a pump. Two meshes (closed rock drawn from the front, the living part from both
+  sides), about 91,000 triangles drawn, made a step at a time while the lift is on its way
+  (about half a second of work on this machine, in pauses of under 90 ms).
+- **Fish** (`species.ts`, `school.ts`, `fish.ts`): two clownfish, a blue tang, a yellow tang,
+  five green chromis, a royal gramma, two firefish and two cleaner shrimp; one instanced draw
+  per species, all one program, the patterns painted by the shader from where on the fish a
+  point is. Each fish only swims forwards, turns as fast as a body turns, keeps clear of glass,
+  sand, surface, rock, corals and the others, and follows the habits of its kind. A visitor who
+  stands still by the long glass, or looks in (E), draws the curious ones to it; one who comes
+  running sends the small ones into the rock. The HUD publishes it as `data-tank`.
+- **Sound**: a layer of its own (`water` in `soundscape.ts`, `waterBed` in `voices.ts`): a
+  trickle into the overflow, a fizz of bubbles and a low gurgle, heard within about three
+  metres of the glass.
+- **Cost**: no light is added to the scene and nothing casts a shadow; a tank nobody has seen
+  for two frames does not swim; far off its specks, bubbles and shafts are not drawn; the
+  floor's mirror draws its glass, water and light but not what lives in it; the lowest quality
+  keeps fewer small fish and nothing that floats. Measured on the Intel UHD at 1440×810 in a
+  production build: low 60 fps everywhere; medium 57–60 by the tank; high 49–53 (it varies as
+  the integrated GPU warms). GPU time looking into the tank (timer queries per program, Intel,
+  medium): the whole tank about 4 ms a frame, of which the reef 2.3, the caustics 0.36 per
+  drawing. About 9 MB more of retained JavaScript heap. On a laptop with two GPUs, Chrome and
+  Edge draw on the integrated one whatever the page asks (`powerPreference` is not honoured on
+  Windows): budget for it.
+
 ### Sitting down
 
 The characters' files carry twenty-four clips and none of them is sitting: they are a

@@ -96,7 +96,7 @@ const results = await page.evaluate(async () => {
   const rows = [];
 
   // The beds, each alone at its full level, measured after it has settled.
-  const beds = { city: HQ.cityBed, wind: HQ.windBed, room: HQ.roomBed };
+  const beds = { city: HQ.cityBed, wind: HQ.windBed, room: HQ.roomBed, water: HQ.waterBed };
   for (const [layer, make] of Object.entries(beds)) {
     rows.push(await render(`bed-${layer}`, 8, (ctx, bank) => make(ctx, trimmed(ctx, TRIM.layers[layer]), bank), 2));
   }

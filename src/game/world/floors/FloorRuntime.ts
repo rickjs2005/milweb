@@ -8,6 +8,7 @@ import {
   type Vector3,
   type Camera,
   type Material,
+  type Object3D,
   type Scene,
   type Texture,
   type WebGLRenderer,
@@ -31,6 +32,8 @@ import { routineOf } from "@/game/staff/routines";
 import { StaffFigure } from "./Guide";
 import { CommitWall, type CommitWords } from "@/game/world/office/CommitWall";
 import { HoloDesk } from "@/game/world/office/HoloDesk";
+import { Aquarium } from "@/game/world/office/aquarium/Aquarium";
+import type { QualityTier } from "@/game/quality/profiles";
 import { NetworkTokens, Trophies, type TokenSet } from "@/game/world/office/Tokens";
 import {
   faceVector,
@@ -517,6 +520,10 @@ export class FloorRuntime {
   private commitWall: CommitWall | null = null;
   /** The trophies in the shelving: likewise. */
   private cups: Trophies | null = null;
+  /** The reef tank behind the sofa (the office): likewise. */
+  private aquarium: Aquarium | null = null;
+  /** What the mirror pass leaves out: the room's own floor, and what is too fine to show in it. */
+  private unmirrored: Object3D[] = [];
   /** The screens that have more of their piece to show to whoever stops at them (the galleries). */
   private show: ScreenShow | null = null;
   /** The pencil marks round each screen of the sketch room: null on every other floor. */
@@ -557,6 +564,7 @@ export class FloorRuntime {
     const mood = MOODS[spec.id];
     if (mood) applyMood(this.materials, mood);
     this.stone = bind(assets.scene, this.materials);
+    this.unmirrored = [...this.stone];
     this.root.add(assets.scene);
   }
 
@@ -813,6 +821,15 @@ export class FloorRuntime {
       this.rackLights = lights;
     }
 
+    // The reef tank behind the office's sofa: its stand is the bake's, the rest is put together
+    // here, a step at a time, while the lift is on its way.
+    if (spec.aquarium) {
+      const tank = await Aquarium.create(spec.aquarium, spec.y, spec.ceiling, calm);
+      this.root.add(tank.root);
+      this.textures.push(...tank.textures);
+      this.unmirrored.push(...tank.unmirrored);
+      this.aquarium = tank;
+    }
     this.outfit(locale, words, fonts);
     this.gallery(locale, words, fonts);
 
@@ -1024,6 +1041,7 @@ export class FloorRuntime {
     chosen: number | null = null,
     tech: string | null = null,
     poster: string | null = null,
+    watching = false,
   ): boolean {
     this.show?.update(delta, looking, opened ? chosen : null);
     // The featured project lights up, and plays its film, for whoever stands at it or has it open.
@@ -1044,6 +1062,7 @@ export class FloorRuntime {
     this.rackLights?.update(this.elapsed);
     this.holo?.update(delta);
     this.commitWall?.update(delta, visitor !== null);
+    this.aquarium?.update(delta, visitor, watching);
     this.networks?.face(visitor);
     // The conversation in the lounge: whoever keeps the floor is asked to come and sit, or let go.
     this.keeper?.attend(conversing);
@@ -1166,9 +1185,14 @@ export class FloorRuntime {
     this.pass.setSize(this.buffer.x * scale, this.buffer.y * scale);
     // Under this floor there is a city (and, in the office, it is on stage): the pass is cut
     // at the floor, or the towers below would stand in the reflection.
-    this.pass.render(gl, scene, camera, this.stone, this.spec.y, true);
+    this.pass.render(gl, scene, camera, this.unmirrored, this.spec.y, true);
     this.materials.planar.matrix.value.copy(this.pass.matrix);
     this.materials.planar.mix.value = 1;
+  }
+
+  /** The quality the visitor's machine runs at, for what draws more or less of itself by it (the aquarium). */
+  setTier(tier: QualityTier): void {
+    this.aquarium?.setTier(tier);
   }
 
   /** Plays a film on the big screen (the media floor), or stops it with null. */
@@ -1231,6 +1255,7 @@ export class FloorRuntime {
     this.holo?.dispose();
     this.holo = null;
     this.commitWall?.dispose();
+    this.aquarium?.dispose();
     this.commitWall = null;
     this.cups?.dispose();
     this.cups = null;

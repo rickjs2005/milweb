@@ -2,6 +2,7 @@ import { Group, PMREMGenerator, Vector3, type Camera, type Scene, type WebGLRend
 import { crewOf, HOST, isGuideFloor, type StaffId } from "@/data/characters";
 import { loadCharacterModel, type CharacterModel } from "@/game/characters/assets";
 import type { Crew } from "@/game/staff/crew";
+import type { QualityTier } from "@/game/quality/profiles";
 import type { LightmapSize } from "@/game/world/exterior/assets";
 import type { PlanarReflection } from "@/game/world/exterior/planarReflection";
 import { floorById, ROOM, type FloorId, type PlaceId } from "@/game/world/places";
@@ -48,6 +49,7 @@ export class FloorManager {
   private film: string | null = null;
   private paused = false;
   private sound = true;
+  private tier: QualityTier = "medium";
   /** Fraction of the drawing buffer the mirror pass is drawn at; null when the quality has none. */
   private mirrorScale: number | null = null;
 
@@ -79,8 +81,15 @@ export class FloorManager {
     chosen: number | null = null,
     tech: string | null = null,
     poster: string | null = null,
+    watching = false,
   ): boolean {
-    return this.current?.tick(delta, visitor, conversing, looking, opened, chosen, tech, poster) ?? false;
+    return this.current?.tick(delta, visitor, conversing, looking, opened, chosen, tech, poster, watching) ?? false;
+  }
+
+  /** The quality the visitor's machine runs at. Remembered across floors. */
+  setTier(tier: QualityTier): void {
+    this.tier = tier;
+    this.current?.setTier(tier);
   }
 
   /** On the floor on stage: what its cinema is doing (the media floor; nothing anywhere else). */
@@ -217,6 +226,7 @@ export class FloorManager {
     this.current = next;
     this.root.add(next.root);
     next.setSound(this.sound);
+    next.setTier(this.tier);
     next.setFilm(this.film);
     next.setPaused(this.paused);
     // Before anything is compiled or photographed: the floor's shader is the one it will keep.

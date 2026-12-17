@@ -305,6 +305,27 @@ export interface CommitField {
   readonly top: number;
 }
 
+/**
+ * The office's aquarium: a reef tank of glass with no frame, on a stand that is one of the room's
+ * blocks (the bake makes the stand; everything over it is the runtime's). How thick the mat
+ * under the glass is, how thick the glass, how tall the tank, how far under the glass's top edge
+ * the water stands; the light that hangs over it (how far over the glass, how long, wide and
+ * thick); where one stands to look into it, from how near; and where the camera then goes — this
+ * far out from the glass, this high over the floor, with this field of view.
+ */
+export interface FloorAquarium {
+  /** The block the tank stands on: its footprint is the tank's. */
+  readonly stand: FloorBlock;
+  readonly mat: number;
+  readonly glass: number;
+  readonly height: number;
+  readonly freeboard: number;
+  readonly light: { readonly rise: number; readonly length: number; readonly width: number; readonly thickness: number };
+  readonly watch: { readonly x: number; readonly z: number };
+  readonly reach: number;
+  readonly view: { readonly distance: number; readonly height: number; readonly fov: number };
+}
+
 /** How much wider than the token itself the box is that one points at: a small thing, seen from across a room. */
 const PICK_MARGIN = 0.05;
 
@@ -478,6 +499,8 @@ export interface FloorSpec {
   readonly trophies: readonly TrophySpot[];
   /** The field of steel the wall of commits is drawn on (the office), or null. */
   readonly commits: CommitField | null;
+  /** The reef tank on its stand (the office), or null. */
+  readonly aquarium: FloorAquarium | null;
   /** The bays of a gallery (the Projects floor), in the order one walks them: empty elsewhere. */
   readonly bays: readonly FloorBay[];
   /** The bay where a quote is asked for (the Projects floor), or null. */
@@ -576,6 +599,7 @@ interface RawFloor {
   };
   trophies?: { count: number; size: number; plinth: { width: number; depth: number; height: number } };
   core?: FloorCore;
+  aquarium?: Omit<FloorAquarium, "stand"> & { stand: string };
   stations?: { id: string; face: string; x0: number; x1: number }[];
   bays?: {
     label: { centre: number; width: number; height: number };
@@ -655,6 +679,14 @@ function commitsOf(floor: RawFloor, back: number): CommitField | null {
   const { x, centre, width, height, proud, cell, pitch, top } = said;
   const pane: FloorPane = { x0: x - width / 2, x1: x + width / 2, y0: centre - height / 2, y1: centre + height / 2, z: back + proud };
   return { pane, cell, pitch, top: pane.y1 - top };
+}
+
+/** A floor's aquarium, from what the layout says of it: null without one, or without the block it names to stand on. */
+function aquariumOf(floor: RawFloor): FloorAquarium | null {
+  const said = floor.aquarium;
+  if (!said) return null;
+  const stand = floor.blocks.find((block) => block.id === said.stand);
+  return stand ? { ...said, stand } : null;
 }
 
 /** A floor's lounge, from what the layout says of it. */
@@ -820,6 +852,7 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     alcove,
     trophies: trophySpots(floor, alcove),
     commits: commitsOf(floor, layout.room.back),
+    aquarium: aquariumOf(floor),
     bays: baysOf(floor, layout.room),
     core: floor.core ?? null,
     stations: stationsOf(floor, layout.room),

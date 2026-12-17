@@ -190,9 +190,15 @@ export const en: Dictionary = {
       skill: "Meet the skill",
       projects: "See all projects",
       guide: "Talk to the guide",
+      aquarium: "Look into the aquarium",
     },
     enter: "Enter the project",
     close: "Close",
+  },
+  aquarium: {
+    label: "Marine aquarium",
+    title: "Coral reef",
+    line: "Clownfish in their anemone, a blue tang, a yellow tang, green chromis, a royal gramma, firefish and two cleaner shrimp. Stand still by the glass: the curious ones come to look at you.",
   },
   floors: {
     projects: { name: "Projects", line: "Commercial sites, landing pages and the studio's own CRM." },

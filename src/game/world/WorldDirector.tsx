@@ -26,6 +26,7 @@ import type { LiftSigns } from "./lifts/LiftSigns";
 import type { Greeter } from "./lobby/Greeter";
 import { ARRIVAL_PITCH } from "@/game/camera/follow";
 import { coreView, guideView, projectView, studyView } from "./floors/study";
+import { aquariumView } from "./office/aquarium/frame";
 import { cabinSpot, floorById, LIFT_HEADING, type PlaceId } from "./places";
 import type { PlaceStage } from "./PlaceStage";
 
@@ -298,7 +299,10 @@ export function WorldDirector({ stage, places }: Props) {
     const reading = looking !== null && interaction.panel !== null;
     // The poster of the cinema's foyer the visitor stands at: it plays its film for them.
     const poster = onStage && !world.travel && !interaction.panel && interaction.target?.kind === "clip" ? (interaction.target.slug ?? null) : null;
-    interaction.setHosted(stage.floors.tick(delta, visitor, conversing, looking, reading, interaction.frame, interaction.tech, poster));
+    // Somebody looking into the office's aquarium: the fish come to see them.
+    const tank = world.place === "ground" ? null : floorById(world.place).aquarium;
+    const lookingIn = onStage && !world.travel && tank !== null && interaction.panel?.kind === "aquarium";
+    interaction.setHosted(stage.floors.tick(delta, visitor, conversing, looking, reading, interaction.frame, interaction.tech, poster, lookingIn));
     interaction.setCore(stage.floors.coreFocus);
     interaction.setStation(stage.floors.station);
     interaction.setScreen(stage.floors.screening.frame);
@@ -335,7 +339,11 @@ export function WorldDirector({ stage, places }: Props) {
       // Somebody of the floor spoken to: the camera steps in front of them, their panel on the right —
       // by the lifts, the director's own view; elsewhere, one worked out from where they stand.
       const guide = onStage && !world.travel && world.place !== "ground" ? conversationView(world.place) : null;
-      const view = study ?? project ?? core ?? guide;
+      // The aquarium looked into: the camera goes down to the water, square to the glass, and the
+      // character steps out of the picture — the visitor is the one at the glass.
+      const floor = world.place === "ground" ? null : floorById(world.place);
+      const aquarium = lookingIn && tank && floor ? aquariumView(tank, floor.y, floor.ceiling, (camera as PerspectiveCamera).aspect < 1) : null;
+      const view = study ?? project ?? core ?? aquarium ?? guide;
       cameraSeat.view = view;
       stage.player.sit(null);
       stage.player.stepAside(view !== null);

@@ -26,6 +26,8 @@ import { cabinSpot, CABINS, categoryPanels, CATEGORY_WALL, faceVector, FLOORS, f
  *   skill       by the Media Studio's Editing Technology station: the skill the films are made with
  *   projects    from the menu, anywhere: the index of every project of the Projects floor (no
  *               place in the building is this; it is never within reach)
+ *   aquarium    by the long glass of the office's reef tank: look into it (the camera goes down
+ *               to the water, the character steps out of the picture, the fish come to see)
  *   guide       by one of the people of a floor nobody receives on — its director (Sofia, Andre,
  *               Leon, Maya) or its specialist (Caio, Lara, Iara, Theo): talk to them, and be taken
  *               to what their floor has. They walk about: where they are now is given each frame
@@ -47,6 +49,7 @@ export type InteractionKind =
   | "category"
   | "skill"
   | "projects"
+  | "aquarium"
   | "guide";
 
 export interface Interactable {
@@ -175,6 +178,10 @@ function build(): Interactable[] {
         const middle = (station.x0 + station.x1) / 2;
         list.push({ id: "skill", place: floor.id, kind: "skill", position: [middle, floor.y, station.z + nz * 2.1], radius: SKILL_BOARD.reach, index: 0, looks: [middle, station.z] });
       }
+    }
+    if (floor.aquarium) {
+      const { watch, reach, stand } = floor.aquarium;
+      list.push({ id: `aquarium:${floor.id}`, place: floor.id, kind: "aquarium", position: [watch.x, floor.y, watch.z], radius: reach, index: 0, looks: [(stand.x0 + stand.x1) / 2, (stand.z0 + stand.z1) / 2] });
     }
     if (floor.core) {
       const { stand, reach } = floor.core;

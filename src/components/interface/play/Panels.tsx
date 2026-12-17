@@ -54,9 +54,25 @@ export function Panels() {
       return <ProjectIndex />;
     case "guide":
       return <GuidePanel target={panel} />;
+    case "aquarium":
+      return <AquariumPanel />;
     default:
       return null;
   }
+}
+
+/**
+ * Looking into the office's reef tank: a bar along the foot of the screen, the tank itself over
+ * it — what it is, and who lives in it. Nothing to choose: Escape, the button or a click away
+ * from the bar takes the visitor back.
+ */
+function AquariumPanel() {
+  const { aquarium } = useDictionary();
+  return (
+    <PanelShell label={aquarium.label} title={aquarium.title} testId="aquarium-panel" layout="bar" scene>
+      <p className="max-w-3xl text-sm leading-relaxed text-ash">{aquarium.line}</p>
+    </PanelShell>
+  );
 }
 
 /** The stops of the lifts, top floor first, as the buttons of a cabin are. */

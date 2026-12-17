@@ -266,6 +266,13 @@ export function floorColliders(): BoxCollider[] {
     for (const block of floor.blocks) {
       colliders.push(box(`${id}-${block.id}`, "solid", block.x0, block.x1, y, y + block.height, block.z0, block.z1));
     }
+    // The tank over the aquarium's stand: glass and water, but it stops the camera as well as a
+    // body — a camera pulled in front of it is better than one that ends up under the water.
+    if (floor.aquarium) {
+      const { stand, mat, height } = floor.aquarium;
+      const base = y + stand.height;
+      colliders.push(box(`${id}-aquarium`, "solid", stand.x0, stand.x1, base, base + mat + height, stand.z0, stand.z1));
+    }
     for (const item of floor.boxes) {
       colliders.push(box(`${id}-${item.id}`, "solid", item.x0, item.x1, y + item.y0, y + item.y1, item.z0, item.z1));
     }

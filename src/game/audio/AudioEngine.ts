@@ -8,6 +8,7 @@ import {
   doorSlide,
   footstep,
   humBed,
+  waterBed,
   impulseResponse,
   liftArrival,
   liftMotor,
@@ -46,7 +47,7 @@ export type UiSound = "tick" | "choice" | "confirm" | "contact";
  * loudest thing in the building — at -16.
  */
 export const TRIM = {
-  layers: { city: 0.25, wind: 0.22, room: 0.071, hum: 0.016 } satisfies Record<Layer, number>,
+  layers: { city: 0.25, wind: 0.22, room: 0.071, hum: 0.016, water: 0.09 } satisfies Record<Layer, number>,
   car: 0.2,
   step: 0.575,
   door: 0.48,
@@ -345,6 +346,7 @@ export class AudioEngine {
       windBed(context, layers.wind, bank),
       roomBed(context, layers.room, bank),
       humBed(context, layers.hum),
+      waterBed(context, layers.water, bank),
     ];
     const graph: Graph = { context, master, ambience, effects, ui, film, music, track: null, layers, cityTone, sends: null, bank, beds };
     this.nextCar = 0;

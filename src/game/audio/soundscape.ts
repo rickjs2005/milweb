@@ -14,10 +14,11 @@ import type { ZoneId } from "@/game/world/zones";
  *   wind    air in the trees of an open plaza at night
  *   room    the tone of an enclosed space: air handling, nothing in particular
  *   hum     machines: the lifts, the lab
+ *   water   a reef tank close by: the office's aquarium, heard from a couple of metres
  *
  * The pools are still water with a line of light round them: they make no sound.
  */
-export const LAYERS = ["city", "wind", "room", "hum"] as const;
+export const LAYERS = ["city", "wind", "room", "hum", "water"] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** What a foot lands on. */
@@ -57,7 +58,7 @@ const scene = (
   space,
   surface,
   muffle,
-  levels: { city: 0, wind: 0, room: 0, hum: 0, ...levels },
+  levels: { city: 0, wind: 0, room: 0, hum: 0, water: 0, ...levels },
 });
 
 /** Nothing: before the visitor is in, and wherever the picture is not the building. */
@@ -78,6 +79,19 @@ export function lineNearness(z: number): number {
   return Math.max(0, nearest);
 }
 
+/** How far from the office's aquarium its water can still be heard, in metres from its glass. */
+const TANK_REACH = 3.2;
+
+/** 0..1: how near the office's aquarium is to somebody standing at (x, z) — 1 against its glass. */
+export function tankNearness(x: number, z: number): number {
+  const tank = floorById("office").aquarium;
+  if (!tank) return 0;
+  const { stand } = tank;
+  const dx = Math.max(stand.x0 - x, 0, x - stand.x1);
+  const dz = Math.max(stand.z0 - z, 0, z - stand.z1);
+  return Math.max(0, 1 - Math.hypot(dx, dz) / TANK_REACH) ** 1.3;
+}
+
 /**
  * Where a sound to one side of the listener sits between the two loudspeakers: -1 is hard left,
  * 1 hard right, and it never goes all the way (a door is heard with both ears). `yaw` is the
@@ -94,8 +108,9 @@ export function panOf(listenerX: number, listenerZ: number, yaw: number, sourceX
 }
 
 /**
- * The scene for a visitor standing in a zone of a place. `near` is how close the one thing that
- * hums in that place is, 0..1 — today only the lab has one: the lines of light in its floor.
+ * The scene for a visitor standing in a zone of a place. `near` is how close the one thing of
+ * that place with a sound of its own is, 0..1: the lines of light in the lab's floor, and the
+ * aquarium in the office.
  * `open` is how far the door between the visitor and what lies beyond stands open, 0..1: the
  * entrance, for somebody in the lobby or under the portal; a cabin's own doors, for somebody
  * in a lift. A door that opens lets the other side in, and takes it away again as it shuts.
@@ -135,7 +150,8 @@ export function sceneFor(place: PlaceId, zone: ZoneId | null, near = 0, open = 0
     case "office":
       // The quietest floor, and the one with a window: the city again, from far above, as
       // nothing but its lowest octaves.
-      return scene("office", "room", "stone", { room: 0.4, city: 0.13 }, 1);
+      // By the aquarium, its water.
+      return scene("office", "room", "stone", { room: 0.4, city: 0.13, water: near }, 1);
     case "sketches":
       // A workroom: a little closer and drier than a gallery.
       return scene("sketches", "room", "stone", { room: 0.55 });

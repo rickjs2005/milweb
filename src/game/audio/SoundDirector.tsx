@@ -11,7 +11,7 @@ import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 import { audio } from "./AudioEngine";
-import { FORECOURT, lineNearness, panOf, sceneFor, SILENCE } from "./soundscape";
+import { FORECOURT, lineNearness, panOf, sceneFor, SILENCE, tankNearness } from "./soundscape";
 import { Footfalls } from "./steps";
 
 /** After the player and the director have had this frame: the sound is of what just happened. */
@@ -48,9 +48,9 @@ class FrameListener {
     const pace = Math.min(0.1, Math.max(0, delta)) / ENTRANCE_SECONDS;
     this.entrance = Math.min(1, Math.max(0, this.entrance + (entranceOpen ? pace : -pace)));
 
-    // The lab's lines hum from close by; in steps of a twentieth, so the bed is not retuned
-    // on every frame of a walk.
-    const near = place === "lab" && zone === "lab" ? coarse(lineNearness(z)) : 0;
+    // The lab's lines hum from close by, and the office's aquarium is heard by its glass; in steps
+    // of a twentieth, so the bed is not retuned on every frame of a walk.
+    const near = place === "lab" && zone === "lab" ? coarse(lineNearness(z)) : place === "office" && zone === "office" ? coarse(tankNearness(x, z)) : 0;
     // The door that stands between the visitor and the other side: the cabin's own, in a lift
     // (the nearer one, by where they stand); the entrance, on the ground.
     const [first, second] = HQ.lifts.centersZ;

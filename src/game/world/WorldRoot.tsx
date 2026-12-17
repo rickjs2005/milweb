@@ -227,6 +227,8 @@ function WorldScene({ profile, locale }: WorldRootProps) {
   // moved for the frame (this runs at the default priority; the camera's is before it).
   const mirrorScale = profile.planarReflection?.scale ?? null;
   useEffect(() => stage?.floors.setMirrorScale(mirrorScale), [stage, mirrorScale]);
+  // What draws more or less of itself by the quality (the office's aquarium) follows it.
+  useEffect(() => stage?.floors.setTier(profile.tier), [stage, profile.tier]);
   useFrame((state) => stage?.floors.update(state.gl, state.scene, state.camera));
 
   // The loading screen lets the visitor in only when both the picture and the physics are up.

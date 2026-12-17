@@ -177,6 +177,9 @@ export interface Dictionary {
     close: string;
   };
 
+  /** The office's aquarium, looked into: the bar along the foot of the screen (what kind of thing, its name, who lives in it). */
+  aquarium: { label: string; title: string; line: string };
+
   /** The floors the lifts go to: the name, and the line under it on the wall and on the panel. */
   floors: Record<FloorId, { name: string; line: string }>;
 
