@@ -516,7 +516,10 @@ visitor is in is a pure function of where their feet are (`zoneAt(x, z, y)`).
 
 Only what can be seen is drawn. `PlaceStage` hides everything that belongs to the ground while
 the visitor is on a floor, and the sky and the city too unless that floor has a window (the
-office). `FloorManager` keeps one floor in memory: a ride downloads the room and its light,
+office). Where it is drawn, the sky comes last of everything opaque, on the far plane, so the
+depth test throws away the part of it the room covers before it is shaded (on the Intel UHD
+it went from about 1.6–2.2 ms a frame to 0.1–0.4). That holds because every material that
+writes no depth is transparent, and so drawn after it. `FloorManager` keeps one floor in memory: a ride downloads the room and its light,
 decodes the pictures off the main thread, paints the words, sends every texture to the GPU,
 captures a reflection probe of the room and links its shaders — all behind the curtain — and
 only then lets the old floor go.

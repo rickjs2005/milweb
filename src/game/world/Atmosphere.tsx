@@ -16,6 +16,8 @@ const GLOW: [number, number, number] = [0.006, 0.005, 0.004];
 
 export const FOG_DENSITY = 0.008;
 export const SKY_RADIUS = 420;
+/** Above every other render order in the scene (the highest is 21, the aquarium's glass). */
+const SKY_LAST = 1000;
 
 const color = (rgb: [number, number, number]) => new Color().setRGB(...rgb, LinearSRGBColorSpace);
 
@@ -24,6 +26,9 @@ varying vec3 vDirection;
 void main() {
 	vDirection = position;
 	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+	// On the far plane, behind everything: drawn after the opaque scene, it is only worked out
+	// where nothing stands in front of it (the depth test throws the rest away before shading).
+	gl_Position.z = gl_Position.w;
 }
 `;
 
@@ -87,7 +92,10 @@ export function Atmosphere() {
     <>
       <color attach="background" args={[fogColor]} />
       <fogExp2 attach="fog" args={[fogColor, FOG_DENSITY]} />
-      <mesh ref={dome} material={material} scale={SKY_RADIUS} renderOrder={-10} frustumCulled={false}>
+      {/* Last of the opaque scene, before anything transparent (glass, glows): indoors most of
+          the screen is already covered, and the sky is only drawn in the windows. Every material
+          that writes no depth is transparent, so none of it is painted over. */}
+      <mesh ref={dome} material={material} scale={SKY_RADIUS} renderOrder={SKY_LAST} frustumCulled={false}>
         <sphereGeometry args={[1, 32, 16]} />
       </mesh>
     </>
