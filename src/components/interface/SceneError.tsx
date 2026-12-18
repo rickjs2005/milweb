@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { useDictionary } from "@/i18n/LocaleProvider";
+import { ExperienceLink } from "@/components/ui/ExperienceLink";
+import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 import { openTextIndex, TEXT_INDEX_ID } from "@/lib/text-index";
 import { useExperience } from "@/store/experience";
 
@@ -15,7 +17,8 @@ export function SceneError() {
   const error = useExperience((state) => state.error);
   const retry = useExperience((state) => state.retry);
   const retryButton = useRef<HTMLButtonElement>(null);
-  const { error: words, brand, index } = useDictionary();
+  const { error: words, brand, index, light } = useDictionary();
+  const locale = useLocale();
 
   const visible = phase === "error" && error !== null;
 
@@ -69,6 +72,9 @@ export function SceneError() {
           >
             {index.open}
           </a>
+          <ExperienceLink to="light" href={LIGHT_PATH[locale]} className="hq-label hq-link" testId="error-light">
+            {light.name}
+          </ExperienceLink>
         </div>
       </div>
 

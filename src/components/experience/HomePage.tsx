@@ -4,6 +4,8 @@ import { structuredData } from "@/components/experience/structuredData";
 import { SITE } from "@/data/site";
 import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES, PREFIX, type Locale } from "@/i18n/config";
+import { LIGHT_PATH } from "@/lib/experience-mode";
+import { OG_LOCALE, SHARE_IMAGE } from "@/lib/share";
 import type { Metadata } from "next";
 
 /** The one page there is, in one of its three languages. */
@@ -24,17 +26,18 @@ export function HomePage({ locale }: { locale: Locale }) {
         </style>
         <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-ink p-6">
           <p className="max-w-xl text-ash">{words.text}</p>
+          {/* The Light version needs no script at all. */}
+          <a href={LIGHT_PATH[locale]} className="hq-label mt-3 inline-flex min-h-11 items-center text-signal">
+            {DICTIONARIES[locale].light.name} ↗
+          </a>
         </div>
       </noscript>
     </>
   );
 }
 
-/** The building from the corner of the plaza, cut for a share card (public/og.jpg). */
-export const SHARE_IMAGE = { url: "/og.jpg", width: 1200, height: 630 } as const;
-
-/** Open Graph's own names for the three languages (Spanish is Latin American, as on the site). */
-const OG_LOCALE: Record<Locale, string> = { pt: "pt_BR", en: "en_US", es: "es_419" };
+// The share card and Open Graph's names for the languages are the Light version's too (lib/share).
+export { SHARE_IMAGE } from "@/lib/share";
 
 /** Title, description and the links between the three versions of the page. */
 export function homeMetadata(locale: Locale): Metadata {

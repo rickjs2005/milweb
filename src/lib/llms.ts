@@ -5,6 +5,7 @@ import { SITE } from "@/data/site";
 import { SOCIAL } from "@/data/social";
 import { DICTIONARIES } from "@/i18n";
 import { DEFAULT_LOCALE, PREFIX } from "@/i18n/config";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 
 /** An address of this site: absolute once the site has one, else as the page links it. */
 const here = (path: string) => (SITE.url ? `${SITE.url}${path}` : path);
@@ -37,7 +38,12 @@ export function llmsText(): string {
   if (OFFICE.headline) out.push(OFFICE.headline[locale]);
   out.push("");
   out.push(index.intro);
-  out.push(`Versões: [Português](${here(PREFIX.pt || "/")}) · [English](${here(PREFIX.en)}) · [Español](${here(PREFIX.es)}).`, "");
+  out.push(`Versões: [Português](${here(PREFIX.pt || "/")}) · [English](${here(PREFIX.en)}) · [Español](${here(PREFIX.es)}).`);
+  // The same studio as one page of text, with no 3D: the quickest read of everything here.
+  out.push(
+    `${words.light.name}: [Português](${here(LIGHT_PATH.pt)}) · [English](${here(LIGHT_PATH.en)}) · [Español](${here(LIGHT_PATH.es)}).`,
+    "",
+  );
 
   out.push(`## ${floors.office.name}`, "");
   out.push(`- [${contact.whatsapp}](https://wa.me/${OFFICE.whatsapp})`);

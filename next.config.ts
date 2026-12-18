@@ -104,8 +104,10 @@ const nextConfig: NextConfig = {
     return [
       ...EARLIER_PAGES.map((page) => ({ source: `/${page}/:rest*`, destination: "/", permanent: true })),
       { source: "/pt/:rest*", destination: "/", permanent: true },
-      { source: "/en/:rest+", destination: "/en", permanent: true },
-      { source: "/es/:rest+", destination: "/es", permanent: true },
+      // Every other page under /en and /es was the earlier site's: all but the Light version
+      // (lib/experience-mode), which is this site's own.
+      { source: "/en/:rest((?!light$).+)", destination: "/en", permanent: true },
+      { source: "/es/:rest((?!light$).+)", destination: "/es", permanent: true },
     ];
   },
 };

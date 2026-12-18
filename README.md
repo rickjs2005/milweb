@@ -97,8 +97,8 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
 - **Loading screen**: a line of light draws the headquarters in elevation — the real outline,
   read from the same file the Blender build reads — exactly as long as the real progress of
   the download. When everything is in, the glass lights, the monogram appears and the way in
-  is offered. On a browser that draws without a graphics card it says so and points at the
-  light site, and still lets the visitor try.
+  is offered. On a browser that draws without a graphics card it says so and offers the text
+  version and the Light version, and still lets the visitor try.
 - **Three languages**: Portuguese at `/`, English at `/en`, Spanish at `/es`, with a written
   `PT EN ES` switch that remembers the choice (the same cookie as the light site). Each
   language has its own root layout, so the server writes the right `<html lang>`. Every word
@@ -322,6 +322,25 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   search engine read it; anyone opens it with "Text version" (loading screen and game menu;
   Escape or "Back to the building" closes it, `lib/text-index.ts`); a keyboard that walks into
   it sees it; without JavaScript it is the page; without WebGL the fallback shows it.
+- **MILWEB / LIGHT** (not to be confused with the light site, the old one): a clean portfolio
+  page with no 3D, of what the studio makes for clients, at `/light`, `/en/light` and
+  `/es/light` (`components/light/LightPage.tsx`, one server component for the three). Paper and
+  ink, the brand's colours the other way round from the building's night, the signal orange for
+  what is pressed. The opening (the headline, the call to WhatsApp, the guarantees, one client's
+  site on a computer and a phone), a dark spotlight on the project the building features
+  (`featured` in the data: Terral, with its site and its film), the work made for clients (`CLIENT_WORK`: a client, or a
+  status that says proposal, pre-sale or client won; each on its real desktop and phone
+  captures) and the films those projects name, what a business gets, how a project goes, who
+  does it with the lounge's answers, and the contact. From the same data and dictionary as the
+  building; nothing typed by hand. No three.js, canvas, GSAP or store is imported, even
+  indirectly (`tests/unit/light.test.ts` walks the imports); the only script of its own is the
+  link to the building, and every picture but the opening's two loads lazily as it is. The
+  loading screen, the game menu, the error screen, the no-WebGL page and the noscript note lead
+  to it. The choice is remembered (`lib/experience-mode.ts`, `localStorage`
+  `milweb.experience`): the home sends a visitor who chose Light straight there, and the Light
+  version's link to the building writes "immersive" before it leaves, so there is no loop. The
+  earlier site's redirects of `/en/*` and `/es/*` leave `light` alone. In the sitemap and
+  `llms.txt`.
 - **Search and answer engines**: the title names Rick; hreflang with `x-default`; `googlebot`
   allows large previews; JSON-LD is one graph (`structuredData.ts`): the studio under the light
   site's own `@id` (`https://milweb.com.br/#milweb`), Rick (`#rick-januario`, with the light

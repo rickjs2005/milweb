@@ -485,6 +485,39 @@ export const pt: Dictionary = {
     open: "Versão em texto",
     close: "Voltar ao prédio",
   },
+  light: {
+    name: "Versão leve",
+    meta: {
+      title: "MilWeb · sites e sistemas para o seu negócio, por Rick Januário",
+      description:
+        "Sites e sistemas que fazem o seu negócio vender: projetos feitos para clientes, como funciona, o que é entregue e como falar com o Rick.",
+    },
+    skip: "Pular para o conteúdo",
+    menu: "Menu",
+    languages: "Idioma",
+    immersive: "Ver a sede em 3D",
+    immersiveLine: "A MilWeb também é um prédio em 3D para percorrer, andar por andar.",
+    sections: { work: "Trabalhos", services: "Serviços", process: "Processo", about: "Sobre", contact: "Contato" },
+    anchors: { work: "trabalhos", services: "servicos", process: "processo", about: "sobre", contact: "contato" },
+    featured: "Em destaque",
+    talk: "Fale comigo",
+    seeWork: "Ver trabalhos",
+    kicker: "MilWeb · Rick Januário",
+    work: {
+      title: "Feito para clientes",
+      line: "Sites para clientes reais e propostas feitas para empresas, como aparecem no computador e no celular.",
+    },
+    films: { title: "Vídeos para clientes", line: "Comerciais e filmes dos sites, feitos junto com eles." },
+    duration: (seconds) => {
+      const total = Math.round(seconds);
+      const minutes = Math.floor(total / 60);
+      return minutes ? `${minutes} min ${String(total % 60).padStart(2, "0")} s` : `${total} s`;
+    },
+    desktop: (title) => `${title} no computador`,
+    phone: (title) => `${title} no celular`,
+    poster: (title) => `Cartaz do vídeo ${title}`,
+    top: "Voltar ao topo",
+  },
   sound: { label: "Som", on: "ligado", off: "desligado" },
   music: { label: "Música", on: "ligada", off: "desligada", credit: "Música:" },
   lab: {

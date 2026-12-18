@@ -14,6 +14,7 @@ import { curtain } from "@/game/camera/curtain";
 import { SHOTS } from "@/game/camera/shots";
 import { classifyGpu, parseQualityParam, resolveTier } from "@/game/quality/detect";
 import { preloadExterior } from "@/game/world/exterior/preload";
+import { LIGHT_PATH, rememberedExperience } from "@/lib/experience-mode";
 import { probeWebGL } from "@/lib/webgl";
 import { useCamera } from "@/store/camera";
 import { isOnStage, useExperience } from "@/store/experience";
@@ -90,6 +91,12 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
   }, []);
 
   useEffect(() => {
+    // Whoever chose the Light version last time is taken to it before anything of the building
+    // is asked for. Its own link back says "immersive" first, so this never sends them round.
+    if (rememberedExperience() === "light") {
+      window.location.replace(LIGHT_PATH[locale]);
+      return;
+    }
     const report = probeWebGL();
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 
@@ -111,7 +118,8 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
       const { tierOverride, quality } = useSettings.getState();
       preloadExterior(tierOverride ?? resolveTier(quality, device));
     }
-  }, []);
+    // The page's language never changes while it is open: this runs once.
+  }, [locale]);
 
   // An error can strike mid-dip: never leave the stage black behind the error screen.
   useEffect(() => {

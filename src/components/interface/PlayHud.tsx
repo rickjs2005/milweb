@@ -22,7 +22,7 @@ import { pointing } from "@/game/interaction/pointing";
 import { playerLink } from "@/game/player/link";
 import { staffLink } from "@/game/staff/link";
 import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
-import { useDictionary } from "@/i18n/LocaleProvider";
+import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import type { ControlId, TouchControlId } from "@/i18n/types";
 import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
@@ -30,6 +30,8 @@ import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 import { tankLink } from "@/game/world/office/aquarium/link";
 import { openTextIndex } from "@/lib/text-index";
+import { ExperienceLink } from "@/components/ui/ExperienceLink";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 
 // What the guide explains, in the order it is shown. The words are the dictionary's.
 const KEYBOARD_GUIDE: readonly ControlId[] = ["move", "run", "look", "zoom", "use", "sound"];
@@ -67,7 +69,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const trailer = useInteraction((state) => state.trailer);
   const look = useRef<PointerLook | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const { menu, controls, zones, lift, floors, social, contact, index } = useDictionary();
+  const { menu, controls, zones, lift, floors, social, contact, index, light } = useDictionary();
+  const locale = useLocale();
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
   const openPanel = useInteraction((state) => state.use);
@@ -291,6 +294,10 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                     >
                       {index.open}
                     </button>
+                    {/* The whole studio without 3D: an editorial page of its own. */}
+                    <ExperienceLink to="light" href={LIGHT_PATH[locale]} className="hq-label hq-link flex min-h-11 items-center" testId="menu-light">
+                      {light.name}
+                    </ExperienceLink>
                   </div>
 
                   <div className="border-t border-line pt-5">

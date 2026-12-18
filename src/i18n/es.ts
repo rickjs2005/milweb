@@ -344,6 +344,39 @@ export const es: Dictionary = {
     open: "Versión en texto",
     close: "Volver al edificio",
   },
+  light: {
+    name: "Versión ligera",
+    meta: {
+      title: "MilWeb · sitios y sistemas para tu negocio, por Rick Januário",
+      description:
+        "Sitios y sistemas que hacen vender a tu negocio: trabajos hechos para clientes, cómo funciona, qué se entrega y cómo hablar con Rick.",
+    },
+    skip: "Saltar al contenido",
+    menu: "Menú",
+    languages: "Idioma",
+    immersive: "Ver la sede en 3D",
+    immersiveLine: "MilWeb también es un edificio en 3D para recorrer, piso por piso.",
+    sections: { work: "Trabajos", services: "Servicios", process: "Proceso", about: "Sobre", contact: "Contacto" },
+    anchors: { work: "trabajos", services: "servicios", process: "proceso", about: "sobre", contact: "contacto" },
+    featured: "Destacado",
+    talk: "Habla conmigo",
+    seeWork: "Ver trabajos",
+    kicker: "MilWeb · Rick Januário",
+    work: {
+      title: "Hecho para clientes",
+      line: "Sitios para clientes reales y propuestas hechas para empresas, como se ven en la computadora y en el celular.",
+    },
+    films: { title: "Videos para clientes", line: "Comerciales y películas de los sitios, hechos junto con ellos." },
+    duration: (seconds) => {
+      const total = Math.round(seconds);
+      const minutes = Math.floor(total / 60);
+      return minutes ? `${minutes} min ${String(total % 60).padStart(2, "0")} s` : `${total} s`;
+    },
+    desktop: (title) => `${title} en la computadora`,
+    phone: (title) => `${title} en el celular`,
+    poster: (title) => `Póster del video ${title}`,
+    top: "Volver arriba",
+  },
   social: {
     networks: {
       github: { name: "GitHub", lead: "Mira mi código.", line: "Proyectos, repositorios y experimentos.", action: "Abrir el perfil" },

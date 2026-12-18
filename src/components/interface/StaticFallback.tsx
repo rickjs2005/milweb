@@ -1,7 +1,9 @@
 "use client";
 
 import { Wordmark } from "@/components/ui/Wordmark";
-import { useDictionary } from "@/i18n/LocaleProvider";
+import { ExperienceLink } from "@/components/ui/ExperienceLink";
+import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 import { TEXT_INDEX_ID } from "@/lib/text-index";
 import { useExperience } from "@/store/experience";
 import type { ReactNode } from "react";
@@ -14,7 +16,8 @@ import type { ReactNode } from "react";
  */
 export function StaticFallback({ children }: { children?: ReactNode }) {
   const phase = useExperience((state) => state.phase);
-  const { fallback: words, brand } = useDictionary();
+  const { fallback: words, brand, light } = useDictionary();
+  const locale = useLocale();
   if (phase !== "unsupported") return null;
 
   return (
@@ -33,10 +36,16 @@ export function StaticFallback({ children }: { children?: ReactNode }) {
         <Wordmark variant="monument" />
         <div className="mt-10 h-px w-full bg-line" />
         <p className="mt-8 max-w-md text-lg text-ash">{words.message}</p>
-        <a href={`#${TEXT_INDEX_ID}`} className="hq-action mt-10" data-testid="fallback-open">
-          {words.open}
-          <span aria-hidden="true">↓</span>
-        </a>
+        {/* What this device can show: the studio's Light version, or everything as text below. */}
+        <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+          <ExperienceLink to="light" href={LIGHT_PATH[locale]} className="hq-action" testId="fallback-light">
+            {light.name}
+            <span aria-hidden="true">↗</span>
+          </ExperienceLink>
+          <a href={`#${TEXT_INDEX_ID}`} className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="fallback-open">
+            {words.open} ↓
+          </a>
+        </div>
       </div>
 
       <p className="hq-label text-smoke">{words.tip}</p>

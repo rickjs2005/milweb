@@ -6,6 +6,8 @@ import { SoundToggle } from "@/components/interface/SoundToggle";
 import { LOCALE_COOKIE, LOCALES, PREFIX, type Locale } from "@/i18n/config";
 import { describeActivity } from "@/i18n";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { ExperienceLink } from "@/components/ui/ExperienceLink";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 import { useExperience } from "@/store/experience";
 import { openTextIndex, TEXT_INDEX_ID } from "@/lib/text-index";
 
@@ -32,7 +34,7 @@ function rememberLocale(locale: Locale): void {
  * the three languages, the way to the light site, and — when everything is in — the way in.
  */
 export function LoadingInterface({ ready, progress, activity, leaving, enterButton, onEnter }: Props) {
-  const { loading: words, index } = useDictionary();
+  const { loading: words, index, light } = useDictionary();
   const locale = useLocale();
   const percent = Math.round(progress * 100);
   const canEnter = ready || leaving;
@@ -76,6 +78,10 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
           >
             {index.open}
           </a>
+          {/* The whole studio without 3D, as an editorial page of its own. */}
+          <ExperienceLink to="light" href={LIGHT_PATH[locale]} className="hq-label hq-link inline-flex min-h-11 items-center" testId="open-light">
+            {light.name}
+          </ExperienceLink>
         </div>
       </header>
 
@@ -99,6 +105,10 @@ export function LoadingInterface({ ready, progress, activity, leaving, enterButt
               >
                 {index.open}
               </a>
+              {" · "}
+              <ExperienceLink to="light" href={LIGHT_PATH[locale]} className="text-signal underline underline-offset-4" testId="slow-light">
+                {light.name}
+              </ExperienceLink>
             </p>
           )}
           <p className="hq-label text-paper" data-testid="loading-state" data-ready={canEnter}>

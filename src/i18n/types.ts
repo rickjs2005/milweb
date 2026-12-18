@@ -8,6 +8,7 @@ import type { SentenceId } from "@/game/world/lobby/sentences";
 import type { BayId, FloorId } from "@/game/world/places";
 import type { ZoneId } from "@/game/world/zones";
 import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
+import type { LightSection } from "@/lib/experience-mode";
 
 /** What the controls guide explains. Zooming and the sound's key exist with a keyboard and a mouse only. */
 export type ControlId = "move" | "run" | "look" | "zoom" | "use" | "sound";
@@ -457,6 +458,48 @@ export interface Dictionary {
     /** The link that brings this page of text up over the scene, and the one that puts it away. */
     open: string;
     close: string;
+  };
+
+  /**
+   * The Light version (components/light): a clean portfolio page with no 3D, showing what the
+   * studio makes for clients. What it shows is the data's and the rest of this dictionary's;
+   * these are only the words of its own frame.
+   */
+  light: {
+    /** Its name: in its corner, and on every link that leads to it from the building. */
+    name: string;
+    /** Its title and description, for search engines and shared links. */
+    meta: { title: string; description: string };
+    /** The first link of the page, past the menu, straight to the content. */
+    skip: string;
+    /** The menu: its name for a screen reader, and the word on its button on a phone. */
+    menu: string;
+    /** Over the links to the other languages. */
+    languages: string;
+    /** The way to the building in 3D, and a line on what that is. */
+    immersive: string;
+    immersiveLine: string;
+    /** The parts of the page, in order, and each one's name in the address (#trabalhos). */
+    sections: Record<LightSection, string>;
+    anchors: Record<LightSection, string>;
+    /** Over the project the building features, the page's spotlight. */
+    featured: string;
+    /** The call in the corner (to WhatsApp), and the opening's second way on, to the work. */
+    talk: string;
+    seeWork: string;
+    /** Over the opening's headline: who the studio is. */
+    kicker: string;
+    /** The work made for clients, and the films made for them. */
+    work: { title: string; line: string };
+    films: { title: string; line: string };
+    /** A film's length: "1 min 02 s". */
+    duration: (seconds: number) => string;
+    /** For whoever cannot see a picture: a project on a computer and on a phone, a film's poster. */
+    desktop: (title: string) => string;
+    phone: (title: string) => string;
+    poster: (title: string) => string;
+    /** At the foot of the page. */
+    top: string;
   };
 
   /** The switch for the building's sound. */

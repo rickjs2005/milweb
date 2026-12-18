@@ -24,8 +24,25 @@ describe("once the site has an address", () => {
   it("lists the three versions in the sitemap, each naming the others, and points robots at it", async () => {
     const { default: sitemap } = await import("@/app/sitemap");
     const { default: robots } = await import("@/app/robots");
-    const entries = sitemap();
-    expect(entries.map((entry) => entry.url)).toEqual([`${ADDRESS}/`, `${ADDRESS}/en`, `${ADDRESS}/es`]);
+    const all = sitemap();
+    // Then the Light version's three, the same way (lib/experience-mode).
+    expect(all.map((entry) => entry.url)).toEqual([
+      `${ADDRESS}/`,
+      `${ADDRESS}/en`,
+      `${ADDRESS}/es`,
+      `${ADDRESS}/light`,
+      `${ADDRESS}/en/light`,
+      `${ADDRESS}/es/light`,
+    ]);
+    for (const entry of all.slice(3)) {
+      expect(entry.alternates?.languages).toEqual({
+        "pt-BR": `${ADDRESS}/light`,
+        en: `${ADDRESS}/en/light`,
+        es: `${ADDRESS}/es/light`,
+        "x-default": `${ADDRESS}/light`,
+      });
+    }
+    const entries = all.slice(0, 3);
     for (const entry of entries) {
       expect(entry.alternates?.languages).toEqual({
         "pt-BR": `${ADDRESS}/`,

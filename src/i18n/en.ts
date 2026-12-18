@@ -342,6 +342,39 @@ export const en: Dictionary = {
     open: "Text version",
     close: "Back to the building",
   },
+  light: {
+    name: "Light version",
+    meta: {
+      title: "MilWeb · websites and systems for your business, by Rick Januário",
+      description:
+        "Websites and systems that make your business sell: work made for clients, how it goes, what is delivered and how to reach Rick.",
+    },
+    skip: "Skip to content",
+    menu: "Menu",
+    languages: "Language",
+    immersive: "See the 3D headquarters",
+    immersiveLine: "MilWeb is also a 3D building to walk through, floor by floor.",
+    sections: { work: "Work", services: "Services", process: "Process", about: "About", contact: "Contact" },
+    anchors: { work: "work", services: "services", process: "process", about: "about", contact: "contact" },
+    featured: "Featured",
+    talk: "Talk to me",
+    seeWork: "See the work",
+    kicker: "MilWeb · Rick Januário",
+    work: {
+      title: "Made for clients",
+      line: "Websites for real clients and proposals made for businesses, as they look on a computer and on a phone.",
+    },
+    films: { title: "Films for clients", line: "Commercials and films of the sites, made alongside them." },
+    duration: (seconds) => {
+      const total = Math.round(seconds);
+      const minutes = Math.floor(total / 60);
+      return minutes ? `${minutes} min ${String(total % 60).padStart(2, "0")} s` : `${total} s`;
+    },
+    desktop: (title) => `${title} on a computer`,
+    phone: (title) => `${title} on a phone`,
+    poster: (title) => `Poster of the film ${title}`,
+    top: "Back to top",
+  },
   social: {
     networks: {
       github: { name: "GitHub", lead: "Explore my code.", line: "Projects, repositories and experiments.", action: "Open profile" },
