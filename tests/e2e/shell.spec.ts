@@ -14,7 +14,7 @@ test.describe("application shell", () => {
     await expect(fallback.getByTestId("fallback-open")).toContainText(/em texto/i);
     // Under the message, everything the building would have shown, as a page of text — once.
     const index = fallback.getByTestId("site-index");
-    await expect(index.getByRole("heading", { level: 1 })).toHaveText("Sede MilWeb");
+    await expect(index.getByRole("heading", { level: 1 })).toHaveText("Sede MilWeb: sites e sistemas de Rick Januário");
     await expect(index.getByRole("heading", { name: "Kavita Drones", exact: true })).toBeVisible();
     await expect(index.getByTestId("index-contact")).toContainText("WhatsApp");
     await expect(page.getByTestId("site-index")).toHaveCount(1);

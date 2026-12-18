@@ -1,8 +1,11 @@
+import { STACK } from "@/data/office";
 import { OFFICE, worksOf, type Work } from "@/data/portfolio";
+import { SERVICES, servicePath } from "@/data/services";
 import { SITE } from "@/data/site";
 import { SOCIAL } from "@/data/social";
 import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES, PREFIX, type Locale } from "@/i18n/config";
+import { SHARE_IMAGE } from "@/lib/share";
 
 /**
  * The studio, under the identifier the earlier site at this address gave it in its structured
@@ -41,6 +44,67 @@ export function workAddress(work: Work): string | null {
   return work.live ?? null;
 }
 
+/** Where this site's pages are, absolutely: its own address once it has one, else the studio's. */
+export const SITE_BASE = SITE.url ?? SITE.home;
+
+/**
+ * The studio as data, the same on every page: what it is (the light site's own words about it),
+ * what it offers (its service pages, src/data/services.ts), how to reach it, in which languages,
+ * and its country. Nothing that is not shown: no price, no rating, no street address (it works
+ * remotely and has none).
+ */
+export function studioNode(locale: Locale) {
+  const words = DICTIONARIES[locale];
+  return {
+    "@type": "ProfessionalService",
+    "@id": ORG_ID,
+    name: SITE.studio,
+    url: SITE.home,
+    description: OFFICE.about.body[locale],
+    ...(OFFICE.headline ? { slogan: OFFICE.headline[locale] } : {}),
+    logo: `${SITE_BASE}/icon.svg`,
+    image: `${SITE_BASE}${SHARE_IMAGE.url}`,
+    founder: { "@id": PERSON_ID },
+    email: OFFICE.email,
+    address: { "@type": "PostalAddress", addressCountry: "BR" },
+    knowsLanguage: LOCALES.map((code) => HTML_LANG[code]),
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "sales",
+      email: OFFICE.email,
+      ...(SOCIAL.whatsapp ? { url: SOCIAL.whatsapp } : {}),
+      availableLanguage: LOCALES.map((code) => HTML_LANG[code]),
+    },
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: words.light.sections.services,
+      itemListElement: SERVICES.map((service) => {
+        const url = `${SITE_BASE}${servicePath(service, locale)}`;
+        return { "@type": "Offer", itemOffered: { "@type": "Service", "@id": `${url}#service`, name: service.label[locale], url } };
+      }),
+    },
+    ...(SOCIAL.instagram ? { sameAs: [SOCIAL.instagram] } : {}),
+  };
+}
+
+/** Rick as data: his work, his profiles, and the tools he works with (his résumé's, then his projects'). */
+export function personNode(locale: Locale) {
+  const words = DICTIONARIES[locale];
+  const personal = [OFFICE.github, OFFICE.linkedin, SOCIAL.youtube].filter((url): url is string => Boolean(url));
+  return {
+    "@type": "Person",
+    "@id": PERSON_ID,
+    name: SITE.person,
+    alternateName: ALTERNATE_NAME,
+    jobTitle: OFFICE.role[locale],
+    description: `${OFFICE.role[locale]} · ${OFFICE.location[locale]} · ${words.index.founder}`,
+    email: `mailto:${OFFICE.email}`,
+    worksFor: { "@id": ORG_ID },
+    sameAs: personal,
+    knowsAbout: [...new Set([...STACK.map((tool) => tool.name), ...knownTechnologies()])],
+  };
+}
+
 /**
  * What the page is about, as data: the studio, the person, this site and this page, and the
  * pieces of the projects floor (the work a client hires him for; the sketch room's studies of
@@ -52,29 +116,9 @@ export function structuredData(locale: Locale): string {
   const words = DICTIONARIES[locale];
   const home = SITE.url ? `${SITE.url}${PREFIX[locale] || "/"}` : null;
   const websiteId = SITE.url ? `${SITE.url}/#website` : null;
-  const personal = [OFFICE.github, OFFICE.linkedin, SOCIAL.youtube].filter((url): url is string => Boolean(url));
 
-  const studio = {
-    "@type": "ProfessionalService",
-    "@id": ORG_ID,
-    name: SITE.studio,
-    url: SITE.home,
-    founder: { "@id": PERSON_ID },
-    ...(SOCIAL.instagram ? { sameAs: [SOCIAL.instagram] } : {}),
-  };
-
-  const person = {
-    "@type": "Person",
-    "@id": PERSON_ID,
-    name: SITE.person,
-    alternateName: ALTERNATE_NAME,
-    jobTitle: OFFICE.role[locale],
-    description: `${OFFICE.role[locale]} · ${OFFICE.location[locale]} · ${words.index.founder}`,
-    email: `mailto:${OFFICE.email}`,
-    worksFor: { "@id": ORG_ID },
-    sameAs: personal,
-    knowsAbout: knownTechnologies(),
-  };
+  const studio = studioNode(locale);
+  const person = personNode(locale);
 
   const website = websiteId
     ? {

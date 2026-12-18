@@ -451,6 +451,8 @@ export interface Dictionary {
     watch: string;
     /** The building's name, as the page's one heading. */
     name: string;
+    /** What the studio makes and whose it is, after the name in that heading. */
+    what: string;
     /** What Rick is to the studio. */
     founder: string;
     /** The questions asked before hiring, and his answers (the lounge's). */
@@ -476,6 +478,8 @@ export interface Dictionary {
     menu: string;
     /** Over the links to the other languages. */
     languages: string;
+    /** The way back to the building, at the top of the page and in the phone's menu. */
+    back: string;
     /** The way to the building in 3D, and a line on what that is. */
     immersive: string;
     immersiveLine: string;
@@ -492,6 +496,8 @@ export interface Dictionary {
     /** The work made for clients, and the films made for them. */
     work: { title: string; line: string };
     films: { title: string; line: string };
+    /** The service pages (components/light/ServicePage): their parts, the way to the work, and over their links. */
+    service: { benefits: string; faq: string; others: string; work: string; trail: string; all: string };
     /** A film's length: "1 min 02 s". */
     duration: (seconds: number) => string;
     /** For whoever cannot see a picture: a project on a computer and on a phone, a film's poster. */

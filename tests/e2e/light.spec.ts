@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { disableWebGL, trackErrors, waitForPhase } from "./helpers";
+import SERVICES from "../../src/data/services.json";
 
 /**
  * MILWEB / LIGHT (components/light): a clean portfolio of the work made for clients, with no 3D. It must open
@@ -72,7 +73,9 @@ test.describe("the Light version", () => {
   test("leads to the building and back, remembers the choice, and never loops", async ({ page }) => {
     await disableWebGL(page);
     await page.goto("/light");
-    await page.getByTestId("light-immersive").first().click();
+    // The way back is at the top, in sight without scrolling.
+    await expect(page.getByTestId("light-back")).toBeInViewport();
+    await page.getByTestId("light-back").click();
     await expect(page).toHaveURL(/\/$/);
     // Without WebGL the building's own fallback offers the Light version first.
     await waitForPhase(page, "unsupported");
@@ -86,7 +89,7 @@ test.describe("the Light version", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/light$/);
     // ...until they choose the building again, which then stays.
-    await page.getByTestId("light-immersive").first().click();
+    await page.getByTestId("light-back").click();
     await expect(page).toHaveURL(/\/$/);
     await waitForPhase(page, "unsupported");
     await expect(page).toHaveURL(/\/$/);
@@ -95,9 +98,35 @@ test.describe("the Light version", () => {
   test("the building's loading screen offers it, and the earlier site's addresses still redirect", async ({ page, request }) => {
     await page.goto("/en");
     await expect(page.getByTestId("open-light")).toHaveAttribute("href", "/en/light");
-    const old = await request.get("/en/services", { maxRedirects: 0 });
+    const old = await request.get("/en/about", { maxRedirects: 0 });
     expect(old.status()).toBe(308);
     expect(old.headers().location).toMatch(/\/en$/);
+    // The earlier site's page of services is the Light version now.
+    const services = await request.get("/en/services", { maxRedirects: 0 });
+    expect(services.status()).toBe(308);
+    expect(services.headers().location).toMatch(/\/en\/light$/);
+  });
+
+  test("the service pages answer at the earlier site's addresses, in each language, and say what they offer", async ({ page, request }) => {
+    const prefix = { pt: "", en: "/en", es: "/es" } as const;
+    for (const service of SERVICES) {
+      for (const locale of ["pt", "en", "es"] as const) {
+        const address = `${prefix[locale]}/${service.path[locale]}`;
+        const response = await request.get(address, { maxRedirects: 0 });
+        expect(response.status(), address).toBe(200);
+      }
+    }
+    const errors = trackErrors(page);
+    const first = SERVICES[0]!;
+    await page.goto(`/${first.path.pt}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(first.title.pt);
+    await expect(page.getByTestId("light-back")).toBeInViewport();
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${first.path.pt}$`));
+    // The Light page leads to each of them.
+    await page.goto("/light");
+    for (const service of SERVICES) await expect(page.getByTestId("light-services").locator(`a[href="/${service.path.pt}"]`)).toHaveCount(1);
+    expect(errors).toEqual([]);
   });
 
   test("fits a phone: a menu that folds, nothing wider than the screen @responsive", async ({ page }) => {
@@ -106,6 +135,7 @@ test.describe("the Light version", () => {
     const menu = page.locator("summary", { hasText: "Menú" });
     await expect(menu).toBeVisible();
     await menu.click();
+    await expect(page.getByTestId("light-back-menu")).toBeVisible();
     await expect(page.getByRole("link", { name: "Trabajos" }).last()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

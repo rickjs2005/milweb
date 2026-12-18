@@ -23,8 +23,9 @@ export const pt: Dictionary = {
     text: "A sede da MilWeb é um prédio 3D interativo e precisa de JavaScript para funcionar. Tudo o que ela mostra está nesta página, em texto.",
   },
   meta: {
-    title: "Sede MilWeb — o portfólio 3D de Rick Januário",
-    description: "Visite em 3D a sede da MilWeb, o estúdio de Rick Januário: projetos de sites e sistemas, vídeos que ele produziu, experimentos e um escritório para conversar.",
+    title: "Sede MilWeb em 3D: sites e sistemas de Rick Januário",
+    description:
+      "Sites, landing pages, lojas virtuais e sistemas sob medida, de Rick Januário. Visite a sede da MilWeb em 3D: projetos para clientes, vídeos e contato.",
   },
 
   brand: {
@@ -480,6 +481,7 @@ export const pt: Dictionary = {
     intro: "Esta página é um prédio em 3D para percorrer. Tudo o que ele mostra está também aqui, em texto, andar por andar.",
     watch: "Assistir ao vídeo",
     name: "Sede MilWeb",
+    what: "sites e sistemas de Rick Januário",
     founder: "Fundador da MilWeb",
     questions: "Perguntas antes de contratar",
     open: "Versão em texto",
@@ -495,6 +497,7 @@ export const pt: Dictionary = {
     skip: "Pular para o conteúdo",
     menu: "Menu",
     languages: "Idioma",
+    back: "Voltar à sede 3D",
     immersive: "Ver a sede em 3D",
     immersiveLine: "A MilWeb também é um prédio em 3D para percorrer, andar por andar.",
     sections: { work: "Trabalhos", services: "Serviços", process: "Processo", about: "Sobre", contact: "Contato" },
@@ -508,6 +511,7 @@ export const pt: Dictionary = {
       line: "Sites para clientes reais e propostas feitas para empresas, como aparecem no computador e no celular.",
     },
     films: { title: "Vídeos para clientes", line: "Comerciais e filmes dos sites, feitos junto com eles." },
+    service: { benefits: "O que você recebe", faq: "Perguntas frequentes", others: "Outros serviços", work: "Ver os trabalhos feitos para clientes", trail: "Caminho", all: "Cada serviço, em detalhe" },
     duration: (seconds) => {
       const total = Math.round(seconds);
       const minutes = Math.floor(total / 60);

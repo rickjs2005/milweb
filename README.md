@@ -339,8 +339,17 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   to it. The choice is remembered (`lib/experience-mode.ts`, `localStorage`
   `milweb.experience`): the home sends a visitor who chose Light straight there, and the Light
   version's link to the building writes "immersive" before it leaves, so there is no loop. The
-  earlier site's redirects of `/en/*` and `/es/*` leave `light` alone. In the sitemap and
-  `llms.txt`.
+  earlier site's redirects of `/en/*` and `/es/*` leave the site's own pages alone (`OWN_PAGES`
+  in `next.config.ts`). In the sitemap and `llms.txt`.
+- **Service pages** (`components/light/ServicePage.tsx`): the earlier site's five — criação de
+  sites, catálogo para WhatsApp, landing pages, loja virtual, sistemas sob medida — back at the
+  addresses it gave them in each language (`/criacao-de-sites`, `/en/website-development`,
+  `/es/desarrollo-web`…), in the Light version's frame. Their words are its own, copied by `npm
+  run content:services` into `src/data/services.json`. Each carries `Service`, `BreadcrumbList`
+  and `FAQPage` data with its questions word for word, and opens WhatsApp with its own message.
+  The earlier site's index of services (`/servicos`, `/en/services`, `/es/servicios`) leads to the
+  Light version. Every page links them (the Light page, the foot of every Light page, the text
+  version of the building), and the studio's data lists them as its offer catalogue.
 - **Search and answer engines**: the title names Rick; hreflang with `x-default`; `googlebot`
   allows large previews; JSON-LD is one graph (`structuredData.ts`): the studio under the light
   site's own `@id` (`https://milweb.com.br/#milweb`), Rick (`#rick-januario`, with the light

@@ -2,6 +2,8 @@ import { CLIPS, FILM_SECTIONS, FILMS, OFFICE, worksOf, type Work } from "@/data/
 import { SITE } from "@/data/site";
 import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
 import { SOCIAL } from "@/data/social";
+import { SERVICES, servicePath } from "@/data/services";
+import { LIGHT_PATH } from "@/lib/experience-mode";
 import { FLOORS } from "@/game/world/places";
 import { MusicCredit } from "@/components/interface/MusicCredit";
 import { DICTIONARIES } from "@/i18n";
@@ -67,13 +69,29 @@ export function SiteIndex({ locale }: { locale: Locale }) {
 
   return (
     <article className="mx-auto w-full max-w-3xl text-ash" data-testid="site-index">
-      <h1 className="font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl">{index.name}</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
+        {`${index.name}: ${index.what}`}
+      </h1>
       {/* Who, what and where, before anything else: the answer to "who is behind this?". */}
       <p className="mt-4 text-paper" data-testid="index-who">
         <strong className="font-semibold">{SITE.person}</strong> · {OFFICE.role[locale]} · {OFFICE.location[locale]} · {index.founder}
       </p>
       <p className="mt-4 text-lg leading-relaxed">{words.meta.description}</p>
       <p className="mt-3 leading-relaxed">{index.intro}</p>
+      {/* The same studio without the 3D, and each service on its own page. */}
+      <p className="mt-3 leading-relaxed" data-testid="index-light">
+        <a href={LIGHT_PATH[locale]} className="hq-link text-paper underline underline-offset-4">
+          {words.light.name}
+        </a>
+        {SERVICES.map((service) => (
+          <span key={service.slug}>
+            {" · "}
+            <a href={servicePath(service, locale)} className="hq-link underline underline-offset-4">
+              {service.label[locale]}
+            </a>
+          </span>
+        ))}
+      </p>
 
       <h2 className="hq-label mt-12 text-smoke">{index.title}</h2>
 
@@ -187,6 +205,17 @@ export function SiteIndex({ locale }: { locale: Locale }) {
                     </li>
                   ) : null,
                 )}
+              </ul>
+              <h4 className="hq-label mt-8 text-smoke">{words.light.sections.services}</h4>
+              <ul className="mt-2" data-testid="index-services">
+                {SERVICES.map((service) => (
+                  <li key={service.slug} className="border-b border-line py-4">
+                    <a href={servicePath(service, locale)} className="hq-link font-display font-semibold tracking-tight text-paper">
+                      {service.label[locale]}
+                    </a>
+                    <p className="mt-1 text-sm leading-relaxed">{service.metaDescription[locale]}</p>
+                  </li>
+                ))}
               </ul>
               <h4 className="hq-label mt-8 text-smoke">{contact.delivers}</h4>
               <ul className="mt-2">

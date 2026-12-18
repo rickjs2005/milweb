@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLIENT_FILMS, CLIENT_WORK, FEATURED_WORK, LightPage, lightMetadata, lightViewport } from "@/components/light/LightPage";
 import { OFFICE, worksOf } from "@/data/portfolio";
+import { SERVICES, servicePath } from "@/data/services";
 import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES } from "@/i18n/config";
 import {
@@ -123,11 +124,13 @@ describe("the Light version", () => {
   });
 
   it("imports nothing 3D, not even through what it uses", () => {
-    const { files, packages } = importsOf("src/components/light/LightPage.tsx");
-    const heavy = [...packages].filter((name) => /^(three|@react-three\/|gsap|@gsap\/|@dimforge\/|zustand)/.test(name));
-    expect(heavy).toEqual([]);
-    const game = [...files].filter((file) => file.includes(`${path.sep}game${path.sep}`) || file.includes(`${path.sep}store${path.sep}`));
-    expect(game).toEqual([]);
+    for (const entry of ["src/components/light/LightPage.tsx", "src/components/light/ServicePage.tsx"]) {
+      const { files, packages } = importsOf(entry);
+      const heavy = [...packages].filter((name) => /^(three|@react-three\/|gsap|@gsap\/|@dimforge\/|zustand)/.test(name));
+      expect(heavy).toEqual([]);
+      const game = [...files].filter((file) => file.includes(`${path.sep}game${path.sep}`) || file.includes(`${path.sep}store${path.sep}`));
+      expect(game).toEqual([]);
+    }
   });
 
   it("is paper, not night, down to the browser's own colours", () => {
@@ -197,7 +200,7 @@ describe("the choice between the two experiences", () => {
 });
 
 describe("the earlier site's redirects", () => {
-  it("still send its old pages home, but leave the Light version where it is", async () => {
+  it("still send its old pages home, but leave the Light version and the service pages where they are", async () => {
     // The matcher Next itself reads a redirect's source with (it ships without types).
     const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as {
       pathToRegexp: (source: string) => RegExp;
@@ -205,10 +208,56 @@ describe("the earlier site's redirects", () => {
     const rules = (await nextConfig.redirects?.()) ?? [];
     const destination = (url: string) => rules.find((rule) => pathToRegexp(rule.source).test(url))?.destination ?? null;
     for (const locale of LOCALES) expect(destination(LIGHT_PATH[locale])).toBeNull();
-    expect(destination("/en/services")).toBe("/en");
+    // The earlier site's index of services leads to the Light version's, in its language.
+    expect(destination("/en/services")).toBe("/en/light");
+    expect(destination("/servicos")).toBe("/light");
+    expect(destination("/es/servicios")).toBe("/es/light");
+    // Its service pages are back at their own addresses, in every language.
+    for (const service of SERVICES) for (const locale of LOCALES) expect(destination(servicePath(service, locale))).toBeNull();
+    expect(destination("/en/about")).toBe("/en");
     expect(destination("/es/contact/form")).toBe("/es");
     expect(destination("/en/lightning")).toBe("/en");
     expect(destination("/en/light/more")).toBe("/en");
-    expect(destination("/studio")).toBe("/");
+    expect(destination("/diagnostico")).toBe("/");
+  });
+
+  it("send the pages search engines still list to the nearest part of the Light version, in their language", async () => {
+    const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as {
+      pathToRegexp: (source: string) => RegExp;
+    };
+    const rules = (await nextConfig.redirects?.()) ?? [];
+    const rule = (url: string) => rules.find((candidate) => pathToRegexp(candidate.source).test(url));
+    const to = (locale: (typeof LOCALES)[number], section: (typeof LIGHT_SECTIONS)[number]) =>
+      `${LIGHT_PATH[locale]}#${DICTIONARIES[locale].light.anchors[section]}`;
+    const moved = [
+      ["/estudio", to("pt", "about")],
+      ["/perfil", to("pt", "about")],
+      ["/studio", to("pt", "about")],
+      ["/contato", to("pt", "contact")],
+      ["/contact", to("pt", "contact")],
+      ["/projetos", to("pt", "work")],
+      ["/services", LIGHT_PATH.pt],
+      ["/cv/rick-januario-senior-software-engineer-en.pdf", to("en", "about")],
+      ["/en/studio", to("en", "about")],
+      ["/en/contact", to("en", "contact")],
+      ["/en/work", to("en", "work")],
+      ["/es/estudio", to("es", "about")],
+      ["/es/contacto", to("es", "contact")],
+      ["/es/proyectos", to("es", "work")],
+    ] as const;
+    for (const [from, destination] of moved) {
+      expect(rule(from)?.destination, from).toBe(destination);
+      expect(rule(from)?.permanent, from).toBe(true);
+    }
+    // A project's own page waits for its own page back at the same address: a temporary redirect.
+    for (const [from, destination] of [
+      ["/projetos/kavita-drones", to("pt", "work")],
+      ["/work/terral", to("pt", "work")],
+      ["/en/work/terral", to("en", "work")],
+      ["/es/proyectos/terral", to("es", "work")],
+    ] as const) {
+      expect(rule(from)?.destination, from).toBe(destination);
+      expect(rule(from)?.permanent, from).toBe(false);
+    }
   });
 });

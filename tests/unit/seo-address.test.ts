@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { SERVICES, servicePath } from "@/data/services";
+import { LOCALES } from "@/i18n/config";
 
 /*
  * The day the site gets its address (NEXT_PUBLIC_SITE_URL), everything that needs one turns on
@@ -25,30 +27,32 @@ describe("once the site has an address", () => {
     const { default: sitemap } = await import("@/app/sitemap");
     const { default: robots } = await import("@/app/robots");
     const all = sitemap();
-    // Then the Light version's three, the same way (lib/experience-mode).
-    expect(all.map((entry) => entry.url)).toEqual([
-      `${ADDRESS}/`,
+    // The building, then the Light version, then each service page, three languages each.
+    expect(all).toHaveLength(3 + 3 + SERVICES.length * 3);
+    expect(all.slice(0, 6).map((entry) => entry.url)).toEqual([
+      ADDRESS,
       `${ADDRESS}/en`,
       `${ADDRESS}/es`,
       `${ADDRESS}/light`,
       `${ADDRESS}/en/light`,
       `${ADDRESS}/es/light`,
     ]);
-    for (const entry of all.slice(3)) {
-      expect(entry.alternates?.languages).toEqual({
-        "pt-BR": `${ADDRESS}/light`,
-        en: `${ADDRESS}/en/light`,
-        es: `${ADDRESS}/es/light`,
-        "x-default": `${ADDRESS}/light`,
-      });
+    expect(all.slice(3, 6).every((entry) => entry.alternates?.languages?.["x-default"] === `${ADDRESS}/light`)).toBe(true);
+    for (const service of SERVICES) {
+      const urls = LOCALES.map((locale) => `${ADDRESS}${servicePath(service, locale)}`);
+      for (const url of urls) {
+        const entry = all.find((item) => item.url === url);
+        expect(entry, url).toBeDefined();
+        expect(entry!.alternates?.languages).toEqual({ "pt-BR": urls[0], en: urls[1], es: urls[2], "x-default": urls[0] });
+      }
     }
     const entries = all.slice(0, 3);
     for (const entry of entries) {
       expect(entry.alternates?.languages).toEqual({
-        "pt-BR": `${ADDRESS}/`,
+        "pt-BR": ADDRESS,
         en: `${ADDRESS}/en`,
         es: `${ADDRESS}/es`,
-        "x-default": `${ADDRESS}/`,
+        "x-default": ADDRESS,
       });
       // A date only where there is a real change to date: none is invented.
       expect(entry.lastModified).toBeUndefined();

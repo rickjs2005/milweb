@@ -21,9 +21,9 @@ const LONGEST_TASK = PROD ? 150 : 165;
 test.describe("what the server sends", () => {
   test("a page before it is a scene: the whole building is in the HTML, in each language", async ({ request }) => {
     const pages = [
-      ["/", "O que há no prédio", "Sede MilWeb"],
-      ["/en", "What is in the building", "MilWeb Headquarters"],
-      ["/es", "Qué hay en el edificio", "Sede MilWeb"],
+      ["/", "O que há no prédio", "Sede MilWeb: sites e sistemas de Rick Januário"],
+      ["/en", "What is in the building", "MilWeb Headquarters: websites and systems by Rick Januário"],
+      ["/es", "Qué hay en el edificio", "Sede MilWeb: sitios y sistemas de Rick Januário"],
     ] as const;
     for (const [path, title, name] of pages) {
       const response = await request.get(path);
@@ -52,7 +52,7 @@ test.describe("what the server sends", () => {
     await page.goto("/");
     await waitForPhase(page, "ready");
     const index = page.locator(".hq-index");
-    await expect(index.getByRole("heading", { level: 1 })).toHaveText("Sede MilWeb");
+    await expect(index.getByRole("heading", { level: 1 })).toHaveText("Sede MilWeb: sites e sistemas de Rick Januário");
     // Read, not seen: a pixel, clipped.
     expect((await index.boundingBox())!.width).toBeLessThanOrEqual(1);
     // A link that has the focus is never invisible: the page comes up over the scene.

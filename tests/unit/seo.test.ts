@@ -129,7 +129,8 @@ describe("the building as a page of text", () => {
         .replaceAll("&amp;", "&");
       const words = DICTIONARIES[locale];
       expect(html.match(/<h1/g)).toHaveLength(1);
-      expect(html).toContain(`>${words.index.name}</h1>`);
+      // The studio's name, then what it makes and whose it is.
+      expect(html).toContain(`>${words.index.name}: ${words.index.what}</h1>`);
       // Who, what and where, first.
       expect(html).toContain(OFFICE.role[locale]);
       expect(html).toContain(words.index.founder);

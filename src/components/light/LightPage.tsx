@@ -1,13 +1,18 @@
 import Image from "next/image";
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { ExperienceLink } from "@/components/ui/ExperienceLink";
+import { LightChrome } from "./LightChrome";
+import { CLIENT_FILMS, CLIENT_WORK, FEATURED_WORK } from "./work";
+import { lightStructuredData } from "./structured";
+import { BUTTON, LABEL, QUIET_LINK, two } from "./style";
 import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
-import { CLIPS, OFFICE, worksOf, type Clip, type Work } from "@/data/portfolio";
+import { CLIPS, OFFICE, type Work } from "@/data/portfolio";
+import { SERVICES, servicePath } from "@/data/services";
 import { SITE } from "@/data/site";
 import { SOCIAL } from "@/data/social";
 import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES, type Locale } from "@/i18n/config";
-import { IMMERSIVE_PATH, LIGHT_PATH, LIGHT_SECTIONS, type LightSection } from "@/lib/experience-mode";
+import { IMMERSIVE_PATH, LIGHT_PATH, type LightSection } from "@/lib/experience-mode";
 import { OG_LOCALE, SHARE_IMAGE } from "@/lib/share";
 
 /**
@@ -22,38 +27,10 @@ import { OG_LOCALE, SHARE_IMAGE } from "@/lib/share";
  * the building's night, with the signal orange kept for what is to be pressed.
  */
 
-/**
- * Work made for a client, as the data says it: a client (named or not), or a status that calls
- * it a commercial proposal, a pre-sale demo or a client won from a demo. The light site writes
- * these statuses in Portuguese first, so that is the one read.
- */
-const FOR_CLIENTS = /proposta comercial|pré-venda|cliente/i;
-export const isForClients = (work: Work) => work.client !== null || FOR_CLIENTS.test(work.status?.pt ?? "");
-
-/** The projects made for clients, in the order the projects floor hangs them. */
-export const CLIENT_WORK: readonly Work[] = worksOf("projects").filter(isForClients);
-
-/** The project the building itself features (it hangs in front of the lifts): the page's spotlight. */
-export const FEATURED_WORK: Work | null = worksOf("projects").find((work) => work.featured) ?? null;
-
-/** The films made with those projects (each work names its own), in the programme's order. */
-export const CLIENT_FILMS: readonly Clip[] = CLIPS.filter((clip) => CLIENT_WORK.some((work) => work.films.includes(clip.slug)));
+export { CLIENT_FILMS, CLIENT_WORK, FEATURED_WORK, isForClients } from "./work";
 
 /** The project the opening shows on its computer and phone: the one whose demo won the client. */
 const OPENING = CLIENT_WORK.find((work) => work.slug === "mabrouk-zanzibar") ?? CLIENT_WORK[0];
-
-/** The page's paper, a little lighter than the building's ivory so that the screenshots stand out. */
-const PAPER = "#f6f3ee";
-
-const two = (value: number) => String(value).padStart(2, "0");
-
-/** A label over a heading: mono, small, wide. */
-const LABEL = "font-mono text-[0.6875rem] uppercase tracking-[0.2em]";
-/** The call to action: ink that turns signal on intent. */
-const BUTTON =
-  "inline-flex min-h-12 items-center gap-3 bg-[#100f0e] px-6 text-sm font-semibold text-[#f6f3ee] transition-colors duration-300 hover:bg-[#ff4f00] focus-visible:bg-[#ff4f00]";
-const QUIET_LINK =
-  "inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#100f0e] underline decoration-[#100f0e]/25 underline-offset-[6px] transition-colors hover:decoration-[#ff4f00]";
 
 /** A site as two screens: the computer's, framed, and the phone's over its corner. */
 function Screens({ work, desktopAlt, phoneAlt, eager = false }: { work: Work; desktopAlt: string; phoneAlt: string; eager?: boolean }) {
@@ -96,37 +73,8 @@ export function LightPage({ locale }: { locale: Locale }) {
   const id = (section: LightSection) => light.anchors[section];
   const whatsapp = SOCIAL.whatsapp ? `${SOCIAL.whatsapp}?text=${encodeURIComponent(contact.message(""))}` : null;
   const [featured, ...rest] = CLIENT_WORK;
-  const featuredFilm = FEATURED_WORK ? CLIPS.find((clip) => FEATURED_WORK.films.includes(clip.slug)) : undefined;
-
-  const languages = (
-    <ul className="flex items-center gap-3" aria-label={light.languages}>
-      {LOCALES.map((code) => (
-        <li key={code}>
-          <a
-            href={LIGHT_PATH[code]}
-            hrefLang={HTML_LANG[code]}
-            lang={HTML_LANG[code]}
-            aria-current={code === locale ? "page" : undefined}
-            className={`${LABEL} inline-flex min-h-11 items-center border-b ${code === locale ? "border-[#ff4f00] text-[#100f0e]" : "border-transparent text-[#100f0e]/50 hover:text-[#100f0e]"}`}
-          >
-            {code}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-
-  const menu = (
-    <ul className="flex flex-col gap-1 lg:flex-row lg:gap-7">
-      {LIGHT_SECTIONS.map((section) => (
-        <li key={section}>
-          <a href={`#${id(section)}`} className="inline-flex min-h-11 items-center text-sm font-medium text-[#100f0e]/70 transition-colors hover:text-[#100f0e]">
-            {light.sections[section]}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
+  const spotlight = FEATURED_WORK;
+  const featuredFilm = spotlight ? CLIPS.find((clip) => spotlight.films.includes(clip.slug)) : undefined;
 
   const toBuilding = (className: string) => (
     <ExperienceLink to="immersive" href={IMMERSIVE_PATH[locale]} className={className} testId="light-immersive">
@@ -167,54 +115,8 @@ export function LightPage({ locale }: { locale: Locale }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f3ee] text-[#100f0e]" data-testid="light-page">
-      {/* The page is paper from edge to edge, scrolled past the end included. */}
-      <style>{`html{background:${PAPER};color-scheme:light}`}</style>
-      <a
-        href="#conteudo"
-        className="sr-only bg-[#100f0e] px-4 py-3 text-sm font-semibold text-[#f6f3ee] focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
-      >
-        {light.skip}
-      </a>
-
-      <header className="sticky top-0 z-40 border-b border-[#100f0e]/10 bg-[#f6f3ee]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-5 sm:px-8">
-          <a href="#topo" className="hq-wordmark text-[1.15rem] text-[#100f0e]" aria-label={`${SITE.studio} · ${light.name}`}>
-            MilWeb
-          </a>
-          <nav aria-label={light.menu} className="hidden lg:block">
-            {menu}
-          </nav>
-          <div className="hidden items-center gap-6 lg:flex">
-            {languages}
-            {whatsapp && (
-              <a href={whatsapp} className={`${BUTTON} min-h-10 px-5`}>
-                {light.talk}
-              </a>
-            )}
-          </div>
-          {/* On a phone the menu folds into one button; it needs no script to open. */}
-          <details className="group relative lg:hidden">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              {light.menu}
-              <span aria-hidden="true" className="text-[#ff4f00] transition-transform group-open:rotate-45">
-                +
-              </span>
-            </summary>
-            <div className="absolute right-0 mt-3 w-[min(18rem,calc(100vw-2.5rem))] border border-[#100f0e]/10 bg-white p-5 shadow-[0_20px_40px_-20px_rgb(16_15_14/0.35)]">
-              <nav aria-label={light.menu}>{menu}</nav>
-              <div className="mt-3 border-t border-[#100f0e]/10 pt-2">{languages}</div>
-              {whatsapp && (
-                <a href={whatsapp} className={`${BUTTON} mt-3 w-full justify-center`}>
-                  {light.talk}
-                </a>
-              )}
-            </div>
-          </details>
-        </div>
-      </header>
-
-      <main id="conteudo" tabIndex={-1} className="outline-none">
+    <LightChrome locale={locale} alternates={LIGHT_PATH} onLight>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: lightStructuredData(locale) }} />
         {/* The opening: what the studio does for a business, and one of the sites that won a client. */}
         <section
           id="topo"
@@ -353,6 +255,25 @@ export function LightPage({ locale }: { locale: Locale }) {
               </li>
             ))}
           </ul>
+          {/* Each service on its own page: what it is, what comes with it, its questions. */}
+          <div className="mt-14" data-testid="light-services">
+            <p className={`${LABEL} text-[#100f0e]/50`}>{light.service.all}</p>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {SERVICES.map((service) => (
+                <li key={service.slug}>
+                  <a
+                    href={servicePath(service, locale)}
+                    className="group flex h-full min-h-24 flex-col justify-between border border-[#100f0e]/12 bg-white p-5 transition-colors hover:border-[#100f0e]"
+                  >
+                    <span className="font-semibold leading-snug">{service.label[locale]}</span>
+                    <span aria-hidden="true" className="mt-4 text-[#c23b00] transition-transform group-hover:translate-x-1 motion-reduce:transition-none">
+                      →
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* How a project goes. */}
@@ -463,35 +384,11 @@ export function LightPage({ locale }: { locale: Locale }) {
             </ul>
           </div>
         </section>
-      </main>
-
-      <footer className="border-t border-[#100f0e]/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="flex items-baseline gap-3">
-            <span className="hq-wordmark text-base">MilWeb</span>
-            <span className={`${LABEL} text-[#100f0e]/50`}>{light.name}</span>
-          </p>
-          <div className="flex flex-wrap items-center gap-x-7 gap-y-1">
-            {languages}
-            {toBuilding(`${LABEL} inline-flex min-h-11 items-center text-[#100f0e]/70 hover:text-[#100f0e]`)}
-            <a href="#topo" className={`${LABEL} inline-flex min-h-11 items-center text-[#100f0e]/70 hover:text-[#100f0e]`}>
-              {light.top} ↑
-            </a>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </LightChrome>
   );
 }
 
-/** The Light version is paper, not night: the browser's own chrome follows it. */
-export const lightViewport: Viewport = {
-  themeColor: PAPER,
-  colorScheme: "light",
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-};
+export { lightViewport } from "./style";
 
 /** Title, description and the links between the three Light pages. */
 export function lightMetadata(locale: Locale): Metadata {

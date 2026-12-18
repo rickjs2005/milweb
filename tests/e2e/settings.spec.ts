@@ -54,19 +54,22 @@ test.describe("graphics quality", () => {
 });
 
 test.describe("the earlier site's addresses", () => {
-  test("land at the building's door, in their own language", async ({ request }) => {
+  test("land on their nearest page, in their own language", async ({ request }) => {
     const moved = [
-      ["/work/terral", "/"],
-      ["/criacao-de-sites", "/"],
-      ["/contact", "/"],
-      ["/pt/work/terral", "/"],
-      ["/en/work/terral", "/en"],
-      ["/es/services", "/es"],
+      ["/estudio", "/light#sobre", 308],
+      ["/contact", "/light#contato", 308],
+      ["/cv/rick-januario-senior-software-engineer-en.pdf", "/en/light#about", 308],
+      ["/work/terral", "/light#trabalhos", 307],
+      ["/en/work/terral", "/en/light#work", 307],
+      ["/pt/work/terral", "/", 308],
+      ["/diagnostico", "/", 308],
+      ["/es/services", "/es", 308],
     ] as const;
-    for (const [from, to] of moved) {
+    for (const [from, to, status] of moved) {
       const response = await request.get(from, { maxRedirects: 0 });
-      expect(response.status(), from).toBe(308);
-      expect(new URL(response.headers().location!, "http://x").pathname, from).toBe(to);
+      expect(response.status(), from).toBe(status);
+      const location = new URL(response.headers().location!, "http://x");
+      expect(location.pathname + location.hash, from).toBe(to);
     }
     // The building's own pages are not moved.
     for (const path of ["/", "/en", "/es", "/llms.txt"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import SERVICES from "./src/data/services.json";
 
 /*
  * The content security policy, for now only reported (the browser says what it would have
@@ -25,25 +26,50 @@ const CONTENT_SECURITY_POLICY = [
 
 /**
  * The pages of the earlier site at milweb.com.br, which this building replaced on 4 Dec 2026 (Rick:
- * "yes", to the headquarters taking the address). What they said — services, cases, contact, the
- * lab — is inside the building now, so an old link or a search result lands at its door, in its
- * own language, instead of on a 404. Portuguese was at the root there too; English and Spanish
- * had the same prefixes, so `/en` and `/es` themselves stay what they are.
+ * "yes", to the headquarters taking the address). Search engines still list them, so an old link or
+ * a search result lands on the nearest part of the Light version, in its own language: the studio
+ * and profile pages on "about", the contact page on "contact", the projects on "work" — and the
+ * résumé, which was in English, on the English "about". Portuguese was at the root there too, under
+ * its own words (`/estudio`, `/projetos`…) and the inner names the site also answered to (`/studio`,
+ * `/work`…). The anchors are the Light version's own (`light.anchors` in each dictionary; a unit
+ * test holds them together).
  */
-const EARLIER_PAGES = [
-  "catalogo-whatsapp",
-  "contact",
-  "criacao-de-sites",
-  "diagnostico",
-  "lab",
-  "landing-pages",
-  "loja-virtual",
-  "profile",
-  "services",
-  "sistemas-sob-medida",
-  "studio",
-  "work",
+const EARLIER_TO_LIGHT = [
+  { from: ["/estudio", "/perfil", "/studio", "/profile"], to: "/light#sobre" },
+  { from: ["/contato", "/contact"], to: "/light#contato" },
+  { from: ["/projetos", "/work"], to: "/light#trabalhos" },
+  { from: ["/services"], to: "/light" },
+  { from: ["/cv"], to: "/en/light#about" },
+  { from: ["/en/studio", "/en/profile"], to: "/en/light#about" },
+  { from: ["/en/contact"], to: "/en/light#contact" },
+  { from: ["/en/work"], to: "/en/light#work" },
+  { from: ["/es/estudio", "/es/perfil"], to: "/es/light#sobre" },
+  { from: ["/es/contacto"], to: "/es/light#contacto" },
+  { from: ["/es/proyectos"], to: "/es/light#trabajos" },
 ];
+
+/**
+ * Each earlier project's own page goes to the Light version's work for now, and only for now (a
+ * temporary redirect, so neither browsers nor search engines hold on to it): every project is to
+ * have its page back at this same address.
+ */
+const EARLIER_PROJECTS = [
+  { from: ["/projetos", "/work"], to: "/light#trabalhos" },
+  { from: ["/en/work"], to: "/en/light#work" },
+  { from: ["/es/proyectos"], to: "/es/light#trabajos" },
+];
+
+/** The earlier site's pages with nothing like them here: the building's door, in Portuguese. */
+const EARLIER_PAGES = ["diagnostico", "lab"];
+
+/**
+ * The pages under /en and /es that are this site's own, by the last part of their address: the
+ * Light version, and the service pages back at the addresses the earlier site gave them.
+ */
+const OWN_PAGES = {
+  en: ["light", ...SERVICES.map((service) => service.path.en)],
+  es: ["light", ...SERVICES.map((service) => service.path.es)],
+};
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -102,12 +128,19 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // The earlier site's own page of services (its address in each language) is the Light version now.
+      { source: "/servicos", destination: "/light", permanent: true },
+      { source: "/en/services", destination: "/en/light", permanent: true },
+      { source: "/es/servicios", destination: "/es/light", permanent: true },
+      // A project's own page first (its list, below, would take it otherwise), then each page with its nearest part.
+      ...EARLIER_PROJECTS.flatMap(({ from, to }) => from.map((page) => ({ source: `${page}/:project/:rest*`, destination: to, permanent: false }))),
+      ...EARLIER_TO_LIGHT.flatMap(({ from, to }) => from.map((page) => ({ source: `${page}/:rest*`, destination: to, permanent: true }))),
       ...EARLIER_PAGES.map((page) => ({ source: `/${page}/:rest*`, destination: "/", permanent: true })),
       { source: "/pt/:rest*", destination: "/", permanent: true },
-      // Every other page under /en and /es was the earlier site's: all but the Light version
-      // (lib/experience-mode), which is this site's own.
-      { source: "/en/:rest((?!light$).+)", destination: "/en", permanent: true },
-      { source: "/es/:rest((?!light$).+)", destination: "/es", permanent: true },
+      // Every other page under /en and /es was the earlier site's: all but this site's own (the
+      // Light version and the service pages, OWN_PAGES).
+      { source: `/en/:rest((?!(?:${OWN_PAGES.en.join("|")})$).+)`, destination: "/en", permanent: true },
+      { source: `/es/:rest((?!(?:${OWN_PAGES.es.join("|")})$).+)`, destination: "/es", permanent: true },
     ];
   },
 };

@@ -6,6 +6,7 @@ import { SOCIAL } from "@/data/social";
 import { DICTIONARIES } from "@/i18n";
 import { DEFAULT_LOCALE, PREFIX } from "@/i18n/config";
 import { LIGHT_PATH } from "@/lib/experience-mode";
+import { SERVICES, servicePath } from "@/data/services";
 
 /** An address of this site: absolute once the site has one, else as the page links it. */
 const here = (path: string) => (SITE.url ? `${SITE.url}${path}` : path);
@@ -22,8 +23,8 @@ const line = (text: string) => text.replace(/\s+/g, " ").trim();
  * floor with where each one is seen. For a language model that reads the site on somebody's
  * behalf, without running the scene.
  *
- * It says nothing the page does not: every sentence is the interface's own or the light site's
- * (portfolio.json), in the language of the root, Portuguese. Studies of other people's brands
+ * It says nothing the pages do not: every sentence is the interface's own or the light site's
+ * (portfolio.json, services.json), starting with the services and their pages, in the language of the root, Portuguese. Studies of other people's brands
  * and the films come under "Optional", as the proposal names what may be skipped.
  */
 export function llmsText(): string {
@@ -44,6 +45,11 @@ export function llmsText(): string {
     `${words.light.name}: [Português](${here(LIGHT_PATH.pt)}) · [English](${here(LIGHT_PATH.en)}) · [Español](${here(LIGHT_PATH.es)}).`,
     "",
   );
+
+  // What the studio is hired for, each with its own page: the first thing an answer engine needs.
+  out.push(`## ${words.light.sections.services}`, "");
+  for (const service of SERVICES) out.push(`- [${label(service.label[locale])}](${here(servicePath(service, locale))}): ${line(service.metaDescription[locale])}`);
+  out.push("");
 
   out.push(`## ${floors.office.name}`, "");
   out.push(`- [${contact.whatsapp}](https://wa.me/${OFFICE.whatsapp})`);
