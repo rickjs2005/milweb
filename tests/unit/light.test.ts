@@ -205,7 +205,8 @@ describe("the earlier site's redirects", () => {
     const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as {
       pathToRegexp: (source: string) => RegExp;
     };
-    const rules = (await nextConfig.redirects?.()) ?? [];
+    // Requests on the site's own address: the rules for its other names (by host) don't apply.
+    const rules = ((await nextConfig.redirects?.()) ?? []).filter((candidate) => !candidate.has);
     const destination = (url: string) => rules.find((rule) => pathToRegexp(rule.source).test(url))?.destination ?? null;
     for (const locale of LOCALES) expect(destination(LIGHT_PATH[locale])).toBeNull();
     // The earlier site's index of services leads to the Light version's, in its language.
@@ -221,11 +222,27 @@ describe("the earlier site's redirects", () => {
     expect(destination("/diagnostico")).toBe("/");
   });
 
+  it("send the site's other names (www, Vercel's own) to its one address, before anything else, keeping the path", async () => {
+    const rules = (await nextConfig.redirects?.()) ?? [];
+    const byHost = rules.filter((rule) => rule.has?.some((condition) => condition.type === "host"));
+    expect(byHost.map((rule) => rule.has?.[0]?.value).sort()).toEqual(["milweb.vercel.app", "www.milweb.com.br"]);
+    for (const rule of byHost) {
+      expect(rule.source).toBe("/:path*");
+      expect(rule.destination).toBe("https://milweb.com.br/:path*");
+      expect(rule.permanent).toBe(true);
+    }
+    // They come first, so an old address on another name goes to the site's own name, then where it leads there.
+    expect(rules.slice(0, byHost.length)).toEqual(byHost);
+    // The site's own address is never one of them: no rule can loop.
+    expect(byHost.some((rule) => rule.has?.some((condition) => condition.value === "milweb.com.br"))).toBe(false);
+  });
+
   it("send the pages search engines still list to the nearest part of the Light version, in their language", async () => {
     const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as {
       pathToRegexp: (source: string) => RegExp;
     };
-    const rules = (await nextConfig.redirects?.()) ?? [];
+    // Requests on the site's own address: the rules for its other names (by host) don't apply.
+    const rules = ((await nextConfig.redirects?.()) ?? []).filter((candidate) => !candidate.has);
     const rule = (url: string) => rules.find((candidate) => pathToRegexp(candidate.source).test(url));
     const to = (locale: (typeof LOCALES)[number], section: (typeof LIGHT_SECTIONS)[number]) =>
       `${LIGHT_PATH[locale]}#${DICTIONARIES[locale].light.anchors[section]}`;

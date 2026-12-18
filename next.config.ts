@@ -59,6 +59,16 @@ const EARLIER_PROJECTS = [
   { from: ["/es/proyectos"], to: "/es/light#trabajos" },
 ];
 
+/**
+ * The site's one address, which every page names as its own (the canonical, the sitemap), and the
+ * other names the project also answers to: the www one and Vercel's own. Each of those served the
+ * whole site as a copy (a search engine had listed www.milweb.com.br/light), so each hands the same
+ * path and query on to the one address. The deployments' generated addresses are behind Vercel's
+ * login, and the local servers answer to neither name.
+ */
+const SITE_ADDRESS = "https://milweb.com.br";
+const OTHER_HOSTS = ["www.milweb.com.br", "milweb.vercel.app"];
+
 /** The earlier site's pages with nothing like them here: the building's door, in Portuguese. */
 const EARLIER_PAGES = ["diagnostico", "lab"];
 
@@ -128,6 +138,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // First of all: any other name of the site leads to its one address, with the same path.
+      ...OTHER_HOSTS.map((host) => ({
+        source: "/:path*",
+        has: [{ type: "host" as const, value: host }],
+        destination: `${SITE_ADDRESS}/:path*`,
+        permanent: true,
+      })),
       // The earlier site's own page of services (its address in each language) is the Light version now.
       { source: "/servicos", destination: "/light", permanent: true },
       { source: "/en/services", destination: "/en/light", permanent: true },
