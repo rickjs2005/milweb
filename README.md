@@ -116,10 +116,14 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   front of the headquarters, with lit windows, street lamps and traffic. It is scenery, and it
   is fictional: no address is claimed.
 - **The lobby**: one tall room behind the glass. Straight ahead the desk, in front of a panel
-  of dark stone with the monogram; behind it the receptionist, Samili, whoever walks in. She
-  looks at the visitor from the moment they come through the doors, waves once when they are
-  near enough to be spoken to, says hello — by the name they gave, if they gave one — and at
-  the desk says what is on each floor. At the end of the desk nearer the lifts lies a
+  of dark stone with the monogram; behind it the receptionist, Stephany Bernardi, whoever walks
+  in. She looks at the visitor from the moment they come through the doors, waves once when they
+  are near enough to be spoken to, says hello — by the name they gave, if they gave one — and
+  asks whether they want to see the building or are in a hurry. The two answers come with her
+  hello (a click, a tap, or the keys 1 and 2) and again at the desk; nothing waits for them.
+  Seeing the building, she says what is on each floor and who receives there; in a hurry, she
+  says in a few lines how Rick works — his own words, the ones he answers with in the office's
+  lounge — and gives WhatsApp, e-mail, Instagram and LinkedIn, for the visitor to choose. At the end of the desk nearer the lifts lies a
   telephone, which is a telephone and nothing more. On the left the memorial: a slab with a
   sentence about learning to program, its original and its source. On the right the lifts, in
   a band of dark stone as tall as the memorial: the two dark masses face each other at one
@@ -737,7 +741,8 @@ but it is box modelling: no bevels, furniture as slabs and blocks, trees as face
 ## Characters
 
 The visitor is one of two people: **Rafa** and **Nina** (`src/data/characters.ts`). Behind the
-reception desk there is always a third, who is nobody the visitor can be: **Samili**. And in
+reception desk there is always a third, who is nobody the visitor can be: **Stephany Bernardi**
+(Samili until 18 Dec 2026). And in
 the office, behind his desk, a fourth: the figure that stands for **Rick**. All four
 are ready-made low-poly models by [Quaternius](https://quaternius.com), from the Ultimate
 Modular Men and Ultimate Modular Women packs — public domain (CC0 1.0). They share one skeleton
@@ -745,7 +750,7 @@ and one list of clips. The sources are kept unmodified in `tools/characters/sour
 a note on where it came from.
 
 They are library characters, not characters designed for MilWeb. What is MilWeb's is how they
-are dressed: the packer recolours their clothes to the palette — and Samili's dress to the
+are dressed: the packer recolours their clothes to the palette — and the receptionist's dress to the
 site's paper, with the one colour as a belt, so that she stands out against the dark stone.
 
 Rick's figure is the one thing the packer assembles. The packs are modular — every man hangs on
@@ -956,7 +961,7 @@ in `src/game/characters/contract.ts`.
 | --- | --- | --- |
 | `casual-man` (Rafa, 1.78 m) | 5,776 | 222 KB |
 | `casual-woman` (Nina, 1.68 m) | 6,424 | 230 KB |
-| `dress-woman` (Samili, 1.66 m) | 6,108 | 222 KB |
+| `dress-woman` (Stephany Bernardi, 1.66 m) | 6,108 | 222 KB |
 | `tee-man` (Rick's figure, 1.76 m; fetched with the office) | 5,980 | 225 KB |
 
 ## How the player works

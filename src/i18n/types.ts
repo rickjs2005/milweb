@@ -243,10 +243,21 @@ export interface Dictionary {
     title: string;
     /** At the desk: the first thing the receptionist says. */
     greeting: (name: string, visitor: string) => string;
-    /** From across the lobby, as she waves: one short line. */
+    /** From across the lobby, as she waves: her hello and her question. */
     hello: (name: string, visitor: string) => string;
     directory: string;
     way: string;
+    /** Her question, at the desk: does the visitor want to see the building, or is it quick? */
+    ask: string;
+    /** The two answers to it. */
+    tour: string;
+    hurry: string;
+    /** In a hurry: what she says before Rick's own words on how he works. */
+    hurryLead: string;
+    /** The headings over his words. */
+    topics: { process: string; time: string; budget: string; support: string };
+    /** Over the ways to talk to him. */
+    channels: string;
   };
 
   /** The panel of a piece of work. */

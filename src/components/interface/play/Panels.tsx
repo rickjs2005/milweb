@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { GUIDES, isGuideFloor, RECEPTIONIST } from "@/data/characters";
 import { CASE_LABELS, isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import { pieceBySlug, TECH, techByName, techId } from "@/data/tech";
@@ -9,7 +10,7 @@ import { isSentenceId } from "@/game/world/lobby/sentences";
 import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { SITE } from "@/data/site";
-import { useInteraction } from "@/store/interaction";
+import { type DeskAnswer, useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 import { CinemaPanel } from "./CinemaPanel";
@@ -574,41 +575,154 @@ function QuotePanel() {
   );
 }
 
+/**
+ * The desk. The receptionist asks first: does the visitor want to see the building, or are they
+ * in a hurry? (Rick, 18 Dec 2026.) Seeing the building, she says what is on each floor and who
+ * receives there; in a hurry, she says in a few lines how Rick works — his own words, the ones he
+ * answers with in the office's lounge — and where to talk to him, for the visitor to choose. The
+ * answer may have been given from her hello already (`desk`); either way the other one is a click
+ * away.
+ */
 function ReceptionPanel() {
   const { reception, floors, lift, brand, guides } = useDictionary();
   const visitor = useSettings((state) => state.visitorName).trim();
+  const given = useInteraction((state) => state.desk);
+  const [answer, setAnswer] = useState<DeskAnswer | null>(given);
+  const body = useRef<HTMLDivElement>(null);
+  // Answered here, in the panel: the part it opens has the focus, as the question had.
+  const answeredHere = useRef(false);
+  useEffect(() => {
+    if (!answeredHere.current) return;
+    body.current?.querySelector<HTMLElement>("[data-desk-focus]")?.focus({ preventScroll: true });
+  }, [answer]);
+  const choose = (next: DeskAnswer) => {
+    answeredHere.current = true;
+    setAnswer(next);
+  };
 
   return (
     <PanelShell label={`${brand.place} · ${reception.title}`} title={RECEPTIONIST.name} testId="reception-panel">
-      <p className="text-base leading-relaxed text-paper" data-testid="reception-greeting">
-        {reception.greeting(RECEPTIONIST.name, visitor)}
-      </p>
-      <p className="mt-4 text-sm leading-relaxed text-ash">{reception.way}</p>
+      <div ref={body} data-answer={answer ?? "ask"} data-testid="reception-body">
+        <p className="text-base leading-relaxed text-paper" data-testid="reception-greeting">
+          {reception.greeting(RECEPTIONIST.name, visitor)}
+        </p>
 
-      <h3 className="hq-label mt-8 text-smoke">{reception.directory}</h3>
-      <ol className="mt-4 border-t border-line">
-        {[...FLOORS].reverse().map((floor) => (
-          <li key={floor.id} className="flex gap-5 border-b border-line py-4">
-            <span className="w-9 shrink-0 font-mono text-lg tabular-nums text-signal" aria-hidden="true">
-              {two(floor.level)}
-            </span>
-            <span>
-              <span className="block font-display text-lg font-semibold tracking-tight text-paper">
-                <span className="sr-only">{lift.level(two(floor.level))}: </span>
-                {floors[floor.id].name}
-              </span>
-              <span className="mt-1 block text-sm text-ash">{floors[floor.id].line}</span>
-              {/* Who receives there: each department has its guide. */}
-              {isGuideFloor(floor.id) && (
-                <span className="hq-label mt-2 block text-signal" data-testid={`reception-guide-${floor.id}`}>
-                  {GUIDES[floor.id].name} · {guides.roles[floor.id]}
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
+        {answer === null && (
+          <>
+            <p className="mt-6 font-display text-lg font-semibold tracking-tight text-paper" data-testid="reception-ask">
+              {reception.ask}
+            </p>
+            <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row">
+              <button type="button" className="hq-action" data-autofocus="" onClick={() => choose("tour")} data-testid="reception-tour">
+                {reception.tour}
+              </button>
+              <button type="button" className="hq-action" onClick={() => choose("hurry")} data-testid="reception-hurry">
+                {reception.hurry}
+              </button>
+            </div>
+          </>
+        )}
+
+        {answer === "tour" && (
+          <>
+            <p className="mt-4 text-sm leading-relaxed text-ash">{reception.way}</p>
+
+            <h3 className="hq-label mt-8 text-smoke">{reception.directory}</h3>
+            <ol className="mt-4 border-t border-line" data-testid="reception-directory">
+              {[...FLOORS].reverse().map((floor, index) => (
+                <li key={floor.id} className="flex gap-5 border-b border-line py-4">
+                  <span className="w-9 shrink-0 font-mono text-lg tabular-nums text-signal" aria-hidden="true">
+                    {two(floor.level)}
+                  </span>
+                  <span>
+                    <span
+                      className="block font-display text-lg font-semibold tracking-tight text-paper outline-none"
+                      tabIndex={index === 0 ? -1 : undefined}
+                      {...(index === 0 ? { "data-desk-focus": "" } : {})}
+                    >
+                      <span className="sr-only">{lift.level(two(floor.level))}: </span>
+                      {floors[floor.id].name}
+                    </span>
+                    <span className="mt-1 block text-sm text-ash">{floors[floor.id].line}</span>
+                    {/* Who receives there: each department has its guide. */}
+                    {isGuideFloor(floor.id) && (
+                      <span className="hq-label mt-2 block text-signal" data-testid={`reception-guide-${floor.id}`}>
+                        {GUIDES[floor.id].name} · {guides.roles[floor.id]}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="hq-label hq-link mt-6 inline-flex min-h-11 items-center" onClick={() => choose("hurry")} data-testid="reception-switch-hurry">
+              {reception.hurry} →
+            </button>
+          </>
+        )}
+
+        {answer === "hurry" && (
+          <>
+            <QuickWay />
+            <button type="button" className="hq-label hq-link mt-6 inline-flex min-h-11 items-center" onClick={() => choose("tour")} data-testid="reception-switch-tour">
+              {reception.tour} →
+            </button>
+          </>
+        )}
+      </div>
     </PanelShell>
+  );
+}
+
+/** For a visitor in a hurry: how Rick works, in his own words, and the ways to talk to him. */
+function QuickWay() {
+  const { reception, contact, social } = useDictionary();
+  const locale = useLocale();
+  const visitor = useSettings((state) => state.visitorName).trim();
+  // The message starts with who is writing, if they said: it goes nowhere unless they send it.
+  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(visitor))}`;
+  const { answers } = OFFICE;
+  // His words only: a topic he has not answered is left out, not filled in.
+  const topics = [
+    ["process", OFFICE.process.length ? OFFICE.process.map((step) => step.title[locale]).join(" → ") : null],
+    ["time", answers.time?.[locale] ?? null],
+    ["budget", answers.payment?.[locale] ?? null],
+    ["support", answers.support?.[locale] ?? null],
+  ] as const;
+
+  return (
+    <div data-testid="reception-quick">
+      <p className="mt-6 text-base leading-relaxed text-paper">{reception.hurryLead}</p>
+      <dl className="mt-4 border-t border-line">
+        {topics.map(([topic, said]) =>
+          said ? (
+            <div key={topic} className="border-b border-line py-4" data-topic={topic}>
+              <dt className="hq-label text-signal">{reception.topics[topic]}</dt>
+              <dd className="mt-2 text-sm leading-relaxed text-ash">{said}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+
+      <h3 className="hq-label mt-8 text-smoke">{reception.channels}</h3>
+      <div className="mt-4 flex flex-col items-start gap-3">
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-action" data-desk-focus="" data-testid="reception-whatsapp">
+          {contact.whatsapp} <span aria-hidden="true">↗</span>
+        </a>
+        <a href={`mailto:${OFFICE.email}`} className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-email">
+          {contact.email} · {OFFICE.email}
+        </a>
+        <div className="flex flex-wrap gap-x-6">
+          {SOCIAL.instagram && (
+            <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-instagram">
+              {social.networks.instagram.name} ↗
+            </a>
+          )}
+          <a href={OFFICE.linkedin} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-linkedin">
+            {contact.linkedin} ↗
+          </a>
+        </div>
+      </div>
+    </div>
   );
 }
 

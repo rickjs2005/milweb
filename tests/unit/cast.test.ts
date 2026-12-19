@@ -64,7 +64,7 @@ describe("the visitor's name", () => {
 
 describe("the cast", () => {
   it("has one receptionist, who is nobody the visitor can be", () => {
-    expect(RECEPTIONIST.name).toBe("Samili");
+    expect(RECEPTIONIST.name).toBe("Stephany Bernardi");
     expect(CHARACTERS.some((character) => (character.id as string) === RECEPTIONIST.id)).toBe(false);
     expect(CHARACTERS.some((character) => (character.model as string) === RECEPTIONIST.model)).toBe(false);
     expect(CHARACTER_ASSETS[RECEPTIONIST.model]).toBeDefined();

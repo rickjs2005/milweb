@@ -78,12 +78,27 @@ test.describe("inside the building", () => {
     // A panel needs a cursor: the scene lends the mouse for as long as the panel is open.
     if (mouseHeld) await expect(pointerHint(page)).toHaveAttribute("data-pointer", "free");
     await expect(desk).toHaveAttribute("aria-modal", "true");
-    // Whoever walks in, the receptionist is Samili; nobody said what to call this visitor.
-    await expect(desk.getByRole("heading", { level: 2 })).toHaveText("Samili");
-    await expect(page.getByTestId("reception-greeting")).toContainText("Meu nome é Samili");
+    // Whoever walks in, the receptionist is Stephany Bernardi; nobody said what to call this visitor.
+    await expect(desk.getByRole("heading", { level: 2 })).toHaveText("Stephany Bernardi");
+    await expect(page.getByTestId("reception-greeting")).toContainText("Meu nome é Stephany Bernardi");
     await expect(page.getByTestId("reception-greeting")).toContainText("Boas-vindas à MilWeb.");
+    // She asks first: the building, or is it quick? The first answer has the focus.
+    await expect(page.getByTestId("reception-ask")).toHaveText("Quer conhecer a sede ou está com pressa?");
+    await expect(page.getByTestId("reception-tour")).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(desk.getByRole("listitem")).toHaveCount(5);
     await expect(desk).toContainText("Escritório");
+    // In a hurry after all: Rick's own words on how he works, and the ways to talk to him.
+    await page.getByTestId("reception-switch-hurry").click();
+    const quick = page.getByTestId("reception-quick");
+    await expect(quick).toContainText("Prazo");
+    await expect(quick).toContainText("Depende do escopo");
+    await expect(quick).toContainText("Descoberta");
+    await expect(page.getByTestId("reception-whatsapp")).toBeFocused();
+    await expect(page.getByTestId("reception-whatsapp")).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/);
+    await expect(page.getByTestId("reception-email")).toHaveAttribute("href", /^mailto:/);
+    await expect(page.getByTestId("reception-instagram")).toHaveAttribute("href", /instagram\.com/);
+    await expect(page.getByTestId("reception-linkedin")).toHaveAttribute("href", /linkedin\.com/);
 
     // With a panel open the keys are not for walking.
     const before = await player(page);
@@ -113,6 +128,34 @@ test.describe("inside the building", () => {
     await expect(memorial.locator('[lang="en"]')).toContainText("teaches you how to think");
     await page.getByTestId("panel-close").click();
     await expect(memorial).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("the receptionist asks from her hello, nothing waits for the answer, and the key 2 opens the desk on the quick way", async ({ page }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    const hello = page.getByTestId("greeter-hello");
+    expect((await walkTo(page, { x: 0, z: -7.5 }, { run: true })).reached).toBe(true);
+    await expect(hello).toBeVisible();
+    await expect(page.getByTestId("greeter-tour")).toContainText("Quero conhecer a sede");
+    await expect(page.getByTestId("greeter-hurry")).toContainText("Estou com pressa");
+    // Whoever walks on, walks on: the question stops nobody.
+    const before = await player(page);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("KeyW");
+    const after = await player(page);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.3);
+    // The key 2 is the second answer: in a hurry. The desk opens on it, wherever the visitor is.
+    await page.keyboard.press("Digit2");
+    const desk = page.getByTestId("reception-panel");
+    await expect(desk).toBeVisible();
+    await expect(page.getByTestId("reception-body")).toHaveAttribute("data-answer", "hurry");
+    await expect(page.getByTestId("reception-whatsapp")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(desk).toHaveCount(0);
+    // Answered: her question is not asked over again.
+    await expect(hello).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -150,13 +193,13 @@ test.describe("inside the building", () => {
     await expect(hello).toHaveCount(0);
     expect((await walkTo(page, { x: 0, z: -7.5 }, { run: true })).reached).toBe(true);
     await expect(hello).toBeVisible();
-    await expect(hello).toContainText("Samili");
-    await expect(hello).toContainText("Olá, Ana Clara!");
+    await expect(hello).toContainText("Stephany Bernardi");
+    await expect(hello).toContainText("Olá, Ana Clara! Sou a Stephany. Quer conhecer a sede ou está com pressa?");
 
     // At the desk she says it again, in full; and the hello is not said over the panel.
     expect((await walkTo(page, { x: 0, z: -11.2 })).reached).toBe(true);
     await page.keyboard.press("KeyE");
-    await expect(page.getByTestId("reception-greeting")).toContainText("Boas-vindas à MilWeb, Ana Clara. Meu nome é Samili.");
+    await expect(page.getByTestId("reception-greeting")).toContainText("Boas-vindas à MilWeb, Ana Clara. Meu nome é Stephany Bernardi.");
     await expect(hello).toHaveCount(0);
     await page.keyboard.press("Escape");
     // Said once: it goes after a few seconds, and standing at the desk does not bring it back.

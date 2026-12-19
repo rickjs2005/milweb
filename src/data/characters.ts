@@ -44,15 +44,20 @@ export const characterById = (id: CharacterId): CharacterDefinition =>
   CHARACTERS.find((character) => character.id === id) ?? CHARACTERS[0];
 
 /** The models the roster needs loaded, each once. */
+/** The name somebody goes by when they say hello: the first of their names. */
+export const firstName = (name: string): string => name.split(" ")[0] ?? name;
+
 export const ROSTER_MODELS: readonly CharacterModelId[] = [...new Set(CHARACTERS.map((character) => character.model))];
 
 /**
  * Who is behind the desk in the lobby: always the same person, whoever walks in. She is not on
  * the roster — nobody plays her — and her name, like theirs, is the same in every language.
+ * Stephany Bernardi since 18 Dec 2026 (Rick's choice; she was Samili before): her full name at
+ * the desk, the first one in her hello.
  */
 export const RECEPTIONIST = {
-  id: "samili",
-  name: "Samili",
+  id: "stephany",
+  name: "Stephany Bernardi",
   model: "dress-woman",
   height: 1.66,
 } as const satisfies CharacterDefinition;

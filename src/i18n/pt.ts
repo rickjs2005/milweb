@@ -276,9 +276,15 @@ export const pt: Dictionary = {
     title: "Recepção",
     greeting: (name, visitor) =>
       `${visitor ? `Boas-vindas à MilWeb, ${visitor}.` : "Boas-vindas à MilWeb."} Meu nome é ${name}. Cada andar guarda uma parte do trabalho do Rick.`,
-    hello: (name, visitor) => `${visitor ? `Olá, ${visitor}!` : "Olá!"} Sou a ${name}. Venha até o balcão que eu mostro o prédio.`,
+    hello: (name, visitor) => `${visitor ? `Olá, ${visitor}!` : "Olá!"} Sou a ${name}. Quer conhecer a sede ou está com pressa?`,
     directory: "O que há em cada andar",
     way: "Os elevadores ficam à direita de quem entra. Dentro da cabine, é só escolher o andar.",
+    ask: "Quer conhecer a sede ou está com pressa?",
+    tour: "Quero conhecer a sede",
+    hurry: "Estou com pressa",
+    hurryLead: "Sem problema, eu resumo. É assim que o Rick trabalha:",
+    topics: { process: "Como um projeto acontece", time: "Prazo", budget: "Orçamento e pagamento", support: "Depois da entrega" },
+    channels: "Por onde você prefere falar com ele?",
   },
   project: {
     chapters: { overview: "O projeto", challenge: "Desafio e solução", experience: "A experiência", making: "Como foi feito", contact: "Site no ar e contato" },

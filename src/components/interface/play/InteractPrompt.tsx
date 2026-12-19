@@ -1,25 +1,40 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GUIDES, HOST, isGuideFloor, RECEPTIONIST, staffById } from "@/data/characters";
+import { firstName, GUIDES, HOST, isGuideFloor, RECEPTIONIST, staffById } from "@/data/characters";
 import { isNetworkId, socialUrl } from "@/data/social";
 import { playerInput } from "@/game/input/InputState";
-import type { Interactable } from "@/game/interaction/interactables";
+import { interactableById, type Interactable } from "@/game/interaction/interactables";
 import { staffOf } from "@/game/staff/reach";
 import { useDictionary } from "@/i18n/LocaleProvider";
-import { useInteraction } from "@/store/interaction";
+import { type DeskAnswer, useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 
-/** How long the receptionist's hello stays on screen, in seconds: time to read it walking. */
+/** How long a hello stays on screen, in seconds: time to read it walking. */
 const HELLO_SECONDS = 7;
+/** The receptionist's hello asks something: it stays longer, time to answer. */
+const ASK_SECONDS = 14;
+
+/** The answers to her question, in the order of their keys. */
+const DESK_ANSWERS: readonly DeskAnswer[] = ["tour", "hurry"];
+const DESK_KEYS: Readonly<Partial<Record<string, DeskAnswer>>> = { Digit1: "tour", Numpad1: "tour", Digit2: "hurry", Numpad2: "hurry" };
+
+/** The visitor answers her from where they are: the desk opens on the part they asked for. */
+function answerDesk(answer: DeskAnswer) {
+  const desk = interactableById("reception");
+  if (desk) useInteraction.getState().askDesk(answer, desk);
+}
 
 /**
  * What somebody of the house says when they wave — the receptionist in the lobby, the host in
  * the office: their name over one line, for a few seconds. It is said again whenever they greet
- * again (the visitor went away and came back).
+ * again (the visitor went away and came back). The receptionist asks a question with hers (does
+ * the visitor want to see the building, or are they in a hurry?), and its two answers are right
+ * there: a click, a tap, or the keys 1 and 2 open the desk on the part asked for. Nothing waits
+ * for it: whoever walks on, walks on.
  */
-function Hello() {
+function Hello({ touch }: { touch: boolean }) {
   const hails = useWorld((state) => state.hails);
   const hailer = useWorld((state) => state.hailer);
   const place = useWorld((state) => state.place);
@@ -30,13 +45,32 @@ function Hello() {
   const [before] = useState(() => useWorld.getState().hails);
   const [over, setOver] = useState(0);
 
+  const seconds = hailer === "receptionist" ? ASK_SECONDS : HELLO_SECONDS;
   useEffect(() => {
     if (hails === 0) return;
-    const timer = window.setTimeout(() => setOver(hails), HELLO_SECONDS * 1000);
+    const timer = window.setTimeout(() => setOver(hails), seconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [hails]);
+  }, [hails, seconds]);
 
-  if (hails <= before || hails === over) return null;
+  const saying = hails > before && hails !== over;
+  // Her question can be answered from the keyboard while it is on screen, not from a field.
+  const asking = saying && hailer === "receptionist";
+  useEffect(() => {
+    if (!asking) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const field = event.target as HTMLElement | null;
+      if (field && (field.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName))) return;
+      const answer = DESK_KEYS[event.code];
+      if (!answer) return;
+      event.preventDefault();
+      answerDesk(answer);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [asking]);
+
+  if (!saying) return null;
   // The guide of the floor the visitor is on: its name and what it is, over what it says.
   if (hailer === "guide") {
     if (!isGuideFloor(place)) return null;
@@ -54,16 +88,39 @@ function Hello() {
       </p>
     );
   }
-  const fromHost = hailer === "host";
+  if (hailer === "host") {
+    return (
+      <p
+        key={hails}
+        className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
+        data-testid="host-hello"
+      >
+        <span className="hq-label mb-1.5 block text-signal">{HOST.name}</span>
+        {host.hello(visitor)}
+      </p>
+    );
+  }
   return (
-    <p
-      key={hails}
-      className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
-      data-testid={fromHost ? "host-hello" : "greeter-hello"}
-    >
-      <span className="hq-label mb-1.5 block text-signal">{fromHost ? HOST.name : RECEPTIONIST.name}</span>
-      {fromHost ? host.hello(visitor) : reception.hello(RECEPTIONIST.name, visitor)}
-    </p>
+    <div key={hails} className="flex flex-col items-center motion-safe:animate-[hq-rise_0.45s_ease-out]" data-testid="greeter-hello">
+      <p className="hq-over-scene max-w-md text-center text-base leading-snug text-paper">
+        <span className="hq-label mb-1.5 block text-signal">{RECEPTIONIST.name}</span>
+        {reception.hello(firstName(RECEPTIONIST.name), visitor)}
+      </p>
+      <div className="pointer-events-auto mt-3 flex flex-wrap justify-center gap-2" data-testid="greeter-answers">
+        {DESK_ANSWERS.map((answer, index) => (
+          <button
+            key={answer}
+            type="button"
+            className="inline-flex min-h-11 items-center gap-3 border border-line-strong bg-ink/70 px-4 text-sm text-paper backdrop-blur-sm transition-colors hover:border-signal focus-visible:border-signal"
+            onClick={() => answerDesk(answer)}
+            data-testid={`greeter-${answer}`}
+          >
+            {!touch && <kbd className="border border-signal-deep px-2 py-0.5 font-mono text-xs text-signal">{index + 1}</kbd>}
+            <span>{reception[answer]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -154,7 +211,7 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
       className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-6 ${touch ? "bottom-44" : "bottom-24"}`}
       aria-live="polite"
     >
-      {!open && <Hello />}
+      {!open && <Hello touch={touch} />}
       {!open &&
         cards.map((card) => (
           <SocialCard key={card.slug} target={card} keyed={keyed?.kind === "social" && keyed.slug === card.slug} touch={touch} />

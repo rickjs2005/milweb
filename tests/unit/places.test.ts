@@ -440,14 +440,19 @@ describe("the words of the floors", () => {
     for (const locale of LOCALES) {
       const { reception, contact } = DICTIONARIES[locale];
       for (const say of [reception.greeting, reception.hello]) {
-        expect(say("Samili", "")).toContain("Samili");
-        expect(say("Samili", "")).not.toMatch(/undefined|,\s*[.!]|\s{2}/);
-        expect(say("Samili", "Ana")).toContain("Ana");
-        expect(say("Samili", "Ana")).toContain("Samili");
+        expect(say("Stephany", "")).toContain("Stephany");
+        expect(say("Stephany", "")).not.toMatch(/undefined|,\s*[.!]|\s{2}/);
+        expect(say("Stephany", "Ana")).toContain("Ana");
+        expect(say("Stephany", "Ana")).toContain("Stephany");
         // The name is an addition to the sentence, not another sentence.
-        expect(say("Samili", "Ana").length).toBeGreaterThan(say("Samili", "").length);
+        expect(say("Stephany", "Ana").length).toBeGreaterThan(say("Stephany", "").length);
       }
       expect(contact.message("")).toContain("Rick");
+      // Her question and its two answers, and the headings over Rick's words for whoever is in a hurry.
+      for (const words of [reception.ask, reception.tour, reception.hurry, reception.hurryLead, reception.channels, ...Object.values(reception.topics)]) {
+        expect(words.trim().length).toBeGreaterThan(3);
+      }
+      expect(reception.hello("Stephany", "")).toContain(reception.ask);
       expect(contact.message("")).not.toMatch(/undefined|\s{2}/);
       expect(contact.message("Ana")).toContain("Ana");
     }

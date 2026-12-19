@@ -4,6 +4,9 @@ import type { Interactable } from "@/game/interaction/interactables";
 import type { StaffId } from "@/data/characters";
 import type { FloorId } from "@/game/world/places";
 
+/** What a visitor says to the receptionist's question: show me the building, or I am in a hurry. */
+export type DeskAnswer = "tour" | "hurry";
+
 /** What, used, sits the visitor down in the cinema of the media floor: a poster, or the seats themselves. */
 const watches = (target: Interactable | null): boolean => target?.kind === "clip" || target?.kind === "cinema";
 
@@ -17,6 +20,11 @@ interface InteractionState {
   pointed: Interactable | null;
   /** What is open on screen: the lift's panel, a piece of work, the desk… null when nothing is. */
   panel: Interactable | null;
+  /**
+   * What the visitor answered the receptionist, when they did from her hello (does she show them
+   * the building, or is it quick?); null when they came to the desk and she asks there.
+   */
+  desk: DeskAnswer | null;
   /**
    * The film the big screen of the media floor is playing (its slug), or null. It is on while
    * the visitor sits in the cinema: from a poster, that film; from the seats, the programme.
@@ -72,6 +80,8 @@ interface InteractionState {
   setCore: (core: string) => void;
   setStation: (station: string) => void;
   setCinema: (lights: "up" | "down" | "going", trailer: string | null) => void;
+  /** Opens the desk with the visitor's answer to the receptionist's question already given. */
+  askDesk: (answer: DeskAnswer, desk: Interactable) => void;
   /** Uses a thing: opens its panel — and, in the cinema of the media floor, puts a film on. */
   use: (target: Interactable) => void;
   /** A thing that leads out of the building has just been opened (see `openSocial`). */
@@ -99,6 +109,7 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   target: null,
   pointed: null,
   panel: null,
+  desk: null,
   film: null,
   paused: false,
   opened: null,
@@ -145,7 +156,7 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
     if (target.kind === "social") return;
     // A panel that opens has picked nothing yet.
     if (!watches(target)) {
-      set({ panel: target, frame: null, tech: null });
+      set({ panel: target, frame: null, tech: null, desk: null });
       return;
     }
     // A poster puts its own film on; the seats, whatever is on — or the programme from its start.
@@ -158,8 +169,9 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
     if (!panel) return;
     // Getting up from the cinema ends the film.
     if (watches(panel)) set({ panel: null, frame: null, tech: null, film: null, paused: false });
-    else set({ panel: null, frame: null, tech: null });
+    else set({ panel: null, frame: null, tech: null, desk: null });
   },
+  askDesk: (answer, desk) => set({ panel: desk, frame: null, tech: null, desk: answer }),
   stopFilm: () => {
     if (get().film) set({ film: null, paused: false });
   },
@@ -181,5 +193,5 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   clearVisit: () => {
     if (get().visit !== null) set({ visit: null });
   },
-  reset: () => set({ target: null, pointed: null, panel: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, core: "", station: "", visit: null, called: null }),
+  reset: () => set({ target: null, pointed: null, panel: null, desk: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, core: "", station: "", visit: null, called: null }),
 }));

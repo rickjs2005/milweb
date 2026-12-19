@@ -88,7 +88,7 @@ export class Welcome {
 }
 
 /**
- * The person behind the reception desk: Samili, always. She stands at her post and works: she
+ * The person behind the reception desk: Stephany Bernardi, always. She stands at her post and works: she
  * watches the doors for a while, then turns to one of the two screens on the desk and works at
  * it, the hand on the keys now and then, then watches the doors again (16 Dec 2026: a reception
  * that works when nobody comes, not one that waits). Somebody who comes in has her eyes, more the
