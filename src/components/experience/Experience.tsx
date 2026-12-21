@@ -14,6 +14,7 @@ import { curtain } from "@/game/camera/curtain";
 import { SHOTS } from "@/game/camera/shots";
 import { classifyGpu, parseQualityParam, resolveTier } from "@/game/quality/detect";
 import { preloadExterior } from "@/game/world/exterior/preload";
+import { readReviewSeat } from "@/game/camera/seatView";
 import { LIGHT_PATH, rememberedExperience } from "@/lib/experience-mode";
 import { probeWebGL } from "@/lib/webgl";
 import { useCamera } from "@/store/camera";
@@ -105,6 +106,11 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
     useSettings.getState().setTierOverride(parseQualityParam(params.get("quality")));
     const requestedShot = SHOTS.find((shot) => shot.id === params.get("shot"));
     if (requestedShot) useCamera.getState().setShot(requestedShot.id);
+    // #look=…: a camera placed by hand on a floor, for the same purposes (camera/seatView.ts).
+    const look = () => readReviewSeat(window.location.hash);
+    look();
+    window.addEventListener("hashchange", look);
+    const forget = () => window.removeEventListener("hashchange", look);
 
     const device = {
       gpu: classifyGpu(report.renderer),
@@ -118,6 +124,7 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
       const { tierOverride, quality } = useSettings.getState();
       preloadExterior(tierOverride ?? resolveTier(quality, device));
     }
+    return forget;
     // The page's language never changes while it is open: this runs once.
   }, [locale]);
 

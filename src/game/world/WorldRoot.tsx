@@ -70,7 +70,7 @@ interface WorldRootProps {
 
 /** What each floor's walls say, from the dictionary of a language. */
 function floorWords(locale: Locale): Record<FloorId, FloorWords> {
-  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio, guides } = DICTIONARIES[locale];
+  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio, guides, showcase, genesis } = DICTIONARIES[locale];
   const core = technologies.total(TECH.pieces.length, TECH.techs.length);
   return Object.fromEntries(
     FLOORS.map((floor) => {
@@ -87,7 +87,9 @@ function floorWords(locale: Locale): Record<FloorId, FloorWords> {
             }
           : null,
         core,
+        showcase,
         lab,
+        genesis: { number: genesis.number, name: genesis.name, status: genesis.status, sign: genesis.sign, caution: genesis.caution, granted: genesis.granted, plan: genesis.plan },
         stations,
         studio: {
           suite: studio.suite,

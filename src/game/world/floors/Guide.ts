@@ -45,6 +45,12 @@ export const GUIDE_PAD = { inner: 0.44, outer: 0.5, rest: 0.9, near: 2.4 } as co
 /** The plate over the head: its size in metres, how far over the head, and the painting's pixels per metre. */
 export const GUIDE_PLATE = { width: 1.05, height: 0.36, over: 0.2, pixels: 520 } as const;
 
+/** How near the camera a plate starts to go, and is gone (metres): talking, the camera stands further off than both. */
+const PLATE_CLEAR = { whole: 2.25, gone: 1.7 } as const;
+
+/** The same for the figure itself, from the camera to its head: nearer still. */
+const FIGURE_CLEAR = { whole: 2.6, gone: 1.9 } as const;
+
 /** Further from the camera than this (metres), a figure's pose is worked out every other frame. */
 const FAR = 18;
 
@@ -95,6 +101,8 @@ export class StaffFigure {
   private readonly avatar: CharacterAvatar;
   private readonly pad: { ring: Mesh<RingGeometry, MeshBasicMaterial>; pool: Mesh<CircleGeometry, MeshBasicMaterial> } | null;
   private readonly plate: Sprite;
+  /** How far the plate is put away for a picture of something else, 0 to 1. */
+  private unnamed = 0;
   private readonly signal = new Color(INK.signal);
   /** Whether their skeleton could be taught to sit (on the seat their places have). */
   readonly canSit: boolean;
@@ -155,8 +163,13 @@ export class StaffFigure {
     return this.avatar.gesturing;
   }
 
-  /** One frame: shows what their mind has them doing. `eye` is where the camera is, or null. */
-  update(delta: number, mind: StaffBrain, eye: Vector3 | null): void {
+  /**
+   * One frame: shows what their mind has them doing. `eye` is where the camera is, or null;
+   * `unnamed`, whether the picture is of something else (the Lab's core, a black hole being made at its pit)
+   * and the plate over the head would be a label across it: it fades out, and comes back after.
+   */
+  update(delta: number, mind: StaffBrain, eye: Vector3 | null, unnamed = false): void {
+    this.unnamed += ((unnamed ? 1 : 0) - this.unnamed) * Math.min(1, delta * 5);
     const { x, z } = mind.where;
     this.root.position.set(x, this.floorY, z);
     const facing = mind.heading;
@@ -165,6 +178,15 @@ export class StaffFigure {
     const seat = MathUtils.smootherstep(mind.seat, 0, 1);
     this.avatar.setSeat(seat);
     this.plate.position.y = this.definition.height * (1 - 0.27 * seat) + GUIDE_PLATE.over;
+    // A plate is read from across a room: next to the camera it would be a wall of letters, so it goes.
+    if (eye) {
+      const near = Math.hypot(eye.x - x, eye.y - (this.floorY + this.plate.position.y), eye.z - z);
+      this.plate.material.opacity = MathUtils.smoothstep(near, PLATE_CLEAR.gone, PLATE_CLEAR.whole) * (1 - this.unnamed);
+      this.plate.visible = this.plate.material.opacity > 0.01;
+      // And somebody the camera has backed into goes out of its way, as the visitor's own figure does.
+      const head = Math.hypot(eye.x - x, eye.y - (this.floorY + this.definition.height * 0.92), eye.z - z);
+      this.avatar.setOpacity(Math.round(MathUtils.smoothstep(head, FIGURE_CLEAR.gone, FIGURE_CLEAR.whole) * 50) / 50);
+    }
 
     // The eyes: on what the mind looks at, from where the head is; the neck does what it can.
     const gaze = mind.looking;

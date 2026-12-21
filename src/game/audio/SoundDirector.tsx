@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { playerLink } from "@/game/player/link";
 import { ENTRANCE, HQ } from "@/game/world/layout";
 import type { LiftDoors } from "@/game/world/lifts/LiftDoors";
+import { FORMING } from "@/game/world/floors/lab/plan";
 import { CABINS, levelNumber, type PlaceId } from "@/game/world/places";
 import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
@@ -95,6 +96,7 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   const panel = useInteraction((state) => state.panel?.kind ?? null);
   const target = useInteraction((state) => state.target?.id ?? null);
   const opened = useInteraction((state) => state.opened?.count ?? 0);
+  const holeRuns = useInteraction((state) => state.hole.runs);
   const character = useSettings((state) => state.character);
 
   // The entrance: heard from wherever the visitor is, fainter with distance. The composed
@@ -148,6 +150,21 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   useEffect(() => {
     if (opened > 0) audio.ui("confirm");
   }, [opened]);
+  // A black hole made at the Lab's pit: a short confirmation as the line runs and the arms'
+  // fingers open, the coils' hum rising while the points leave the ring, a moment of nothing as
+  // they close on the sight, and a low, short swell as its disc forms (the swell alone, at once,
+  // for somebody who asked for less movement: nothing forms, it is there) — and the air of the
+  // hall held down while it hangs there. Leaving lets all of it go.
+  useEffect(() => {
+    if (panel !== "hole" || holeRuns === 0) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm) audio.forming(0);
+    else audio.forming(FORMING.pulse, FORMING.converge - FORMING.pulse, FORMING.dark - FORMING.converge);
+  }, [panel, holeRuns]);
+  useEffect(() => {
+    audio.hush(panel === "hole" && holeRuns > 0);
+    if (panel !== "hole") audio.unform();
+  }, [panel, holeRuns]);
   const cast = useRef(character);
   useEffect(() => {
     if (cast.current === character) return;

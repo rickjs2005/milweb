@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "playwright-report/**",
     "tools/world/.cache/**",
+    // MicroPython's own files, as published (see its README there): nobody's to restyle.
+    "public/python/micropython-*/**",
   ]),
 ]);
 

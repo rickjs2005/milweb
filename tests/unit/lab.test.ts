@@ -4,8 +4,8 @@ import { canonicalTech, TECH, techGraph, techId } from "@/data/tech";
 import { interactablesAt, withinReach } from "@/game/interaction/interactables";
 import { floorColliders, overlapsBody } from "@/game/physics/colliders";
 import { CORE_VIEW, coreView } from "@/game/world/floors/study";
-import { STATION_WORK, stationLight } from "@/game/world/floors/Research";
-import { coreFocus, HUNG, nearness } from "@/game/world/floors/TechCore";
+import { coreFocus } from "@/game/world/floors/TechCore";
+import { ARMS, armBase, BENCH_FRONT, CHANNELS, channelAngle, CORE_STAND, DECK, GALLERY, HOLE_CHANNEL, LEON, PIT, POST, RAIL, RING, thumbX, walkable, WORKSHOP } from "@/game/world/floors/lab/plan";
 import { HQ } from "@/game/world/layout";
 import { floorById, FLOORS, ROOM, STATION_IDS } from "@/game/world/places";
 import layout from "@/game/world/layout/floors.json";
@@ -65,112 +65,186 @@ describe("what the building's pieces were made with", () => {
   });
 });
 
-describe("the Lab as a research lab", () => {
-  const stations = lab.stations;
-  const desks = lab.blocks.filter((block) => block.id.startsWith("desk-"));
+describe("the Lab as a cavern", () => {
+  const pieces = worksOf("lab");
+  const things = interactablesAt("lab");
+  const stands = things.filter((thing) => thing.kind === "showcase");
 
-  it("has four stations, in the order one meets them from the lifts, each framed between two fins against its wall", () => {
-    expect(stations.map((station) => station.id)).toEqual(STATION_IDS.slice(0, 4));
-    expect(stations.map((station) => station.number)).toEqual([1, 2, 3, 4]);
-    for (const station of stations) {
-      expect(station.z, station.id).toBe(station.face === "+z" ? ROOM.back : ROOM.front);
-      expect(station.x1 - station.x0, station.id).toBeGreaterThan(5);
-      // Its fins are solid, floor to ceiling, and stand out of its wall.
-      for (const end of ["west", "east"]) {
-        const fin = solid.find((collider) => collider.id === `lab-${station.id}-fin-${end}`);
-        expect(fin, `${station.id} ${end}`).toBeDefined();
+  it("is a hall in the rock: no stations, racks or blocks of the old room, the lifts where they always are", () => {
+    expect(lab.cavern).toBe(true);
+    expect(lab.stations).toHaveLength(0);
+    expect(lab.racks).toHaveLength(0);
+    expect(lab.blocks).toHaveLength(0);
+    expect(FLOORS_PROPS).toHaveLength(0);
+    // Its own ceiling is high, and still well under the floor above.
+    const above = FLOORS.find((floor) => floor.level === lab.level + 1)!;
+    expect(lab.y + lab.ceiling + 1).toBeLessThanOrEqual(above.y - 0.5);
+  });
+
+  it("shows its experiments in one gallery on the workshop's front: a long panel, the six in small on a bench, stood at from a free spot", () => {
+    // No terminal is left on the wall: the experiments are the gallery's.
+    expect(lab.exhibits).toHaveLength(0);
+    expect(things.filter((thing) => thing.kind === "exhibit")).toHaveLength(0);
+    // The panel is on the workshop's front, inside its width, over every head.
+    expect(GALLERY.z).toBeGreaterThan(WORKSHOP.z);
+    expect(GALLERY.x - GALLERY.width / 2).toBeGreaterThan(WORKSHOP.x0);
+    expect(GALLERY.x + GALLERY.width / 2).toBeLessThan(WORKSHOP.x1);
+    expect(GALLERY.bottom).toBeGreaterThan(1.5);
+    // The six small pictures fit the bench, in the floor's order from the reader's left (the west).
+    const xs = pieces.map((_, index) => thumbX(index));
+    for (let index = 1; index < xs.length; index += 1) expect(xs[index]! - xs[index - 1]!).toBeCloseTo(GALLERY.thumb.pitch, 6);
+    expect(GALLERY.thumb.pitch).toBeGreaterThan(GALLERY.thumb.width);
+    expect(xs[0]! - GALLERY.thumb.width / 2).toBeGreaterThan(GALLERY.x - GALLERY.bench.width / 2);
+    expect(xs[xs.length - 1]! + GALLERY.thumb.width / 2).toBeLessThan(GALLERY.x + GALLERY.bench.width / 2);
+    // One thing, stood at from anywhere along the bench: on the floor, nothing in the way, the bench between.
+    expect(stands.length).toBeGreaterThan(0);
+    expect(stands.map((thing) => thing.id)[0]).toBe("showcase:lab");
+    for (const thing of stands) {
+      const [x, , z] = thing.position;
+      expect(z).toBeGreaterThan(BENCH_FRONT + 0.6);
+      expect(walkable(x, z, 0.3), thing.id).toBe(true);
+      expect(blocked(x, z), thing.id).toEqual([]);
+      expect(withinReach("lab", x, z)?.kind, thing.id).toBe("showcase");
+    }
+    // The bench stops a body.
+    expect(blocked(GALLERY.x, BENCH_FRONT - 0.3)).toContain("lab-gallery-bench");
+    expect(walkable(GALLERY.x, BENCH_FRONT - 0.3)).toBe(false);
+  });
+
+  it("closes the pit with its railing: nobody walks into it, and the ways round it and from the lifts stay open", () => {
+    // Inside the rim, everywhere, a body is stopped.
+    for (let r = 0; r < PIT.rim - 0.1; r += 0.7) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 9) {
+        const x = PIT.x + Math.cos(a) * r;
+        const z = PIT.z + Math.sin(a) * r;
+        expect(walkable(x, z)).toBe(false);
+        expect(blocked(x, z, 0.05).some((id) => id.startsWith("lab-pit-")), `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(true);
       }
     }
-    // Two on each long wall, across from each other: the fins and the beams over the room are one frame.
-    const spans = (face: string) => stations.filter((station) => station.face === face).map((station) => [station.x0, station.x1]);
-    expect(spans("+z").sort()).toEqual(spans("-z").sort());
-    for (const station of stations) {
-      for (const x of [station.x0, station.x1]) expect(FLOORS_PROPS, `${station.id} ${x}`).toContain(`beam-${x >= 0 ? "+" : ""}${x.toFixed(1)}`);
+    // From each lift to the railing, nothing in the way.
+    for (const z of HQ.lifts.centersZ) {
+      for (let x = 13.4; x > PIT.x + PIT.rim + 0.5; x -= 0.5) expect(blocked(x, z), `${x}, ${z}`).toEqual([]);
     }
-    // The Media Studio has two of its own (its Creator Station and its Editing Technology); no other floor has any.
-    for (const floor of FLOORS) {
-      if (floor.id === "lab") continue;
-      expect(floor.stations.map((station) => station.id), floor.id).toEqual(floor.id === "media" ? ["creator", "technology"] : []);
+    // Round the pit: north, south (in front of the workshop), west.
+    for (const [x, z] of [[PIT.x, PIT.z + PIT.rim + 1.1], [PIT.x, -14.9], [PIT.x - PIT.rim - 1.1, PIT.z], [PIT.x + PIT.rim + 1.1, PIT.z]] as const) {
+      expect(walkable(x, z, 0.32), `${x}, ${z}`).toBe(true);
+      expect(blocked(x, z), `${x}, ${z}`).toEqual([]);
     }
   });
 
-  it("hangs each piece on the screens of one station, in the floor's order, and names it over them", () => {
-    expect(stations.reduce((sum, station) => sum + station.pieces, 0)).toBe(lab.exhibits.length);
-    let next = 0;
-    for (const station of stations) {
-      expect(station.first, station.id).toBe(next);
-      for (const spot of lab.exhibits.slice(station.first, station.first + station.pieces)) {
-        expect(spot.face, station.id).toBe(station.face);
-        expect(spot.x - lab.screen.panelWidth / 2, station.id).toBeGreaterThan(station.x0);
-        expect(spot.x + lab.screen.panelWidth / 2, station.id).toBeLessThan(station.x1);
-      }
-      next += station.pieces;
-      // Its name: on its panel, over its screens, under the ceiling, inside its fins.
-      const { label } = station;
-      expect(label.centre - label.height / 2, station.id).toBeGreaterThan(lab.screen.centre + lab.screen.panelHeight / 2);
-      expect(label.centre + label.height / 2, station.id).toBeLessThan(lab.ceiling - 0.4);
-      expect(label.width, station.id).toBeLessThan(station.x1 - station.x0);
-    }
-    // Development, Intelligence, Creative Engineering, Systems: what hangs in each is of its kind.
-    const works = worksOf("lab");
-    const at = (id: string) => {
-      const station = stations.find((candidate) => candidate.id === id)!;
-      return works.slice(station.first, station.first + station.pieces).map((work) => work.slug);
-    };
-    expect(at("development")).toEqual(["llm-interview-academy"]);
-    expect(at("intelligence")).toEqual(["my-company-ai", "rick-clone"]);
-    expect(at("creative")).toEqual(["buraco-negro", "vorcaro-film"]);
-    expect(at("systems")).toEqual(["milclip"]);
+  it("is asked about from the railing, on the line from the lifts, facing the intelligence; and shown whole from there", () => {
+    expect(core.x).toBeCloseTo(PIT.x, 6);
+    expect(core.z).toBeCloseTo(PIT.z, 6);
+    expect(core.stand.x).toBeCloseTo(CORE_STAND.x, 6);
+    expect(Math.hypot(core.stand.x - PIT.x, core.stand.z - PIT.z) - PIT.rim).toBeGreaterThan(0.5);
+    expect(blocked(core.stand.x, core.stand.z)).toEqual([]);
+    // At the stand the key makes a black hole with a line of Python (lab-hole.test.ts); the
+    // technologies are a panel of the same place, opened by the people of the floor.
+    const tech = things.find((thing) => thing.kind === "tech")!;
+    expect(withinReach("lab", core.stand.x, core.stand.z)?.id).toBe("hole:lab");
+    expect(tech.position).toEqual([core.stand.x, lab.y, core.stand.z]);
+    const view = coreView("lab")!;
+    // The camera stays in the room, over the floor, and looks at the middle of the intelligence.
+    expect(view.position[0]).toBeGreaterThan(ROOM.west);
+    expect(view.position[0]).toBeLessThan(ROOM.east);
+    expect(view.position[1]).toBeGreaterThan(lab.y + 1);
+    expect(view.target[1]).toBeCloseTo(lab.y + core.centre + CORE_VIEW.rise, 6);
   });
 
-  it("has a desk in each station, two monitors on it that face the room, under its screens, and a chair", () => {
-    expect(desks).toHaveLength(stations.length);
-    for (const station of stations) {
-      const desk = desks.find((block) => block.id === `desk-${station.id}`)!;
-      expect(desk.x0 > station.x0 && desk.x1 < station.x1, station.id).toBe(true);
-      expect(Math.min(Math.abs(desk.z0 - station.z), Math.abs(desk.z1 - station.z)), station.id).toBeLessThan(0.1);
-      const monitors = lab.furniture.screens.filter((screen) => screen.id.startsWith(`${desk.id}-`));
-      expect(monitors, station.id).toHaveLength(2);
-      for (const monitor of monitors) {
-        expect(monitor.face, monitor.id).toBe(station.face);
-        expect(monitor.x0 >= desk.x0 && monitor.x1 <= desk.x1, monitor.id).toBe(true);
-        expect(monitor.y0, monitor.id).toBeGreaterThanOrEqual(desk.height);
-        expect(monitor.y1, monitor.id).toBeLessThan(lab.screen.centre - lab.screen.panelHeight / 2);
-      }
-      expect(lab.furniture.chairs.some((chair) => chair.id === `${desk.id}-chair`), station.id).toBe(true);
-      // What its monitors show is its own kind of work.
-      expect(STATION_WORK[station.id]).toHaveLength(2);
-    }
-  });
-
-  it("lights a station for whoever stands in front of it, from a free spot, and not from across the room", () => {
-    for (const station of stations) {
-      expect(blocked(station.stand.x, station.stand.z), station.id).toEqual([]);
-      expect(stationLight(0, station.reach)).toBe(1);
-      expect(stationLight(station.reach, station.reach)).toBeCloseTo(1, 9);
-      expect(stationLight(station.reach + 0.6, station.reach)).toBeCloseTo(0.5, 6);
-      expect(stationLight(station.reach + 1.1, station.reach)).toBeGreaterThan(0);
-      expect(stationLight(station.reach + 1.3, station.reach)).toBe(0);
-      // From its own stand, no other station is lit.
-      for (const other of stations) {
-        if (other === station) continue;
-        expect(stationLight(Math.hypot(station.stand.x - other.stand.x, station.stand.z - other.stand.z), other.reach), `${station.id} ${other.id}`).toBe(0);
+  it("builds its ring in the mouth of the pit: four housings in the brief's proportions, the gaps on the hall's axes", () => {
+    // The line the housings are wound round, and how thick they are across it, against the pit's free radius.
+    expect(RING.radius / PIT.edge).toBeGreaterThanOrEqual(0.72);
+    expect(RING.radius / PIT.edge).toBeLessThanOrEqual(0.8);
+    expect((2 * RING.band) / PIT.edge).toBeGreaterThanOrEqual(0.12);
+    expect((2 * RING.band) / PIT.edge).toBeLessThanOrEqual(0.18);
+    expect(RING.tube).toBeLessThan(RING.band);
+    // Four of them, one to a quadrant, each an arc of about sixty degrees.
+    expect(RING.middles).toHaveLength(4);
+    const degrees = (RING.arc * 180) / Math.PI;
+    expect(degrees).toBeGreaterThanOrEqual(55);
+    expect(degrees).toBeLessThanOrEqual(65);
+    const quadrants = new Set(RING.middles.map((middle) => `${Math.sign(Math.cos(middle))}:${Math.sign(Math.sin(middle))}`));
+    expect(quadrants.size).toBe(4);
+    // The gaps are on the axes: the copper's line and the one across it are clear of every housing.
+    for (let axis = 0; axis < 4; axis += 1) {
+      for (const middle of RING.middles) {
+        const off = Math.abs(Math.atan2(Math.sin(middle - (axis * Math.PI) / 2), Math.cos(middle - (axis * Math.PI) / 2)));
+        expect(off, `axis ${axis}`).toBeGreaterThan(RING.arc / 2 + 0.1);
       }
     }
+    // In the pit's mouth, inside its wall, its top under the railing's bar.
+    expect(RING.radius + RING.band).toBeLessThan(PIT.edge - 0.3);
+    expect(RING.y + RING.band).toBeLessThan(RAIL.height);
+    expect(RING.y - RING.band).toBeGreaterThan(-DECK.thickness);
+    // The pit goes down past three levels, each a walkway that the housings' columns stand on.
+    expect(PIT.levels).toHaveLength(3);
+    for (let i = 1; i < PIT.levels.length; i += 1) expect(PIT.levels[i]!).toBeLessThan(PIT.levels[i - 1]! - 2);
+    expect(PIT.levels[PIT.levels.length - 1]!).toBeGreaterThan(-PIT.depth);
+    expect(PIT.edge - PIT.walk).toBeGreaterThan(RING.radius);
   });
 
-  it("keeps its racks in the Systems station, solid, and no robot", () => {
-    const systems = stations.find((station) => station.id === "systems")!;
-    expect(lab.racks.length).toBeGreaterThanOrEqual(4);
-    for (const rack of lab.racks) {
-      expect(rack.x0 >= systems.x0 && rack.x1 <= systems.x1, rack.id).toBe(true);
-      expect(Math.min(Math.abs(rack.z0 - systems.z), Math.abs(rack.z1 - systems.z)), rack.id).toBeLessThan(0.1);
-      expect(rack.height, rack.id).toBeLessThan(lab.ceiling - 1);
-      expect(solid.some((collider) => collider.id === `lab-${rack.id}`), rack.id).toBe(true);
+  it("keeps one light for each experiment inside the track, in the catalogue's order", () => {
+    expect(CHANNELS.count).toBe(pieces.length);
+    expect(CHANNELS.count).toBe(6);
+    // Inside the housings, clear of them.
+    expect(CHANNELS.radius).toBeLessThan(RING.radius - RING.band - 0.2);
+    // Each its own arc, none touching the next.
+    expect(CHANNELS.arc).toBeLessThan((2 * Math.PI) / CHANNELS.count - 0.1);
+    const angles = Array.from({ length: CHANNELS.count }, (_, index) => channelAngle(index));
+    for (let i = 0; i < angles.length; i += 1) {
+      const next = angles[(i + 1) % angles.length]!;
+      const step = Math.atan2(Math.sin(next - angles[i]!), Math.cos(next - angles[i]!));
+      expect(step, `channel ${i}`).toBeCloseTo((2 * Math.PI) / CHANNELS.count, 9);
     }
-    for (const floor of FLOORS) if (floor.id !== "lab") expect(floor.racks.length, floor.id).toBe(0);
+    // The one that lights while a black hole is made is the black hole's own experiment.
+    expect(pieces[HOLE_CHANNEL]!.slug).toBe("buraco-negro");
   });
 
+  it("stands its two arms on the floor outside the railing, with room to pass behind each", () => {
+    for (const [name, arm] of [["placer", ARMS.placer], ["checker", ARMS.checker]] as const) {
+      const base = armBase(arm.angle);
+      const out = Math.hypot(base.x - PIT.x, base.z - PIT.z);
+      // Outside the railing, on the floor, its flange whole on the deck.
+      expect(out - ARMS.foot, name).toBeGreaterThan(PIT.rim + 0.01);
+      expect(walkable(base.x, base.z), name).toBe(false);
+      expect(blocked(base.x, base.z).some((id) => id.startsWith(`lab-arm-${name}`)), name).toBe(true);
+      // Behind it, away from the pit: room for the visitor and somebody of the floor to pass each other.
+      const edge = base.z > PIT.z ? DECK.front : DECK.back;
+      expect(Math.abs(edge - base.z) - ARMS.foot, name).toBeGreaterThan(1.5);
+      const behind = base.z + Math.sign(base.z - PIT.z) * (ARMS.foot + 0.5);
+      for (const x of [base.x - 1.6, base.x, base.x + 1.6]) {
+        expect(walkable(x, behind, 0.32), `${name} ${x}`).toBe(true);
+        expect(blocked(x, behind), `${name} ${x}`).toEqual([]);
+      }
+      // Clear of the lifts' two ways in, and of the workshop's front.
+      for (const z of HQ.lifts.centersZ) expect(Math.abs(base.z - z) - ARMS.foot, name).toBeGreaterThan(1.2);
+      expect(base.x - ARMS.foot, name).toBeGreaterThan(WORKSHOP.x1);
+    }
+  });
+
+  it("stands its command post in the railing where the copper arrives, and leaves the visitor room in front of it", () => {
+    expect(POST.z).toBeCloseTo(PIT.z, 9);
+    // Just outside the railing: integrated in it, not inside the pit.
+    expect(POST.x - POST.depth / 2).toBeGreaterThan(PIT.x + PIT.rim);
+    expect(POST.x - POST.depth / 2 - (PIT.x + PIT.rim)).toBeLessThan(0.25);
+    expect(POST.height).toBeGreaterThan(RAIL.height);
+    expect(walkable(POST.x, POST.z)).toBe(false);
+    expect(blocked(POST.x, POST.z, 0.05)).toContain("lab-post");
+    // Whoever uses it stands in front of it, on the copper's line, nothing in their way.
+    expect(CORE_STAND.x - 0.32).toBeGreaterThan(POST.x + POST.depth / 2);
+    expect(CORE_STAND.x - POST.x).toBeLessThan(1);
+    expect(blocked(CORE_STAND.x, CORE_STAND.z)).toEqual([]);
+  });
+
+  it("has its director receive left of the way in, by the crystals, clear of the way from the lifts", () => {
+    expect(lab.guide!.x).toBeCloseTo(LEON.x, 6);
+    expect(lab.guide!.z).toBeCloseTo(LEON.z, 6);
+    expect(LEON.z).toBeGreaterThan(HQ.lifts.centersZ[0]! + 1);
+    expect(walkable(LEON.x, LEON.z, 0.4)).toBe(true);
+  });
+});
+
+describe("the Lab's station words", () => {
   it("names its stations in the three languages: the names the same in each, what they do in each its own", () => {
     for (const id of STATION_IDS) {
       const names = LOCALES.map((locale) => DICTIONARIES[locale].stations[id].name);
@@ -184,76 +258,6 @@ describe("the Lab as a research lab", () => {
 });
 
 describe("the core of the Lab", () => {
-  it("hangs over a low dais in the middle of the room, under the ceiling, clear of everything, and answers whoever comes near", () => {
-    const dais = lab.blocks.find((block) => block.id === "core-dais")!;
-    expect((dais.x0 + dais.x1) / 2).toBeCloseTo(core.x, 6);
-    expect((dais.z0 + dais.z1) / 2).toBeCloseTo(core.z, 6);
-    expect(dais.height).toBe(core.plinth);
-    expect(core.hung).toBe(true);
-    // A dais, not a table: too high to step onto, low enough not to be a piece of furniture; wider than the ring on it.
-    expect(core.plinth).toBeGreaterThan(0.2);
-    expect(core.plinth).toBeLessThan(0.5);
-    expect(Math.min(dais.x1 - dais.x0, dais.z1 - dais.z0) / 2).toBeGreaterThan(0.95);
-    // The frame round it, well clear of the dais and of the ceiling it hangs from.
-    const frame = core.radius * HUNG.frame;
-    expect(core.centre - frame).toBeGreaterThan(core.plinth + 0.6);
-    expect(core.centre + frame).toBeLessThan(lab.ceiling - 0.5);
-    // Whatever else stands in the room is well clear of it.
-    const others = [...lab.blocks.filter((block) => block !== dais), ...lab.racks];
-    for (const thing of others) {
-      const gap = Math.max(thing.x0 - core.x, core.x - thing.x1, thing.z0 - core.z, core.z - thing.z1) - frame;
-      expect(gap, thing.id).toBeGreaterThan(0.8);
-    }
-    expect(lab.pylons).toEqual([]);
-    // Only the Lab has one.
-    for (const floor of FLOORS) if (floor.id !== "lab") expect(floor.core, floor.id).toBeNull();
-    // How near somebody is: nothing from across the room, all the way at its dais, smoothly between.
-    expect(nearness(HUNG.near.from + 1)).toBe(0);
-    expect(nearness(HUNG.near.to)).toBe(1);
-    expect(nearness(1)).toBe(1);
-    const half = nearness((HUNG.near.from + HUNG.near.to) / 2);
-    expect(half).toBeCloseTo(0.5, 6);
-    expect(nearness(4)).toBeGreaterThan(nearness(5));
-  });
-
-  it("is asked about from a free spot in front of it, and leaves the way from the lifts open", () => {
-    expect(blocked(core.stand.x, core.stand.z)).toEqual([]);
-    expect(withinReach("lab", core.stand.x, core.stand.z)?.kind).toBe("tech");
-    expect(interactablesAt("lab").filter((item) => item.kind === "tech")).toHaveLength(1);
-    // Out of either lift and down the room, nothing stands in the way.
-    for (const door of HQ.lifts.centersZ) {
-      for (let x = ROOM.east - 1; x > -10; x -= 0.1) expect(blocked(x, door, 0.36), `${x.toFixed(1)}, ${door}`).toEqual([]);
-    }
-    // A screen of the Lab still offers its own piece, not the core.
-    for (const item of interactablesAt("lab").filter((candidate) => candidate.kind === "exhibit")) {
-      expect(withinReach("lab", item.position[0], item.position[2])?.id).toBe(item.id);
-    }
-  });
-
-  it("is shown whole when asked about: the camera in the room, clear of everything, the sphere and its plinth left of the panel", () => {
-    const view = coreView("lab")!;
-    const [x, y, z] = view.position;
-    expect(x).toBeGreaterThan(ROOM.west + 0.5);
-    expect(x).toBeLessThan(ROOM.east - 0.5);
-    expect(z).toBeGreaterThan(ROOM.back + 0.5);
-    expect(z).toBeLessThan(ROOM.front - 0.5);
-    expect(y - lab.y).toBeLessThan(lab.ceiling - 0.3);
-    expect(solid.filter((collider) => overlapsBody(collider, x, y - 0.15, z, 0.2, 0.3))).toEqual([]);
-    const half = Math.tan(((CORE_VIEW.fov / 2) * Math.PI) / 180);
-    const distance = Math.hypot(view.target[0] - x, view.target[2] - z);
-    expect(distance).toBeCloseTo(CORE_VIEW.distance, 6);
-    // Up and down: the sphere's top, and the plinth's top.
-    const up = (height: number) => (lab.y + height - view.target[1]) / (distance * half);
-    expect(up(core.centre + core.radius)).toBeLessThan(0.95);
-    expect(up(core.plinth)).toBeGreaterThan(-0.95);
-    // Across: the camera looks from the side one asks from, and the core is left of the middle.
-    const [nx, nz] = [(x - view.target[0]) / distance, (z - view.target[2]) / distance];
-    const right = (px: number, pz: number) => ((px - view.target[0]) * nz + (pz - view.target[2]) * -nx) / (distance * half * (16 / 9));
-    expect(right(core.x, core.z) + core.radius / (distance * half * (16 / 9))).toBeLessThan(0.3);
-    expect(right(core.x, core.z) - core.radius / (distance * half * (16 / 9))).toBeGreaterThan(-1);
-    expect(coreView("office")).toBeNull();
-  });
-
   it("is named in the three languages", () => {
     for (const locale of LOCALES) {
       const words = DICTIONARIES[locale];

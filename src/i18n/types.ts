@@ -107,6 +107,8 @@ export interface Dictionary {
     stick: string;
     /** Whose the mouse is: how to give it to the scene, and how to get the cursor back. */
     pointer: { free: string; held: string };
+    /** On a floor with something overhead to see whole (the Lab's intelligence): the key that composes the camera on it, and what it does. */
+    reframe: { key: string; action: string };
   };
 
   graphics: {
@@ -310,6 +312,195 @@ export interface Dictionary {
     devices: { title: string; desktop: string; tablet: string; phone: string };
   };
 
+  /**
+   * The Lab's gallery of experiments (lab/Showcase.ts, play/ShowcasePanel.tsx): what its long
+   * panel says of each of the six, what is done with each, and how each was made. The names of
+   * the technologies, the addresses and the catalogue's own account of each come from the data.
+   */
+  showcase: {
+    title: string;
+    /** The group of the six buttons, for a screen reader. */
+    choose: string;
+    /** One of them, for a screen reader: "Experiment 04: Black Hole". */
+    item: (number: string, name: string) => string;
+    /** Which of how many is shown: "02 / 06". */
+    position: (number: string, total: string) => string;
+    /** Under an experiment's main button: how it was made, in the same panel. */
+    how: string;
+    /** From how it was made back to the experiment. */
+    back: string;
+    /** Out of the gallery (beside the key's name: "Esc"). */
+    exit: string;
+    /** The keys, for whoever asks: arrows, Enter, Esc. */
+    keys: string;
+    /** The three parts of how an experiment was made, and what follows them. */
+    challenge: string;
+    decision: string;
+    result: string;
+    /** Beside a link that opens another tab. */
+    newTab: string;
+    /** Before what somebody of the floor says of the experiment shown: their name. */
+    says: (name: string) => string;
+    /** What somebody of the floor says of each to a guide's visitor, by its slug: a question that is answered by going to see it. */
+    invites: Readonly<Record<string, string>>;
+    /** After the question: "It is experiment 04." */
+    is: (number: string) => string;
+    /** Each of the six, by its slug. */
+    pieces: Readonly<
+      Record<
+        string,
+        {
+          /** Its name as the panel writes it, and a second line of it where it has one (the film's). */
+          name: string;
+          subtitle?: string;
+          /** What is done with it, in a line. */
+          line: string;
+          /** Its main button. */
+          action: string;
+          /** What somebody of the floor says of it while the panel is looked at. */
+          says: string;
+          /** How it was made: what was hard, and what was decided. What can be seen of it is the catalogue's own account. */
+          challenge: string;
+          decision: string;
+          /** What of this panel is a demonstration and not the project itself, said plainly. */
+          honest: string;
+        }
+      >
+    >;
+    /** LLM Interview Academy: a question, a sample answer and its correction. The question and the two answers are not here: they are English in every language. */
+    academy: {
+      question: string;
+      sample: string;
+      corrected: string;
+      /** Why the word was added, in the visitor's language. */
+      explain: string;
+      /** For a screen reader, after the corrected sentence: the word the correction added. */
+      added: (word: string) => string;
+      retry: string;
+      open: string;
+    };
+    /** My Company AI: a request crossing the office. */
+    company: {
+      /** Over the office: nothing here calls an agent. */
+      label: string;
+      /** The request, as an example. */
+      task: string;
+      /** Before the request: "Task". */
+      taskLabel: string;
+      roles: Readonly<Record<"coordination" | "research" | "creation" | "review", string>>;
+      /** What each post is doing while the request is at it. */
+      doing: Readonly<Record<"coordination" | "research" | "creation" | "review", string>>;
+      /** Before anything is sent. */
+      waiting: string;
+      delivered: string;
+      /** The text handed in, and the same text after a revision. */
+      draft: string;
+      revised: string;
+      revise: string;
+      revisedLabel: string;
+      repeat: string;
+      /** Under the delivery: nothing leaves this page. */
+      nothing: string;
+    };
+    /** Rick Clone: how a question becomes a spoken answer, shown on a head that is nobody's. */
+    clone: {
+      label: string;
+      /** The two questions, and the steps each one's answer goes through: a short name and a sentence. */
+      questions: readonly { readonly ask: string; readonly steps: readonly { readonly name: string; readonly says: string }[] }[];
+      /** Under the head: it is a drawing, not Rick and not his voice. */
+      note: string;
+      again: string;
+    };
+    /** The black hole: the way to the Lab's core. */
+    hole: {
+      going: string;
+      /** Under the moving picture: what it is. */
+      note: string;
+    };
+    /** In place of a picture that did not come. */
+    missing: string;
+    /** The film. */
+    film: {
+      /** Under the frame: what the picture is. */
+      note: string;
+    };
+    /** MilClip: a cut marked out of a wide film. */
+    clip: {
+      original: string;
+      vertical: string;
+      /** The slider that moves the window of the cut, for a screen reader, and what it says of where it is. */
+      window: string;
+      windowAt: (percent: number) => string;
+      start: string;
+      end: string;
+      /** A mark's moment, for a screen reader: "7.5 seconds". */
+      moment: (clock: string) => string;
+      /** The length of the cut: "6.0 s". */
+      length: (seconds: string) => string;
+      redo: string;
+      /** While the cut plays, and once it has. */
+      playing: string;
+      played: string;
+      /** Whose film the excerpt is. */
+      credit: string;
+      /** Why there is no caption on it. */
+      silent: string;
+      /** A preview is not a file. */
+      preview: string;
+      /** The film did not load: the still stands in. */
+      failed: string;
+      /** Neither the film nor its still came. */
+      failedAll: string;
+      /** On a narrow screen: which of the two pictures is shown. */
+      show: string;
+    };
+  };
+
+  /**
+   * The black hole a visitor makes at the Lab's pit with one line of Python (lab/Hole.ts,
+   * play/HolePanel.tsx). The code itself is not here: it is the same in every language, with a
+   * decimal point, because it is what runs.
+   */
+  hole: {
+    /** For a screen reader: what kind of thing this is, and its name. */
+    label: string;
+    title: string;
+    /** What is asked first: what to type, with a keyboard and with a finger. */
+    invite: string;
+    inviteTouch: string;
+    /** The field, for a screen reader: a mass in solar masses, and the range it takes. */
+    mass: string;
+    run: string;
+    /** Under the code while it is edited: what the first line does. And once it has run: what the second did. */
+    assign: string;
+    multiply: string;
+    /** Nothing typed; and anything that is not a whole number in the range. */
+    empty: string;
+    invalid: string;
+    /** Enter pressed before Python has loaded. */
+    preparing: string;
+    /** The result, in two lines: "10 solar masses", "Horizon radius ≈ 29.5 km" — the numbers come formatted. */
+    suns: (mass: string) => string;
+    radius: (radius: string) => string;
+    /** A run after another with a different mass: "10 → 20 solar masses", "29.5 → 59 km". */
+    sunsCompared: (massBefore: string, mass: string) => string;
+    radiusCompared: (radiusBefore: string, radius: string) => string;
+    /** By the result: what the picture is and is not. */
+    note: string;
+    /** What Leon asks after a run: for a mass that can be doubled, and for one that cannot. */
+    double: string;
+    compare: string;
+    change: string;
+    back: string;
+    /** Python could not be loaded: what is said, and what can be done. */
+    failed: string;
+    retry: string;
+    /** Takes the visitor to the gallery's own black hole, which needs no Python. */
+    gallery: string;
+    /** At the foot, small: what runs the line. */
+    engine: string;
+  };
+
   /** The core of the Lab, and its panel: every technology the building's pieces were made with. */
   technologies: {
     title: string;
@@ -379,6 +570,8 @@ export interface Dictionary {
       cinema: string;
       core: string;
       skill: string;
+      gallery: string;
+      hole: string;
     };
     /** Under a way that leads somewhere: the sede takes the visitor there. */
     goes: string;
@@ -471,6 +664,12 @@ export interface Dictionary {
     /** The link that brings this page of text up over the scene, and the one that puts it away. */
     open: string;
     close: string;
+    /**
+     * The Lab's exercise (a black hole made with one line of Python), as it is read where there is
+     * no scene and no interpreter: what it is, and under its two lines of code an example written
+     * out — not a run.
+     */
+    hole: { title: string; line: string; example: string };
   };
 
   /**
@@ -611,5 +810,39 @@ export interface Dictionary {
     skillLink: string;
     /** The keys, in a line: arrows change the film, space holds it, Escape gets up. */
     keys: string;
+  };
+  /**
+   * Project Genesis, in the Lab: a concept being planned, shown in a room of its own beyond the
+   * floor's back edge. Nothing of it runs; these are the words of its plate, its door, its stand
+   * and its sheet, and the one line Iara says of it when she is there.
+   */
+  genesis: {
+    /** Over the name on the plate: the concept's number, never a floor's. */
+    number: string;
+    name: string;
+    /** Where it stands: planned, not made. */
+    status: string;
+    /** The sign over the door, before the number: the name alone. */
+    sign: string;
+    /** The amber band under the sign over the door: care, not danger. */
+    caution: string;
+    /** On the reader, as the door is let open. */
+    granted: string;
+    /** The panel on the room's right wall: its title and the three subjects of research it lists (nothing to pick). */
+    plan: { title: string; topics: readonly [string, string, string] };
+    /** What Iara says, once a visit, as the visitor first comes round the wall. */
+    says: string;
+    /** The sheet: its question, what it says, and the subjects it may go on to one day. */
+    question: string;
+    body: string;
+    themesTitle: string;
+    themes: string;
+    /** Its way out, back to the room. */
+    close: string;
+    /** On a phone, the sheet folds down to its head and opens again. */
+    fold: string;
+    unfold: string;
+    /** The line the text version of the site says of it (the Lab's experiments end with it). */
+    note: string;
   };
 }

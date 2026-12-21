@@ -20,6 +20,9 @@ import { ProjectExperience, ProjectIndex } from "./ProjectPanels";
 import { PanelShell } from "./PanelShell";
 import { CategoryPanel, SkillPanel } from "./StudioPanels";
 import { GuidePanel } from "./GuidePanel";
+import { HolePanel } from "./HolePanel";
+import { GenesisPanel } from "./GenesisPanel";
+import { ShowcasePanel } from "./ShowcasePanel";
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -57,6 +60,12 @@ export function Panels() {
       return <GuidePanel target={panel} />;
     case "aquarium":
       return <AquariumPanel />;
+    case "showcase":
+      return <ShowcasePanel />;
+    case "hole":
+      return <HolePanel />;
+    case "genesis":
+      return <GenesisPanel />;
     default:
       return null;
   }
@@ -306,10 +315,13 @@ function SketchSheet({ work, index, whatsapp, room }: { work: Work; index: numbe
  * and the pieces are named here; asked again, the core goes back to going round by itself.
  */
 function TechPanel() {
-  const { technologies, floors } = useDictionary();
+  const { technologies, floors, showcase } = useDictionary();
   const tech = useInteraction((state) => state.tech);
   const setTech = useInteraction((state) => state.setTech);
+  const requestVisit = useInteraction((state) => state.requestVisit);
   const title = (slug: string) => pieceBySlug(slug);
+  // The Lab's own pieces are on this floor, in its gallery: from here, each goes there.
+  const experiments = worksOf("lab").map((work) => work.slug);
 
   return (
     <PanelShell label={floors.lab.name} title={technologies.title} testId="tech-panel" scene>
@@ -343,11 +355,31 @@ function TechPanel() {
                   <ul className="flex flex-wrap gap-2 pb-4" data-testid="tech-pieces">
                     {node.pieces.map((slug) => {
                       const piece = title(slug);
-                      return piece ? (
+                      if (!piece) return null;
+                      const at = experiments.indexOf(slug);
+                      // An experiment of this floor is a way to it: the gallery opens on it, chosen from the intelligence.
+                      return at >= 0 ? (
+                        <li key={slug} className="border border-signal-deep text-xs text-ash">
+                          <button
+                            type="button"
+                            onClick={() => requestVisit(slug, "lab")}
+                            aria-label={showcase.item(two(at + 1), piece.title)}
+                            className="flex min-h-11 items-center gap-2 px-3 py-1 text-left transition-colors hover:text-signal focus-visible:text-signal"
+                            data-testid={`tech-piece-${slug}`}
+                          >
+                            <span>
+                              {piece.title} <span className="text-smoke">· {floors[piece.floor].name}</span>
+                            </span>
+                            <span aria-hidden="true" className="text-signal">
+                              →
+                            </span>
+                          </button>
+                        </li>
+                      ) : (
                         <li key={slug} className="border border-line px-2 py-1 text-xs text-ash">
                           {piece.title} <span className="text-smoke">· {floors[piece.floor].name}</span>
                         </li>
-                      ) : null;
+                      );
                     })}
                   </ul>
                 )}

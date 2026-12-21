@@ -27,6 +27,16 @@ export interface PlayerSeat {
   readonly fit: SeatFit;
 }
 
+/** A place a step away that the character is asked to stand at, and the way it then faces. */
+export interface PlayerStand {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+}
+
+/** How fast the character takes that step (m/s): a walk. */
+const STEP_SPEED = 1.5;
+
 /** What the player needs from whoever resolves collisions. */
 export interface CharacterBody {
   /** Tries to move by `desired`; answers with what was possible and whether it ended on the ground. */
@@ -70,6 +80,9 @@ export class PlayerSystem {
   private veil = 1;
   /** Whether the character has stepped out of the picture (see `stepAside`). */
   private away = false;
+  /** A place a step away that the character is asked to stand at (see `stand`), and how far it has turned to it (0 to 1). */
+  private post: PlayerStand | null = null;
+  private turned = 0;
   private readonly here = new Vector3();
 
   constructor(
@@ -138,9 +151,20 @@ export class PlayerSystem {
     this.away = away;
   }
 
+  /**
+   * Asks the character to stand at a place a step from where it is (the Lab's command post, to
+   * the side of it, so that the post is seen), or — with null — back where its body is. It walks
+   * there: its body stays, as in a chair, and what is drawn of it takes the step.
+   */
+  stand(post: PlayerStand | null): void {
+    this.post = post;
+  }
+
   private unseat(): void {
     this.sitting = null;
     this.chair = null;
+    this.post = null;
+    this.turned = 0;
     this.veil = 1;
     this.avatar.root.position.set(0, 0, 0);
     this.avatar.setSeat(0);
@@ -234,12 +258,36 @@ export class PlayerSystem {
       avatar.root.position.set(seated.position[0] - this.here.x, seated.position[1] - this.here.y, seated.position[2] - this.here.z);
     }
 
-    avatar.setHeading(seated ? seated.heading : motor.heading);
-    const state = this.locomotion.update(motor.speed, delta);
+    // A step to a place it is asked to stand at, and back: at a walk, turning to it as it goes.
+    let stepping = 0;
+    let facing = motor.heading;
+    if (!seated) {
+      const post = this.controlled ? this.post : null;
+      const drawn = avatar.root.position;
+      let dx = -drawn.x;
+      let dz = -drawn.z;
+      if (post) {
+        this.root.getWorldPosition(this.here);
+        dx += post.x - this.here.x;
+        dz += post.z - this.here.z;
+      }
+      const far = Math.hypot(dx, dz);
+      if (far > 1e-4) {
+        const go = Math.min(far, STEP_SPEED * delta);
+        drawn.x += (dx / far) * go;
+        drawn.z += (dz / far) * go;
+        if (far > 0.04) stepping = STEP_SPEED;
+      }
+      this.turned = post ? Math.min(1, this.turned + delta * 3) : Math.max(0, this.turned - delta * 3);
+      if (post && this.turned > 0) facing = motor.heading + shortestAngle(motor.heading, post.heading) * this.turned * this.turned * (3 - 2 * this.turned);
+    }
+
+    avatar.setHeading(seated ? seated.heading : facing);
+    const state = this.locomotion.update(Math.max(motor.speed, stepping), delta);
     avatar.setState(state);
-    avatar.update(delta, motor.speed, motor.grounded ? 0 : (this.body?.groundDistance() ?? 0), motor.backward);
+    avatar.update(delta, Math.max(motor.speed, stepping), motor.grounded ? 0 : (this.body?.groundDistance() ?? 0), motor.backward);
     // Only the follow camera gets close enough to matter; composed shots keep their distance.
-    if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance) * this.veil);
+    if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance, playerLink.closeFade ?? undefined) * this.veil);
 
     // The head looks where the view looks, a little ahead of the body: round to it while the
     // body is still turning or is walking sideways, and up or down with the view's tilt. A

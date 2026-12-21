@@ -10,10 +10,12 @@ import type { Fonts } from "@/game/world/text";
 import { fontsReady, siteFonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadFloor } from "./assets";
+import type { HoleState } from "./lab/Hole";
 import type { Host } from "@/game/world/office/Host";
 import type { StaffFigure } from "./Guide";
 import { loadTokens, type NetworkTokens } from "@/game/world/office/Tokens";
 import { FloorRuntime, type FilmRoute, type FloorWords } from "./FloorRuntime";
+import type { DoorEvent } from "./lab/genesisDoor";
 
 export interface FloorManagerOptions {
   readonly lightmap: LightmapSize;
@@ -100,6 +102,41 @@ export class FloorManager {
   /** On the floor on stage: what its core is lighting because somebody asked, or "". */
   get coreFocus(): string {
     return this.current?.coreFocus ?? "";
+  }
+
+  /** The black hole the visitor has made at the Lab's pit, for the frame to come (the Lab on stage; nothing elsewhere). */
+  make(state: HoleState): void {
+    this.current?.make(state);
+  }
+
+  /** The black hole as the scene of the floor on stage has it: how much of itself, how big as drawn, how many runs begun. */
+  get hole(): { presence: number; drawn: number; formations: number; forming: boolean; ready: boolean; settled: number } {
+    return this.current?.hole ?? { presence: 0, drawn: 0, formations: 0, forming: false, ready: false, settled: 0 };
+  }
+
+  /** The Lab's gallery shows another experiment, when the Lab is the floor on stage. */
+  showExperiment(slug: string, from: "bench" | "core", quiet = false): void {
+    this.current?.showExperiment(slug, from, quiet);
+  }
+
+  /** The visitor asks the Lab's Genesis door to open (the Lab on stage). @returns whether it was taken */
+  askGenesisDoor(): boolean {
+    return this.current?.askGenesisDoor() ?? false;
+  }
+
+  /** What the Lab's Genesis door did since this was last asked, once. */
+  takeGenesisEvent(): DoorEvent {
+    return this.current?.takeGenesisEvent() ?? null;
+  }
+
+  /** The Lab's gallery is looked at, when the Lab is the floor on stage: its panel gives way to the interface. */
+  inspectGallery(amount: number, covered: boolean): void {
+    this.current?.inspectGallery(amount, covered);
+  }
+
+  /** The experiment the gallery of the floor on stage shows, or "". */
+  get experiment(): string {
+    return this.current?.experiment ?? "";
   }
 
   /** On the floor on stage: the station of the Research Lab the visitor is at, or "". */

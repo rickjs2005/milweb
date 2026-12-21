@@ -98,7 +98,10 @@ describe("floor colliders", () => {
       expect(blockedAt(8, y, -3), floor.id).toEqual([]);
       expect(blockedAt(8, y, -15), floor.id).toEqual([]);
       expect(blockedAt(ROOM.west - 0.2, y, middle)).toContain(`${floor.id}-wall-west`);
-      expect(blockedAt(0, y, ROOM.back - 0.2)).toContain(`${floor.id}-wall-back`);
+      // The Lab's back is the rock of the passage to Project Genesis there (floors/lab/plan.ts, GENESIS): closed all the same.
+      const back = blockedAt(0, y, ROOM.back - 0.2);
+      if (floor.cavern) expect(back.some((id) => id === `${floor.id}-wall-back` || id.startsWith(`${floor.id}-genesis-`)), floor.id).toBe(true);
+      else expect(back).toContain(`${floor.id}-wall-back`);
       expect(blockedAt(0, y, ROOM.front + 0.2)).toContain(`${floor.id}-wall-front`);
       // Between the two doorways the lift wall is solid.
       const between = (HQ.lifts.centersZ[0]! + HQ.lifts.centersZ[1]!) / 2;
@@ -139,7 +142,8 @@ describe("what the floors show", () => {
   it("has a piece for every screen and a screen for every piece", () => {
     for (const floor of FLOORS) {
       // The cinema's foyer hangs a poster for some of its films: the rest are chosen in the bar.
-      const pieces = isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? FOYER : [];
+      // The Lab hangs none: its experiments are shown one at a time on its gallery's long panel.
+      const pieces = floor.cavern ? [] : isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? FOYER : [];
       expect(floor.exhibits.length, floor.id).toBe(pieces.length);
     }
   });
@@ -176,9 +180,9 @@ describe("what the floors show", () => {
         continue;
       }
       // A floor's own screens are the building's, smaller: the same shape, on the same line —
-      // but in the Lab, a display over a bench, high enough for the monitors on the bench under it.
+      // but in the Lab (a cavern), lower: its screens were terminals at eye level (it hangs none now).
       expect(floor.screen.width / floor.screen.height).toBeCloseTo(SCREEN.width / SCREEN.height, 6);
-      if (floor.id === "lab") expect(floor.screen.centre).toBeGreaterThan(SCREEN.centre);
+      if (floor.id === "lab") expect(floor.screen.centre).toBeLessThan(SCREEN.centre);
       else expect(floor.screen.centre).toBe(SCREEN.centre);
       expect(floor.screen.width).toBeLessThanOrEqual(SCREEN.width);
     }
@@ -223,7 +227,8 @@ describe("things within reach", () => {
       const [x, y, z] = item.position;
       expect(y, item.id).toBe(floorLevel(item.place));
       expect(blockedAt(x, y, z), item.id).toEqual([]);
-      expect(withinReach(item.place, x, z)?.id).toBe(item.id);
+      // Something with no reach of its own is opened from somewhere else (the Lab's technologies, from where its modules are joined).
+      if (item.radius > 0) expect(withinReach(item.place, x, z)?.id).toBe(item.id);
     }
   });
 
@@ -245,13 +250,16 @@ describe("things within reach", () => {
     ).toEqual(["huang", "jobs", "ng", "turing"]);
     expect(interactablesAt("office").some((item) => item.kind === "contact")).toBe(true);
     expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(FOYER.length);
-    for (const floor of ["projects", "sketches", "lab"] as const) {
+    for (const floor of ["projects", "sketches"] as const) {
       expect(
         interactablesAt(floor)
           .filter((item) => item.kind === "exhibit")
           .map((item) => item.slug),
       ).toEqual(worksOf(floor).map((work) => work.slug));
     }
+    // The Lab's six are one thing, its gallery, stood at from anywhere along its bench.
+    expect(interactablesAt("lab").filter((item) => item.kind === "exhibit")).toHaveLength(0);
+    expect(interactablesAt("lab").some((item) => item.id === "showcase:lab")).toBe(true);
   });
 
   it("offer nothing out in the room, and hold on a little to what was within reach", () => {

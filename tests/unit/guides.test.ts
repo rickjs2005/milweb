@@ -119,7 +119,10 @@ describe("the guides of the departments", () => {
       const things = interactablesAt(floor);
       for (const way of ways) {
         if (way.kind === "index") continue;
-        const found = things.find((thing) => thing.id === way.match || (thing.kind === "exhibit" && thing.slug === way.match));
+        // An experiment of the Lab is shown at its gallery, chosen there: the gallery is the thing.
+        const found = things.find(
+          (thing) => thing.id === way.match || (thing.kind === "exhibit" && thing.slug === way.match) || (thing.kind === "showcase" && way.kind === "piece" && floor === "lab"),
+        );
         expect(found, `${floor} ${way.id}`).toBeDefined();
       }
     }
@@ -129,7 +132,9 @@ describe("the guides of the departments", () => {
     expect(sofia[0]).toMatchObject({ kind: "featured", match: worksOf("projects").find((work) => work.featured)!.slug });
     expect(sofia.map((way) => way.kind)).toEqual(["featured", "index", "quote"]);
     expect(guideWays("media").filter((way) => way.kind === "category")).toHaveLength(5);
-    expect(guideWays("lab").map((way) => way.kind)).toEqual(["core", ...floorById("lab").stations.map(() => "station")]);
+    // The Lab as a cavern has no stations: Leon offers the core, the gallery and each experiment in it.
+    const stations = floorById("lab").stations;
+    expect(guideWays("lab").map((way) => way.kind)).toEqual(["hole", "core", ...(stations.length > 0 ? stations.map(() => "station") : ["gallery", ...worksOf("lab").map(() => "piece")])]);
     expect(guideWays("sketches").filter((way) => way.kind === "piece")).toHaveLength(worksOf("sketches").length);
   });
 

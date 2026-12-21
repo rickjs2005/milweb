@@ -1,6 +1,7 @@
 import { CLIPS, FOYER, isGallery, worksOf } from "@/data/portfolio";
 import { HQ, type Vec3 } from "@/game/world/layout";
 import { SENTENCE_PLACES, SENTENCES } from "@/game/world/lobby/sentences";
+import { GALLERY, GENESIS } from "@/game/world/floors/lab/plan";
 import { cabinSpot, CABINS, categoryPanels, CATEGORY_WALL, faceVector, FLOORS, floorLevel, PLACES, SKILL_BOARD, socialAt, type PlaceId } from "@/game/world/places";
 
 /**
@@ -28,6 +29,17 @@ import { cabinSpot, CABINS, categoryPanels, CATEGORY_WALL, faceVector, FLOORS, f
  *               place in the building is this; it is never within reach)
  *   aquarium    by the long glass of the office's reef tank: look into it (the camera goes down
  *               to the water, the character steps out of the picture, the fish come to see)
+ *   showcase    at the bench of the Lab's gallery of experiments: look at them on its long panel
+ *               (the camera steps back to it, square on), choose among the six, open one's sheet
+ *   hole        at the railing of the Lab's pit, where the copper ends: make a black hole with
+ *               one line of Python (the camera goes out over the hall, the character steps out
+ *               of the picture). In the cavern this is what the stand is for: the technologies
+ *               are opened by somebody of the floor, and are never within reach by themselves
+ *   genesisDoor in front of the shut door of the Lab's Genesis room, looking at it: asks for it to
+ *               open (no panel: the door is let open, and the visitor walks in — lab/genesisDoor.ts)
+ *   genesis     at the reading stand in the Lab's Genesis room: what the concept is (the camera
+ *               steps back to the chamber, the character steps out of the picture). A concept
+ *               being planned: the sheet says so, and nothing in it runs
  *   guide       by one of the people of a floor nobody receives on — its director (Sofia, Andre,
  *               Leon, Maya) or its specialist (Caio, Lara, Iara, Theo): talk to them, and be taken
  *               to what their floor has. They walk about: where they are now is given each frame
@@ -50,6 +62,10 @@ export type InteractionKind =
   | "skill"
   | "projects"
   | "aquarium"
+  | "showcase"
+  | "hole"
+  | "genesis"
+  | "genesisDoor"
   | "guide";
 
 export interface Interactable {
@@ -183,9 +199,34 @@ function build(): Interactable[] {
       const { watch, reach, stand } = floor.aquarium;
       list.push({ id: `aquarium:${floor.id}`, place: floor.id, kind: "aquarium", position: [watch.x, floor.y, watch.z], radius: reach, index: 0, looks: [(stand.x0 + stand.x1) / 2, (stand.z0 + stand.z1) / 2] });
     }
+    // The Lab's gallery of experiments: one thing, stood at from anywhere along its bench.
+    if (floor.cavern) {
+      GALLERY.stand.spots.forEach(({ x, z }, nth) => {
+        list.push({
+          id: nth === 0 ? `showcase:${floor.id}` : `showcase:${floor.id}:${nth + 1}`,
+          place: floor.id,
+          kind: "showcase",
+          position: [x, floor.y, z],
+          radius: GALLERY.stand.reach,
+          index: 0,
+          looks: [x, GALLERY.z],
+        });
+      });
+    }
+    // Project Genesis, in the room beyond the Lab's back edge: one stand, read from in front of it;
+    // and its door, asked to open from the hall (only while it is shut: WorldDirector).
+    if (floor.cavern) {
+      const { reader, stand, door } = GENESIS;
+      list.push({ id: `genesis:${floor.id}`, place: floor.id, kind: "genesis", position: [reader.x, floor.y, reader.z], radius: reader.reach, index: 0, looks: [stand.x, stand.z] });
+      const middle = (door.x0 + door.x1) / 2;
+      list.push({ id: `genesis-door:${floor.id}`, place: floor.id, kind: "genesisDoor", position: [middle, floor.y, GENESIS.z1 + 1.05], radius: 1.35, index: 0, looks: [middle, GENESIS.z1] });
+    }
     if (floor.core) {
       const { stand, reach } = floor.core;
-      list.push({ id: `tech:${floor.id}`, place: floor.id, kind: "tech", position: [stand.x, floor.y, stand.z], radius: reach, index: 0, looks: [floor.core.x, floor.core.z] });
+      // In the cavern the stand is where a black hole is made with a line of Python (it goes
+      // first: it is what is within reach there); the technologies are opened by somebody of the floor.
+      if (floor.cavern) list.push({ id: `hole:${floor.id}`, place: floor.id, kind: "hole", position: [stand.x, floor.y, stand.z], radius: reach, index: 0, looks: [floor.core.x, floor.core.z] });
+      list.push({ id: `tech:${floor.id}`, place: floor.id, kind: "tech", position: [stand.x, floor.y, stand.z], radius: floor.cavern ? 0 : reach, index: 0, looks: [floor.core.x, floor.core.z] });
     }
     if (floor.cinema && CLIPS[0]) {
       // Sitting down from here starts the programme at its first film.

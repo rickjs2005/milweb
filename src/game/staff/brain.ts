@@ -49,6 +49,29 @@ export interface StaffSenses {
   readonly busy: boolean;
   /** Where the floor's other people stand: nobody walks into a colleague. */
   readonly others: readonly PlanPoint[];
+  /**
+   * A part of the floor the visitor is looking at through a camera that stands back from it
+   * (the Lab's gallery of experiments): true for a place in that picture. Nobody stays in it,
+   * goes to a place in it, or takes a way through it. Null or absent when nothing is.
+   */
+  readonly clear?: ClearOf | null;
+}
+
+/** Whether a place on the plan is in a picture that is to be kept clear of people. */
+export type ClearOf = (x: number, z: number) => boolean;
+
+/** Whether a way, from somebody's feet through its turns, goes through a picture to be kept clear. */
+export function crossesClear(way: readonly PlanPoint[], clear: ClearOf): boolean {
+  for (let step = 1; step < way.length; step += 1) {
+    const a = way[step - 1]!;
+    const b = way[step]!;
+    const pieces = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.4));
+    for (let piece = 1; piece <= pieces; piece += 1) {
+      const t = piece / pieces;
+      if (clear(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return true;
+    }
+  }
+  return false;
 }
 
 /** Distances that decide how a person minds the visitor (metres on the plan). */
@@ -172,6 +195,12 @@ export class StaffBrain {
 
   /** The visitor as perceived: where, how fast, for how long still, whether attended. */
   private seen: { x: number; y: number; z: number } | null = null;
+  /** The picture to keep out of, as last perceived (StaffSenses.clear). */
+  private clearOf: ClearOf | null = null;
+  /** When a place in that picture is next looked at again (nowhere else to go, the first time). */
+  private clearCheck = 0;
+  /** Presenting, until when the eyes stay on the thing (it has just changed). */
+  private pointUntil = 0;
   private visitorSpeed = 0;
   private stillFor = 0;
   private attending = false;
@@ -341,23 +370,47 @@ export class StaffBrain {
 
   /**
    * Asked to present something to the visitor, who has been taken to stand at `stand` in front of
-   * `thing`: they come to stand beside it, and present it while the visitor is there.
+   * `thing`: they come to stand beside it, and present it while the visitor is there. `beside` is
+   * where to stand for a thing that is looked at from far back (the Lab's gallery: at its end,
+   * out of the picture), in order of preference; without it, at the visitor's side. `standing` is
+   * where the colleagues who are not walking are: the way goes round them.
    */
-  present(stand: PlanPoint, thing: Gaze): boolean {
+  present(stand: PlanPoint, thing: Gaze, beside?: readonly PlanPoint[], clear: ClearOf | null = null, standing: readonly PlanPoint[] = []): boolean {
     const across = Math.atan2(thing.x - stand.x, thing.z - stand.z) + Math.PI / 2;
     // Beside it, on the side they come from first: a way round the visitor is no way to arrive.
     const places: PlanPoint[] = [];
-    for (const side of [1, -1]) {
-      for (const reach of [1.35, 1.7]) places.push({ x: stand.x + Math.sin(across) * side * reach, z: stand.z + Math.cos(across) * side * reach });
+    if (beside) places.push(...beside);
+    else {
+      for (const side of [1, -1]) {
+        for (const reach of [1.35, 1.7]) places.push({ x: stand.x + Math.sin(across) * side * reach, z: stand.z + Math.cos(across) * side * reach });
+      }
+      places.sort((a, b) => Math.hypot(a.x - this.x, a.z - this.z) - Math.hypot(b.x - this.x, b.z - this.z));
     }
-    places.sort((a, b) => Math.hypot(a.x - this.x, a.z - this.z) - Math.hypot(b.x - this.x, b.z - this.z));
     for (const at of places) {
       if (!this.setup.navigation.standable(at)) continue;
-      const way = this.setup.navigation.route({ x: this.x, z: this.z }, at);
-      if (!way || routeDistance([{ x: this.x, z: this.z }, ...way], stand) < 0.9) continue;
-      if (this.start({ kind: "present", at, stand, thing }, 60)) return true;
+      // Already there (the place is their own): nothing to walk.
+      const here = Math.hypot(at.x - this.x, at.z - this.z) < 0.3;
+      // Round whoever stands on the floor: come up against a colleague at the railing, they would wait, and give the errand up.
+      const way = here ? [] : this.setup.navigation.route({ x: this.x, z: this.z }, at, standing);
+      if (!way || (!here && routeDistance([{ x: this.x, z: this.z }, ...way], stand) < 0.9)) continue;
+      // Not through the picture the visitor is looking at: whoever is not near enough carries on with their day.
+      if (clear && (clear(at.x, at.z) || crossesClear([{ x: this.x, z: this.z }, ...way], clear))) continue;
+      if (this.start({ kind: "present", at, stand, thing }, 60, standing)) return true;
     }
     return false;
+  }
+
+  /** Where they present from, while they do (or are on the way to it). */
+  get presentingAt(): PlanPoint | null {
+    return this.plan.kind === "present" ? this.plan.at : null;
+  }
+
+  /** Presenting, shows the thing again now: it has changed (another experiment chosen on the Lab's gallery). */
+  indicate(): void {
+    if (this.plan.kind !== "present") return;
+    this.pointUntil = this.clock + 2.4;
+    this.nextGesture = Math.min(this.nextGesture, this.clock + 0.2);
+    this.span = Math.max(this.span, 60);
   }
 
   /** Lets go of a colleague's meeting or an errand: back to the routine. */
@@ -370,6 +423,7 @@ export class StaffBrain {
     const dt = Math.min(delta, 0.1);
     this.clock += dt;
     this.perceive(dt, senses.visitor);
+    this.clearOf = senses.clear ?? null;
     const visitor = this.seen;
     const distance = visitor ? Math.hypot(visitor.x - this.x, visitor.z - this.z) : Infinity;
 
@@ -407,6 +461,18 @@ export class StaffBrain {
     if (talking || this.attending) {
       this.mind(dt, visitor!, talking);
       return;
+    }
+
+    // 2a. A place in a picture the visitor is looking at from across the floor is left, and not gone to.
+    if (this.clearOf && this.plan.kind === "spot" && this.clock >= this.clearCheck && this.clearOf(this.plan.spot.x, this.plan.spot.z)) {
+      if (this.sitting > 0) {
+        this.rise(dt);
+        this.current = "working";
+        return;
+      }
+      this.clearCheck = this.clock + 2;
+      this.last = this.plan.spot;
+      this.finish();
     }
 
     // 2. The way: a visitor come for what a place stands beside has it to themselves.
@@ -564,7 +630,8 @@ export class StaffBrain {
       }
     }
     this.turn(dt, headingTo(spot, spot.faces));
-    this.left -= dt;
+    // A colleague on their way over is waited for: the time here runs on once they have come and gone.
+    if (!guest) this.left -= dt;
     if (spot.gestures && this.clock >= this.nextGesture) {
       this.gestureQueue = "interact";
       this.nextGesture = this.clock + this.between(spot.gestures);
@@ -636,7 +703,7 @@ export class StaffBrain {
     this.current = there ? "presenting" : "observing";
     if (there) {
       this.turn(dt, Math.atan2(visitor.x - this.x, visitor.z - this.z));
-      this.gaze = this.clock % 7 < 4.6 ? this.eyesOf(visitor) : plan.thing;
+      this.gaze = this.clock >= this.pointUntil && this.clock % 7 < 4.6 ? this.eyesOf(visitor) : plan.thing;
       if (this.clock >= this.nextGesture) {
         this.gestureQueue = "interact";
         this.nextGesture = this.clock + this.between([3, 5]);
@@ -677,14 +744,14 @@ export class StaffBrain {
   }
 
   /** Sets out on a plan: a route to it, from wherever they are. @returns false when there is no way */
-  private start(plan: Plan, seconds = 0): boolean {
+  private start(plan: Plan, seconds = 0, around: readonly PlanPoint[] = []): boolean {
     const target = plan.kind === "spot" ? approachOf(plan.spot) : plan.kind === "pause" ? null : plan.at;
     let route: PlanPoint[] = [];
     if (target) {
       // At a place with a way in (between a chair and its desk), they step back out by it first.
       const from = this.exitFrom ? this.exitOf(this.exitFrom) : null;
       const start = from ?? { x: this.x, z: this.z };
-      const way = this.setup.navigation.route(start, target);
+      const way = this.setup.navigation.route(start, target, around);
       if (!way) return false;
       route = from ? [from, ...way] : way;
       this.exitFrom = null;
@@ -780,6 +847,13 @@ export class StaffBrain {
   private usable(spot: StaffSpot): boolean {
     if (spot.sits && !this.setup.canSit) return false;
     if (this.setup.taken(spot, this)) return false;
+    // Not a place in the picture the visitor is looking at, nor one with its way through it.
+    const clear = this.clearOf;
+    if (clear) {
+      if (clear(spot.x, spot.z)) return false;
+      const through = this.setup.navigation.route({ x: this.x, z: this.z }, approachOf(spot));
+      if (through && crossesClear([{ x: this.x, z: this.z }, ...through], clear) && !clear(this.x, this.z)) return false;
+    }
     const visitor = this.seen;
     if (!visitor) return true;
     const near = Math.hypot(spot.x - visitor.x, spot.z - visitor.z);
@@ -806,6 +880,13 @@ export class StaffBrain {
     // Somebody in the way: wait for them, looking at them; then think again.
     const blocker = this.blocking(heading, senses);
     if (blocker) {
+      // Come up against the very colleague they are going to (the place for it is past them):
+      // that is having come to them, not somebody in the way to wait for and give up on.
+      const plan = this.plan;
+      if (plan.kind === "meet" && blocker !== this.seen && Math.hypot(blocker.x - plan.with.x, blocker.z - plan.with.z) < 0.1) {
+        this.route = [];
+        return true;
+      }
       this.pace = 0;
       this.waited += dt;
       this.gaze = { x: blocker.x, y: 1.5, z: blocker.z };
@@ -832,7 +913,10 @@ export class StaffBrain {
     const errand = this.plan.kind === "aside" || this.plan.kind === "assist" || this.plan.kind === "present";
     if (this.seen && check(this.seen, errand ? 0.9 : MINDING.yieldAhead, errand ? 0.6 : MINDING.yieldAround)) return this.seen;
     // A specialist makes way for the director; the director waits only for somebody right in front.
-    for (const other of senses.others) if (check(other, this.rank === "specialist" ? 1.4 : 0.9, 0.7)) return other;
+    // On an errand, so does the specialist: a colleague standing at the railing a step off the
+    // way is not in it (Iara, sent to present the gallery, waited for Leon at the west railing
+    // until she gave the errand up — 20 Dec 2026).
+    for (const other of senses.others) if (check(other, this.rank === "specialist" && !errand ? 1.4 : 0.9, errand ? 0.6 : 0.7)) return other;
     return null;
   }
 
@@ -841,7 +925,11 @@ export class StaffBrain {
     const dx = target.x - this.x;
     const dz = target.z - this.z;
     const far = Math.hypot(dx, dz);
-    const stride = speed * dt;
+    // With their back to where they go, they turn first and set off as they come round: a body
+    // that keeps its pace while it turns walks sideways, and backwards when it turns right about.
+    const off = far > 0.05 ? Math.abs(shortestAngle(this.facing, Math.atan2(dx, dz))) : 0;
+    const willing = Math.min(1, Math.max(0, (TURN_FIRST.still - off) / (TURN_FIRST.still - TURN_FIRST.free)));
+    const stride = speed * willing * dt;
     if (far <= stride) {
       this.x = target.x;
       this.z = target.z;
@@ -850,7 +938,7 @@ export class StaffBrain {
     }
     this.x += (dx / far) * stride;
     this.z += (dz / far) * stride;
-    this.pace = speed;
+    this.pace = speed * willing;
     if (far > 0.05) this.turn(dt, Math.atan2(dx, dz));
     return false;
   }
@@ -885,6 +973,12 @@ export class StaffBrain {
     return low + (high - low) * this.draw();
   }
 }
+
+/**
+ * Turning before walking (radians off the way to go): within `free` of it they walk at their
+ * pace; from `still` on they stand and turn; between the two they set off slowly.
+ */
+const TURN_FIRST = { free: 0.7, still: 1.7 } as const;
 
 /** The heading from a point to another (0 is +z). */
 export function headingTo(from: PlanPoint, to: PlanPoint): number {

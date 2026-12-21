@@ -20,6 +20,8 @@ const ACTIONS = {
   right: ["KeyD", "ArrowRight"],
   run: ["ShiftLeft", "ShiftRight"],
   interact: ["KeyE"],
+  // Composes the picture on what the floor has to show (the Lab's intelligence): see camera/compose.ts.
+  reframe: ["KeyC"],
 } as const;
 
 type Action = keyof typeof ACTIONS;
@@ -46,12 +48,14 @@ export class InputState {
   private readonly look = { x: 0, y: 0 };
   private zoom = 0;
   private interact = false;
+  private reframe = false;
 
   /** @returns true when the key belongs to the game (the caller may prevent its default). */
   keyDown(code: string, repeat = false): boolean {
     const action = ACTION_BY_CODE.get(code);
     if (!action) return false;
     if (action === "interact" && !repeat && !this.held.has(code)) this.interact = true;
+    if (action === "reframe" && !repeat && !this.held.has(code)) this.reframe = true;
     this.held.add(code);
     return true;
   }
@@ -70,6 +74,7 @@ export class InputState {
     this.look.y = 0;
     this.zoom = 0;
     this.interact = false;
+    this.reframe = false;
   }
 
   /** Virtual stick position: x right, y forward, each in -1..1. */
@@ -91,6 +96,11 @@ export class InputState {
 
   pressInteract(): void {
     this.interact = true;
+  }
+
+  /** The touch screen's button for what C does: the Lab's picture composed on its core again. */
+  pressReframe(): void {
+    this.reframe = true;
   }
 
   movement(): MoveIntent {
@@ -134,6 +144,12 @@ export class InputState {
   takeInteract(): boolean {
     const pressed = this.interact;
     this.interact = false;
+    return pressed;
+  }
+
+  takeReframe(): boolean {
+    const pressed = this.reframe;
+    this.reframe = false;
     return pressed;
   }
 }

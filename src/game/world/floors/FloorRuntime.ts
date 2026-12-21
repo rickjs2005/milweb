@@ -30,6 +30,7 @@ import type { StaffBrain } from "@/game/staff/brain";
 import { Crew } from "@/game/staff/crew";
 import { routineOf } from "@/game/staff/routines";
 import { StaffFigure } from "./Guide";
+import { galleryPieces, type GalleryWords } from "./lab/galleryWords";
 import { CommitWall, type CommitWords } from "@/game/world/office/CommitWall";
 import { HoloDesk } from "@/game/world/office/HoloDesk";
 import { Aquarium } from "@/game/world/office/aquarium/Aquarium";
@@ -72,9 +73,16 @@ import { MediaWall } from "./MediaWall";
 import { FeaturedStation } from "./Featured";
 import { applyMood, GalleryStations, MOODS, paleWalls } from "./Gallery";
 import { Stations, type StationWords } from "./Research";
-import { nearness, TechCore } from "./TechCore";
+import { coreFocus, nearness, TechCore } from "./TechCore";
+import type { HoleState } from "./lab/Hole";
+import { keepOnlyTheLifts, LabCavern } from "./lab/LabCavern";
+import { GENESIS, HOLE_CHANNEL, madeAtPit } from "./lab/plan";
+import type { DoorEvent } from "./lab/genesisDoor";
+import type { GenesisWords } from "./lab/Genesis";
+import { FIGURE_URL, parseFigure, type FigureData } from "./lab/genesisFigure";
+import { HQ } from "@/game/world/layout";
 import { BenchScreens, RackLights } from "./Workshop";
-import { TECH } from "@/data/tech";
+import { TECH, techGraph, type TechGraph } from "@/data/tech";
 
 /** The words a floor's walls carry, in the visitor's language (dictionary: `floors`, `walls`). */
 export interface FloorWords {
@@ -102,10 +110,16 @@ export interface FloorWords {
   readonly delivers: string;
   /** What a sheet of the sketch room is called: "Sketch", before its number. */
   readonly sketch: string;
+  /** What a piece of the Lab is called: "Experiment", before its number. */
+  readonly experiment: string;
   /** Under the Lab's core: how many pieces and technologies it holds. */
   readonly core: string;
+  /** What the long panel of the Lab's gallery says of each experiment (dictionary: `showcase`). */
+  readonly showcase: GalleryWords;
   /** The Research Lab's core's name (dictionary: `lab`). */
   readonly lab: { readonly core: string };
+  /** What Project Genesis's plate and the sign over its door say (dictionary: `genesis`). */
+  readonly genesis: GenesisWords;
   /** The stations' names and what each does (the Lab's, the Media Studio's; dictionary: `stations`). */
   readonly stations: Readonly<Record<StationId, StationWords>>;
   /** The Media Studio: its main station's name, the channels' cards, the skill's board (dictionary: `studio`). */
@@ -125,6 +139,18 @@ export interface FloorWords {
 }
 
 export type { FilmRoute } from "./Cinema";
+
+/** Project Genesis's figure, from its file; null if it could not be had (the chamber then stands empty, and nothing else changes). */
+async function loadFigure(): Promise<FigureData | null> {
+  try {
+    const response = await fetch(FIGURE_URL);
+    if (!response.ok) return null;
+    return parseFigure(await response.arrayBuffer());
+  } catch (error) {
+    console.warn("[hq] the Genesis figure could not be had:", error);
+    return null;
+  }
+}
 
 export interface FloorOptions {
   readonly locale: Locale;
@@ -482,6 +508,11 @@ function deliversTexture(
   });
 }
 
+/** Nothing made at the Lab's pit, and nobody at the exercise. */
+const NOTHING_MADE: HoleState = { active: false, radius: null, runs: 0 };
+/** What the scene says of the black hole when there is no Lab on stage. */
+const NO_HOLE = { presence: 0, drawn: 0, formations: 0, forming: false, ready: false, settled: 0 } as const;
+
 /**
  * One floor, running: its baked room, the screens on its walls with what the portfolio says
  * they show, the words under them and the floor's name on the wall opposite the lifts.
@@ -535,6 +566,13 @@ export class FloorRuntime {
   private rackLights: RackLights | null = null;
   /** The stations of the Research Lab (the Lab): null elsewhere. */
   private stations: Stations | null = null;
+  /** The Lab as a cavern: the hall in the rock, the intelligence over its pit, the arms (null elsewhere). */
+  private lab: LabCavern | null = null;
+  /** What the cavern's intelligence lights because somebody asked, as the core says it ("piece:…", "tech:…", ""). */
+  private labFocus = "";
+  /** The black hole the visitor has made at the pit, and whether they are at the exercise: said every frame (see `make`). */
+  private made: HoleState = NOTHING_MADE;
+  private labGraph: TechGraph | null = null;
   /** The Media Studio's Central Audiovisual: a panel for each category of film. */
   private categories: CategoryPanels | null = null;
   /** Where the Lab's core is on the plan, for how near the visitor is to it. */
@@ -564,6 +602,11 @@ export class FloorRuntime {
     const mood = MOODS[spec.id];
     if (mood) applyMood(this.materials, mood);
     this.stone = bind(assets.scene, this.materials);
+    // The Lab's cavern keeps of the baked box only the lifts: their wall of stone and the cabins.
+    if (spec.cavern) {
+      const { lifts, podium } = HQ;
+      keepOnlyTheLifts(assets.scene, spec.y, lifts.wallX, lifts.cladNearZ, lifts.cladFarZ, lifts.cladTop - podium.height);
+    }
     this.unmirrored = [...this.stone];
     this.root.add(assets.scene);
   }
@@ -742,13 +785,26 @@ export class FloorRuntime {
     if (marks) this.textures.push(...marks.textures);
 
     // The Lab's core: what every piece in the building was made with, in light, over its plinth.
-    if (spec.core) {
+    if (spec.core && !spec.cavern) {
       const hang = spec.core.hung ? { ceiling: spec.ceiling, name: words.lab.core } : null;
       const atlas = new TechCore(spec.core, spec.y, TECH, words.core, fonts, calm, hang);
       this.root.add(atlas.root);
       this.textures.push(...atlas.textures);
       this.atlas = atlas;
       this.coreAt = { x: spec.core.x, z: spec.core.z };
+    }
+
+    // The Lab as a cavern: the hall in the rock, the intelligence over the pit, the arms that finish it.
+    if (spec.cavern) {
+      // Its gallery shows the Lab's pieces as they are in the catalogue: nothing is said of one that the catalogue
+      // does not say. It comes up on the first; whoever directs the floor sets the one the visitor left it at.
+      const gallery = galleryPieces(worksOf("lab"), words.showcase, words.experiment, locale);
+      // Project Genesis's figure: a small file of points, fetched with the floor (before anybody comes round its wall).
+      const figure = await loadFigure();
+      const lab = new LabCavern(spec.y, fonts, number, calm, { pieces: gallery, first: gallery[0]?.slug ?? "" }, { words: words.genesis, figure });
+      this.root.add(lab.root);
+      this.textures.push(...lab.textures);
+      this.lab = lab;
     }
 
     // The room's trees, in the planters the bake left for them: what is green in a room of stone.
@@ -1055,6 +1111,31 @@ export class FloorRuntime {
     // The Lab's core answers whoever comes near it.
     const near = visitor && this.coreAt ? nearness(Math.hypot(visitor.x - this.coreAt.x, visitor.z - this.coreAt.z)) : 0;
     this.atlas?.update(delta, looking, tech, near);
+    // The cavern's machine lights the channel of the black hole while the gallery shows it — the
+    // one experiment made at the pit (lab/plan.ts, HOLE_PIECE): the other five are the gallery's
+    // alone and leave the ring as it is — or, a technology asked about at "Tecnologias da casa",
+    // the channel of every experiment made with it; and it says so as the core did.
+    if (this.lab) {
+      this.labGraph ??= techGraph();
+      const chosen = looking ?? (this.lab.experiment || null);
+      const shown = madeAtPit(chosen) ? chosen : null;
+      const lit = coreFocus(this.labGraph, shown, tech).pieces;
+      const focused = this.onWalls.flatMap((piece, index) => (lit.has(piece.slug) ? [index] : []));
+      if (shown) {
+        const at = this.onWalls.findIndex((piece) => piece.slug === shown);
+        if (at >= 0) {
+          const already = focused.indexOf(at);
+          if (already >= 0) focused.splice(already, 1);
+          focused.unshift(at);
+        }
+      }
+      this.labFocus = tech && lit.size > 0 ? `tech:${tech}` : shown ? `piece:${shown}` : "";
+      // Somebody making a black hole at the pit: the channel of the black hole's own experiment is the one lit.
+      const made = this.made;
+      // The floor's people, as the Genesis door senses them: on their way into the passage when where they present from is in it.
+      const agents = (this.people?.crew.brains ?? []).map((brain) => ({ x: brain.where.x, z: brain.where.z, bound: brain.presentingAt !== null && brain.presentingAt.z < GENESIS.z1 }));
+      this.lab.update(delta, visitor, made.active ? [HOLE_CHANNEL] : focused, made, agents);
+    }
     this.elapsed += delta;
     this.benches?.update(delta);
     this.stations?.update(delta, visitor);
@@ -1135,10 +1216,15 @@ export class FloorRuntime {
    * whether they have something else open; `eye`, where the camera is.
    */
   stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null): void {
+    // The Lab's Genesis room is drawn only from inside it: it is told where the camera is.
+    this.lab?.seen(eye);
     const people = this.people;
     if (!people) return;
     people.crew.update(delta, visitor, talkingWith, busy);
-    for (const { figure, brain } of people.figures) figure.update(delta, brain, eye);
+    // While a black hole is made at the Lab's pit the picture is the pit's: no names across it; nor
+    // in the Genesis room, where one over somebody beside the plate would cover the plate.
+    const unnamed = this.made.active || (this.lab?.inGenesis ?? false);
+    for (const { figure, brain } of people.figures) figure.update(delta, brain, eye, unnamed);
   }
 
   /** The station of the Research Lab the visitor is at, or "": tests and tools read it. */
@@ -1148,7 +1234,42 @@ export class FloorRuntime {
 
   /** What the Lab's core is lighting because somebody asked, or "": tests and tools read it. */
   get coreFocus(): string {
-    return this.atlas?.focus ?? "";
+    return this.atlas?.focus ?? this.labFocus;
+  }
+
+  /** The black hole the visitor has made at the Lab's pit, for the frame to come; nothing on any other floor. */
+  make(state: HoleState): void {
+    this.made = state;
+  }
+
+  /** The black hole as the scene has it (see LabCavern.holeReport); nothing of it on any other floor. */
+  get hole(): { presence: number; drawn: number; formations: number; forming: boolean; ready: boolean; settled: number } {
+    return this.lab?.holeReport ?? NO_HOLE;
+  }
+
+  /** The Lab's gallery shows another experiment (see LabCavern.showExperiment); nothing on any other floor. */
+  showExperiment(slug: string, from: "bench" | "core", quiet = false): void {
+    this.lab?.showExperiment(slug, from, quiet);
+  }
+
+  /** The Lab's gallery is looked at (see LabCavern.inspectGallery); nothing on any other floor. */
+  /** The visitor asks the Lab's Genesis door to open. @returns whether it was taken */
+  askGenesisDoor(): boolean {
+    return this.lab?.askDoor() ?? false;
+  }
+
+  /** What the Lab's Genesis door did since this was last asked, once (null on any other floor). */
+  takeGenesisEvent(): DoorEvent {
+    return this.lab?.takeDoorEvent() ?? null;
+  }
+
+  inspectGallery(amount: number, covered: boolean): void {
+    this.lab?.inspectGallery(amount, covered);
+  }
+
+  /** The experiment the Lab's gallery shows, or "". */
+  get experiment(): string {
+    return this.lab?.experiment ?? "";
   }
 
   /** The screen somebody stands at and which of its pictures is up (0 is its own): tests and tools read it. */
@@ -1193,6 +1314,7 @@ export class FloorRuntime {
   /** The quality the visitor's machine runs at, for what draws more or less of itself by it (the aquarium). */
   setTier(tier: QualityTier): void {
     this.aquarium?.setTier(tier);
+    this.lab?.setTier(tier);
   }
 
   /** Plays a film on the big screen (the media floor), or stops it with null. */
@@ -1222,6 +1344,8 @@ export class FloorRuntime {
     this.marks = null;
     this.atlas?.dispose();
     this.atlas = null;
+    this.lab?.dispose();
+    this.lab = null;
     this.benches?.dispose();
     this.benches = null;
     this.rackLights?.dispose();

@@ -247,6 +247,22 @@ export function doorSlide(ctx: Ctx, out: AudioNode, at: number, bank: NoiseBank,
   return seconds + 0.15;
 }
 
+/** A latch let go: a short metallic click, two strikes close together. @returns its length */
+export function latch(ctx: Ctx, out: AudioNode, at: number, bank: NoiseBank, level = 1): number {
+  for (const [delay, frequency, strength] of [[0, 2600, 0.5], [0.045, 1800, 0.35]] as const) {
+    const ring = filter(ctx, "bandpass", frequency, 9);
+    const hit = gain(ctx);
+    strike(hit.gain, at + delay, strength * level, 0.002, 0.05);
+    noise(ctx, bank.white, at + delay, 0.07, 1).connect(ring).connect(hit).connect(out);
+  }
+  const body = gain(ctx);
+  strike(body.gain, at, 0.18 * level, 0.002, 0.08);
+  const knock = tone(ctx, "sine", 420, at, 0.12);
+  knock.frequency.exponentialRampToValueAtTime(260, at + 0.06);
+  knock.connect(body).connect(out);
+  return 0.2;
+}
+
 // ------------------------------------------------------------------------------------- lift
 
 /**
@@ -283,6 +299,57 @@ export function liftArrival(ctx: Ctx, out: AudioNode, at: number, stop: number):
 export function signalFifth(ctx: Ctx, out: AudioNode, at: number): number {
   signal(ctx, out, at, STOP_NOTES[0]!, 0.7);
   return 0.24 + signal(ctx, out, at + 0.24, STOP_NOTES[3]!, 0.7);
+}
+
+/**
+ * The machine run at the Lab's pit, and the disc of the black hole it makes: a hum that rises
+ * with the coils while the points leave the ring (`hum` seconds), a moment with nothing in it as
+ * they close on the sight (`gap`), and then, as the disc comes out, a low, soft, short swell — a
+ * deep note with a slow beat in it, its octave and fifth so that a small loudspeaker has
+ * something of it, and a breath of dark noise. Nothing is struck: it is felt more than heard.
+ * With no hum and no gap it is the swell alone. @returns its length
+ */
+export function discSwell(ctx: Ctx, out: AudioNode, at: number, bank: NoiseBank, hum = 0, gap = 0): number {
+  const RISE = 0.55;
+  const HOLD = 0.25;
+  const FALL = 1.15;
+  const lead = Math.max(0, hum) + Math.max(0, gap);
+  const seconds = lead + RISE + HOLD + FALL;
+  if (hum > 0) {
+    // The coils: a fifth that climbs a tone, through a filter that opens as it does, cut short before the dark.
+    const drive = gain(ctx);
+    drive.gain.setValueAtTime(0.0001, at);
+    drive.gain.linearRampToValueAtTime(0.16, at + hum);
+    drive.gain.linearRampToValueAtTime(0.0001, at + hum + Math.min(0.09, Math.max(0.03, gap * 0.4)));
+    const open = filter(ctx, "lowpass", 220);
+    open.frequency.setValueAtTime(220, at);
+    open.frequency.linearRampToValueAtTime(620, at + hum);
+    open.connect(drive).connect(out);
+    for (const [frequency, level] of [[82.4, 1], [123.5, 0.5], [164.8, 0.22]] as const) {
+      const part = gain(ctx, level);
+      const voice = tone(ctx, "triangle", frequency, at, hum + 0.12);
+      voice.frequency.linearRampToValueAtTime(frequency * 1.122, at + hum);
+      voice.connect(part).connect(open);
+    }
+  }
+  const from = at + lead;
+  const PARTIALS: readonly (readonly [frequency: number, level: number])[] = [
+    [55, 1],
+    [55.6, 0.6],
+    [110.3, 0.42],
+    [164.8, 0.16],
+  ];
+  const body = gain(ctx);
+  swell(body.gain, from, 0.4, RISE, HOLD, FALL);
+  body.connect(out);
+  for (const [frequency, level] of PARTIALS) {
+    const part = gain(ctx, level);
+    tone(ctx, "sine", frequency, from, RISE + HOLD + FALL + 0.05).connect(part).connect(body);
+  }
+  const breath = gain(ctx);
+  swell(breath.gain, from, 0.18, RISE, HOLD, FALL * 0.7);
+  noise(ctx, bank.brown, from, RISE + HOLD + FALL).connect(filter(ctx, "lowpass", 190)).connect(breath).connect(out);
+  return seconds;
 }
 
 export interface Sustained {

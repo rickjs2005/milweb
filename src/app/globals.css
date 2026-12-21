@@ -150,6 +150,208 @@
   .hq-link:focus-visible {
     color: var(--color-signal);
   }
+
+  /* The exercise at the Lab's pit (play/HolePanel.tsx): a terminal's keys and its one field, in copper on graphite. */
+  .hole-key {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-paper);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    transition:
+      background-color 0.25s var(--ease-monument),
+      color 0.25s var(--ease-monument),
+      border-color 0.25s var(--ease-monument);
+  }
+
+  .hole-key:hover,
+  .hole-key:focus-visible {
+    border-color: #e0a06a;
+    color: #f0b47c;
+  }
+
+  .hole-key-lit {
+    border-color: #b87333;
+    color: #f0b47c;
+  }
+
+  .hole-key-lit:hover,
+  .hole-key-lit:focus-visible {
+    background: #b87333;
+    border-color: #b87333;
+    color: var(--color-ink);
+  }
+
+  .hole-field {
+    width: 6ch;
+    min-height: 2rem;
+    padding: 0 0.75ch;
+    border: 1px solid var(--color-signal-deep);
+    border-radius: 0;
+    background: rgb(16 15 14 / 0.6);
+    color: #f0b47c;
+    font: inherit;
+    text-align: center;
+    caret-color: var(--color-signal);
+  }
+
+  /* The exercise's small terminal (HolePanel): the file's name over a hairline, what to type, the two lines. */
+  .hole-file {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.25rem;
+    margin: 0 -1.25rem;
+    padding: 0 3rem 0 1.25rem;
+    border-bottom: 1px solid var(--color-line);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--color-paper);
+  }
+
+  .hole-said {
+    margin-top: 0.625rem;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    color: var(--color-paper);
+  }
+
+  .hole-code {
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--color-paper);
+  }
+
+  .hole-line {
+    transition: color 0.3s var(--ease-monument);
+  }
+
+  .hole-line[data-lit="1"] {
+    color: #f0b47c;
+  }
+
+  .hole-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* What runs the line, and what changes the mass: the brand's orange, filled. */
+  .hole-run {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0 1.25rem;
+    border: 1px solid var(--color-signal);
+    background: var(--color-signal);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition:
+      background-color 0.25s var(--ease-monument),
+      border-color 0.25s var(--ease-monument);
+  }
+
+  .hole-run:hover,
+  .hole-run:focus-visible {
+    background: #ff7433;
+    border-color: #ff7433;
+  }
+
+  .hole-run:focus-visible,
+  .hole-key:focus-visible {
+    outline: 2px solid var(--color-paper);
+    outline-offset: 2px;
+  }
+
+  .hole-radius {
+    margin-top: 0.25rem;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--color-paper);
+  }
+
+
+  .hole-field::placeholder {
+    color: var(--color-smoke);
+    opacity: 1;
+  }
+
+  .hole-field:focus-visible {
+    border-color: var(--color-signal);
+    outline: 1px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  /* A phone: the terminal is the foot of the screen, its lines large, its button as wide as it is;
+     a phone zooms into a field whose letters are smaller than 16 px, and a finger wants it tall. */
+  @media (max-width: 639px) {
+    .hole-file {
+      margin: 0 -1rem;
+      padding: 0 3rem 0 1rem;
+      min-height: 2.75rem;
+      font-size: 0.9375rem;
+    }
+
+    .hole-said {
+      font-size: 1rem;
+    }
+
+    .hole-code {
+      font-size: 1.1875rem;
+      line-height: 2.1;
+    }
+
+    .hole-field {
+      min-height: 2.75rem;
+      font-size: 1.1875rem;
+    }
+
+    .hole-keys {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .hole-keys-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .hole-run,
+    .hole-key {
+      justify-content: center;
+      min-height: 3.25rem;
+      font-size: 1rem;
+    }
+
+    .hole-radius {
+      font-size: 1.75rem;
+    }
+
+    .hole-file {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* A finger wants its targets tall, whatever the screen's width. */
+  @media (pointer: coarse) {
+    .hole-run,
+    .hole-key {
+      min-height: 2.75rem;
+    }
+  }
 }
 
 /* A line that has just been said: it comes up from a little below. */
@@ -254,4 +456,1144 @@
 .hq-seek:focus-visible {
   outline: 1px solid var(--color-signal);
   outline-offset: 4px;
+}
+
+/*
+ * The exercise's result (HolePanel) is written over the floor, not in a box: the scene is what is
+ * shown. Outside the layers: the box is drawn with utilities, and these have to come after them.
+ */
+[data-testid="hole-panel"]:has([data-view="result"]) {
+  border-color: transparent;
+  background: radial-gradient(120% 140% at 0% 100%, rgb(16 15 14 / 0.82), rgb(16 15 14 / 0.42) 58%, transparent 82%);
+}
+
+[data-testid="hole-panel"]:has([data-view="result"]) .hole-file {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  [data-testid="hole-panel"]:has([data-view="result"]) {
+    background: linear-gradient(to top, rgb(16 15 14 / 0.9), rgb(16 15 14 / 0.6) 70%, transparent);
+  }
+}
+
+/*
+ * The Lab's gallery of experiments, looked at (play/ShowcasePanel.tsx). On a wide screen the
+ * interface is laid on the long panel of the scene itself: its box is the panel's projection,
+ * and everything in it is measured in em of a font-size set to a hundredth of that box's width,
+ * so the whole of it grows and shrinks with the panel. On a narrow or upright screen it is a
+ * stage over the whole screen instead: the picture first, what is done with it, the six.
+ * Outside the layers: these have to win over the utilities' resets.
+ */
+.gx {
+  --gx-ground: #070606;
+  position: absolute;
+  inset: 0;
+  color: var(--color-paper);
+}
+
+.gx-panel {
+  position: absolute;
+  overflow: hidden;
+  background: var(--gx-ground);
+}
+
+.gx[data-mode="panel"] {
+  transition: opacity 0.2s linear;
+}
+
+.gx[data-mode="panel"][data-ready="false"] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* The black hole's picture is the scene's own panel, seen through this one. */
+.gx[data-mode="panel"] .gx-panel[data-through="true"] {
+  background: linear-gradient(90deg, var(--gx-ground) 0, var(--gx-ground) 32%, transparent 47%);
+}
+
+@keyframes gx-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.gx-piece,
+.gx-how {
+  position: absolute;
+  inset: 0;
+  animation: gx-in 0.26s ease-out both;
+}
+
+.gx-piece[hidden],
+.gx-how[hidden] {
+  display: none;
+}
+
+.gx-visual {
+  position: absolute;
+  inset: 0 0 0 33%;
+}
+
+.gx-visual::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 24%;
+  background: linear-gradient(90deg, var(--gx-ground), transparent);
+  pointer-events: none;
+}
+
+.gx-visual--through::before {
+  display: none;
+}
+
+.gx-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gx canvas {
+  pointer-events: none;
+}
+
+.gx-words {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4.7em;
+  z-index: 2;
+  display: flex;
+  width: 31em;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.gx-words--wide {
+  width: 37em;
+}
+
+.gx-label {
+  color: var(--color-signal);
+  font-family: var(--font-mono);
+  font-size: 1.3em;
+  line-height: 1.1;
+  letter-spacing: 0.2em;
+  white-space: pre;
+}
+
+.gx-title {
+  margin-top: 0.34em;
+  font-family: var(--font-display);
+  font-size: 4.8em;
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.gx-title--question {
+  font-size: 4.2em;
+}
+
+.gx-title--serif {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 4.4em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.gx-subtitle {
+  margin-top: 0.1em;
+  color: var(--color-paper);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 3.5em;
+  font-style: italic;
+  line-height: 1.08;
+}
+
+.gx-line {
+  margin-top: 0.85em;
+  font-size: 1.5em;
+  line-height: 1.35;
+}
+
+.gx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1.5em;
+  margin-top: 1.5em;
+}
+
+.gx-action,
+.gx-ghost {
+  display: inline-flex;
+  min-height: max(2.5em, 44px);
+  align-items: center;
+  gap: 0.75em;
+  padding: 0 1.1em;
+  border-radius: 0.2em;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  transition:
+    background-color 0.2s var(--ease-monument),
+    border-color 0.2s var(--ease-monument);
+}
+
+.gx-action {
+  background: var(--color-signal);
+  color: #140a04;
+}
+
+.gx-action:hover {
+  background: #ff6a26;
+}
+
+.gx-action[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.gx-ghost {
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-paper);
+  font-weight: 500;
+}
+
+.gx-ghost:hover,
+.gx-ghost[aria-pressed="true"] {
+  border-color: var(--color-signal);
+}
+
+.gx-ghost .gx-play {
+  color: var(--color-signal);
+  font-size: 0.8em;
+}
+
+.gx-how-row {
+  display: flex;
+  flex-basis: 100%;
+}
+
+.gx-how-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-paper);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 1.25em;
+  text-decoration: underline;
+  text-underline-offset: 0.36em;
+}
+
+.gx-how-link:hover {
+  color: var(--color-signal);
+}
+
+.gx :focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 3px;
+}
+
+.gx-tag {
+  position: absolute;
+  top: 1.5em;
+  right: 1.7em;
+  z-index: 3;
+  padding: 0.5em 0.65em;
+  border: 1px solid var(--color-line-strong);
+  background: rgb(7 6 6 / 0.72);
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.gx-note {
+  position: absolute;
+  right: 1.7em;
+  bottom: 1.2em;
+  left: 30%;
+  z-index: 3;
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  line-height: 1.35;
+  text-align: right;
+  text-shadow: 0 1px 3px rgb(7 6 6 / 0.9);
+}
+
+.gx-status {
+  min-height: 2.8em;
+  margin-top: 0.9em;
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 1.2em;
+  line-height: 1.4;
+}
+
+.gx-status b {
+  color: var(--color-paper);
+  font-weight: 500;
+}
+
+/* What it says can take three lines: it keeps their room, and nothing over it moves. */
+.gx-status--long {
+  min-height: 4.2em;
+}
+
+/* The six, laid on the bench's own small pictures. */
+.gx-thumbs .gx-thumb {
+  position: absolute;
+  cursor: pointer;
+}
+
+/* The chosen one is already outlined, on the bench itself. */
+.gx-thumbs .gx-thumb[aria-pressed="false"]:hover {
+  box-shadow: inset 0 0 0 1px rgb(236 231 222 / 0.55);
+}
+
+.gx-exit {
+  position: absolute;
+  bottom: max(3%, 12px);
+  left: 50%;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0 1rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--color-line);
+  background: rgb(7 6 6 / 0.78);
+  color: var(--color-paper);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.gx-exit:hover {
+  border-color: var(--color-signal);
+}
+
+/* A finger has no Esc. */
+@media (pointer: coarse) {
+  .gx-exit span:first-child {
+    display: none;
+  }
+}
+
+.gx-exit:hover {
+  color: var(--color-signal);
+}
+
+.gx-says {
+  position: absolute;
+  bottom: max(3.6%, 18px);
+  left: 2.2%;
+  max-width: 24%;
+  padding: 0.6rem 0.85rem 0.65rem;
+  border-left: 2px solid var(--color-signal);
+  background: rgb(7 6 6 / 0.8);
+  color: var(--color-paper);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.gx-says b {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--color-signal);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+/* 01 · LLM Interview Academy */
+.gx-answer {
+  min-height: 9.6em;
+}
+
+.gx-kicker {
+  margin-top: 0.8em;
+  color: var(--color-smoke);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.gx-quote {
+  margin-top: 0.3em;
+  font-family: var(--font-display);
+  font-size: 2.15em;
+  line-height: 1.25;
+}
+
+.gx-quote ins {
+  padding: 0 0.22em;
+  border-radius: 0.14em;
+  background: var(--color-signal);
+  color: #140a04;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.gx-explain {
+  margin-top: 0.5em;
+  color: var(--color-ash);
+  font-size: 1.3em;
+  line-height: 1.4;
+}
+
+/* 02 · My Company AI */
+.gx-office {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 284 / 190;
+  transform: translateY(-50%);
+}
+
+.gx-office canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.gx-desks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.gx-desk {
+  position: absolute;
+  padding: 0.4em 0.55em;
+  transform: translate(-50%, -100%);
+  border: 1px solid var(--color-line-strong);
+  background: rgb(7 6 6 / 0.8);
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gx-desk[data-state="on"] {
+  border-color: var(--color-signal);
+  background: rgb(58 20 2 / 0.9);
+  color: var(--color-paper);
+}
+
+.gx-desk[data-state="done"] {
+  color: var(--color-paper);
+}
+
+.gx-desk[data-state="done"]::after {
+  content: " ✓";
+  color: var(--color-signal);
+}
+
+/* Beside the room, at the corner its last desk is in. */
+.gx-delivery {
+  position: absolute;
+  bottom: 1.5em;
+  left: 36.4%;
+  z-index: 4;
+  width: 30em;
+  padding: 1.2em 1.4em 1.1em;
+  border: 1px solid var(--color-signal-deep);
+  background: rgb(12 10 9 / 0.95);
+}
+
+.gx-delivery h4 {
+  color: var(--color-signal);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.gx-delivery p {
+  margin-top: 0.55em;
+  font-size: 1.25em;
+  line-height: 1.4;
+}
+
+/* 03 · Rick Clone */
+.gx-talk {
+  position: absolute;
+  top: 43%;
+  right: 26.5%;
+  bottom: 2em;
+  left: 41%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+}
+
+.gx-caption {
+  font-family: var(--font-display);
+  font-size: 1.7em;
+  font-weight: 500;
+  line-height: 1.25;
+  text-shadow: 0 1px 4px rgb(7 6 6 / 0.9);
+}
+
+.gx-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-top: auto;
+}
+
+.gx-steps li {
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--color-line);
+  background: rgb(7 6 6 / 0.72);
+  color: var(--color-smoke);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.gx-steps li[data-state="on"] {
+  border-color: var(--color-signal);
+  color: var(--color-paper);
+}
+
+.gx-steps li[data-state="done"] {
+  color: var(--color-ash);
+}
+
+.gx-told {
+  display: grid;
+  gap: 0.45em;
+  font-size: 1.22em;
+  line-height: 1.35;
+  text-shadow: 0 1px 4px rgb(7 6 6 / 0.9);
+}
+
+.gx-told b {
+  color: var(--color-signal);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* 06 · MilClip */
+.gx-clip {
+  position: absolute;
+  top: 1.7em;
+  right: 2em;
+  bottom: 1.3em;
+  left: 5.5em;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2.4em;
+}
+
+.gx-clip-left {
+  display: flex;
+  width: 36em;
+  flex-direction: column;
+  gap: 0.65em;
+}
+
+.gx-clip-source {
+  position: relative;
+  width: 36em;
+  height: 20.25em;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.gx-clip-cut {
+  position: relative;
+  width: 15.3em;
+  height: 27.2em;
+  flex: none;
+  overflow: hidden;
+  border: 2px solid var(--color-signal);
+  border-radius: 1em;
+}
+
+.gx-clip-video {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gx-view-tag {
+  position: absolute;
+  top: 0.7em;
+  left: 0.7em;
+  z-index: 2;
+  padding: 0.4em 0.5em;
+  background: rgb(7 6 6 / 0.78);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 1em;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.gx-clip-strip {
+  position: relative;
+  height: 3.4em;
+  background-size: 100% 100%;
+  touch-action: none;
+}
+
+.gx-clip-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(7 6 6 / 0.72);
+}
+
+.gx-clip-keep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-top: 2px solid var(--color-signal);
+  border-bottom: 2px solid var(--color-signal);
+}
+
+.gx-clip-mark {
+  position: absolute;
+  top: -0.4em;
+  bottom: -0.4em;
+  width: 44px;
+  min-height: 44px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.gx-clip-mark::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--color-signal);
+}
+
+.gx-clip-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 1.1em;
+  line-height: 1.2;
+}
+
+.gx-clip-credit {
+  color: var(--color-smoke);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  line-height: 1.35;
+}
+
+.gx-clip-tabs {
+  display: none;
+}
+
+/* How it was made: the same panel, another view. */
+.gx-how {
+  display: flex;
+  flex-direction: column;
+  padding: 2.3em 3.2em 1.8em 4.7em;
+  background: var(--gx-ground);
+}
+
+.gx-how-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+}
+
+.gx-how-title {
+  margin-top: 0.3em;
+  font-family: var(--font-display);
+  font-size: 2.5em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+.gx-how-body {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 15em 1fr 1fr 1.25fr;
+  align-content: start;
+  gap: 1.3em 2.4em;
+  margin-top: 1.3em;
+  padding-right: 0.8em;
+  overflow-y: auto;
+  scrollbar-color: var(--color-smoke) transparent;
+  scrollbar-width: thin;
+}
+
+.gx-how-figure {
+  position: relative;
+  width: 15em;
+  border: 1px solid var(--color-line);
+  aspect-ratio: 16 / 9;
+}
+
+.gx-how-honest {
+  margin-top: 0.8em;
+  color: var(--color-ash);
+  font-size: 1.12em;
+  line-height: 1.4;
+}
+
+.gx-how-body h4 {
+  color: var(--color-signal);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  line-height: 1.1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.gx-how-body h4 + p {
+  margin-top: 0.65em;
+  font-size: 1.26em;
+  line-height: 1.45;
+}
+
+.gx-how-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 0.7em 1.6em;
+  padding-top: 1em;
+  border-top: 1px solid var(--color-line);
+}
+
+.gx-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+
+.gx-stack li {
+  padding: 0.42em 0.6em;
+  border: 1px solid var(--color-line);
+  font-family: var(--font-mono);
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.gx-stack li span {
+  margin-left: 0.6em;
+  color: var(--color-smoke);
+}
+
+/* A narrow or upright screen: a stage over the whole of it. */
+.gx[data-mode="stage"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: calc(0.6rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(0.7rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: #0a0908;
+}
+
+.gx-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.gx[data-mode="stage"] .gx-exit {
+  position: static;
+  transform: none;
+  padding: 0 0.25rem;
+}
+
+.gx[data-mode="stage"] .gx-panel {
+  position: relative;
+  width: 100%;
+  max-width: 46rem;
+  min-height: 0;
+  flex: 1;
+  margin: 0 auto;
+  background: transparent;
+  font-size: clamp(8.4px, 2.25vw, 11px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+
+.gx[data-mode="stage"] .gx-piece,
+.gx[data-mode="stage"] .gx-how {
+  position: relative;
+  inset: auto;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.gx[data-mode="stage"] .gx-visual {
+  position: relative;
+  inset: auto;
+  order: 1;
+  width: 100%;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  max-height: 42vh;
+  overflow: hidden;
+  background: var(--gx-ground);
+}
+
+.gx[data-mode="stage"] .gx-visual--free {
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.gx[data-mode="stage"] .gx-visual::before {
+  display: none;
+}
+
+.gx[data-mode="stage"] .gx-words {
+  position: relative;
+  left: 0;
+  order: 2;
+  width: auto;
+  justify-content: flex-start;
+  padding: 1.6em 0 1em;
+}
+
+.gx[data-mode="stage"] .gx-label {
+  font-size: 1.25em;
+}
+
+.gx[data-mode="stage"] .gx-title {
+  font-size: 4.1em;
+}
+
+.gx[data-mode="stage"] .gx-title--question,
+.gx[data-mode="stage"] .gx-title--serif {
+  font-size: 3.7em;
+}
+
+.gx[data-mode="stage"] .gx-subtitle {
+  font-size: 2.9em;
+}
+
+.gx[data-mode="stage"] .gx-line,
+.gx[data-mode="stage"] .gx-explain {
+  font-size: 1.75em;
+}
+
+.gx[data-mode="stage"] .gx-quote {
+  font-size: 2.3em;
+}
+
+.gx[data-mode="stage"] .gx-action,
+.gx[data-mode="stage"] .gx-ghost {
+  min-height: 48px;
+  font-size: 1.8em;
+}
+
+.gx[data-mode="stage"] .gx-how-link,
+.gx[data-mode="stage"] .gx-status,
+.gx[data-mode="stage"] .gx-kicker {
+  font-size: 1.45em;
+}
+
+.gx[data-mode="stage"] .gx-tag,
+.gx[data-mode="stage"] .gx-note,
+.gx[data-mode="stage"] .gx-steps li,
+.gx[data-mode="stage"] .gx-view-tag {
+  font-size: 1.15em;
+}
+
+/* The room is small here: its labels are, too. */
+.gx[data-mode="stage"] .gx-desk {
+  padding: 0.3em 0.4em;
+  font-size: 0.95em;
+  letter-spacing: 0.06em;
+}
+
+.gx[data-mode="stage"] .gx-note {
+  left: 1.2em;
+}
+
+.gx[data-mode="stage"] .gx-office {
+  position: relative;
+  top: auto;
+  height: 100%;
+  margin: 0 auto;
+  transform: none;
+}
+
+.gx[data-mode="stage"] .gx-delivery {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  order: 1;
+  width: auto;
+  margin-top: 1em;
+}
+
+.gx[data-mode="stage"] .gx-answer {
+  min-height: 0;
+}
+
+.gx[data-mode="stage"] .gx-exit,
+.gx[data-mode="stage"] .gx-says {
+  border: 0;
+  background: none;
+}
+
+.gx[data-mode="stage"] .gx-delivery p {
+  font-size: 1.7em;
+}
+
+.gx[data-mode="stage"] .gx-delivery h4 {
+  font-size: 1.3em;
+}
+
+.gx[data-mode="stage"] .gx-talk {
+  position: relative;
+  inset: auto;
+  order: 1;
+  gap: 0.9em;
+  padding-top: 1.2em;
+}
+
+.gx[data-mode="stage"] .gx-caption {
+  min-height: 2.5em;
+  font-size: 1.9em;
+}
+
+.gx[data-mode="stage"] .gx-steps {
+  margin-top: 0;
+}
+
+.gx[data-mode="stage"] .gx-told {
+  font-size: 1.6em;
+}
+
+.gx[data-mode="stage"] .gx-clip {
+  position: relative;
+  inset: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1em;
+  padding: 0.2em 0 0;
+}
+
+.gx[data-mode="stage"] .gx-clip-left {
+  order: 2;
+  width: 100%;
+}
+
+.gx[data-mode="stage"] .gx-clip-source {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.gx[data-mode="stage"] .gx-clip-cut {
+  order: 1;
+  width: auto;
+  height: min(46vh, 34em);
+  align-self: center;
+  aspect-ratio: 9 / 16;
+}
+
+.gx[data-mode="stage"] .gx-clip[data-show="source"] .gx-clip-cut,
+.gx[data-mode="stage"] .gx-clip[data-show="cut"] .gx-clip-source {
+  display: none;
+}
+
+.gx[data-mode="stage"] .gx-clip-strip {
+  height: 4.6em;
+}
+
+.gx[data-mode="stage"] .gx-clip-meta {
+  font-size: 1.5em;
+}
+
+.gx[data-mode="stage"] .gx-clip-credit {
+  font-size: 1.25em;
+}
+
+.gx[data-mode="stage"] .gx-clip-tabs {
+  display: flex;
+  order: 0;
+  gap: 0.5rem;
+}
+
+.gx-clip-tabs button {
+  min-height: 44px;
+  flex: 1;
+  border: 1px solid var(--color-line);
+  color: var(--color-ash);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.gx-clip-tabs button[aria-selected="true"] {
+  border-color: var(--color-signal);
+  color: var(--color-paper);
+}
+
+.gx[data-mode="stage"] .gx-how {
+  padding: 0.4em 0 1em;
+}
+
+.gx[data-mode="stage"] .gx-how-head {
+  flex-wrap: wrap;
+}
+
+.gx[data-mode="stage"] .gx-how-title {
+  font-size: 3em;
+}
+
+.gx[data-mode="stage"] .gx-how-body {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1.8em;
+  overflow: visible;
+}
+
+.gx[data-mode="stage"] .gx-how-figure {
+  width: 100%;
+  max-width: 28em;
+}
+
+.gx[data-mode="stage"] .gx-how-body h4 {
+  font-size: 1.3em;
+}
+
+.gx[data-mode="stage"] .gx-how-body h4 + p,
+.gx[data-mode="stage"] .gx-how-honest {
+  font-size: 1.7em;
+}
+
+.gx[data-mode="stage"] .gx-stack li {
+  font-size: 1.4em;
+}
+
+.gx-strip {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  margin: 0 -1rem;
+  padding: 0.15rem 1rem 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gx-strip .gx-thumb {
+  position: relative;
+  width: 6.6rem;
+  flex: none;
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-ash);
+  cursor: pointer;
+  text-align: center;
+}
+
+.gx-strip .gx-thumb[aria-pressed="true"] {
+  border-bottom-color: var(--color-signal);
+  color: var(--color-paper);
+}
+
+.gx-thumb-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  outline: 1px solid var(--color-line);
+}
+
+.gx-strip .gx-thumb[aria-pressed="true"] .gx-thumb-picture {
+  outline: 2px solid var(--color-signal);
+}
+
+.gx-thumb-number {
+  display: block;
+  margin-top: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+}
+
+.gx[data-mode="stage"] .gx-says {
+  position: static;
+  max-width: none;
+  flex: none;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.gx[data-mode="stage"] .gx-says b {
+  display: inline;
+  margin-right: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gx-piece,
+  .gx-how {
+    animation: none;
+  }
+
+  .gx[data-mode="panel"] {
+    transition: none;
+  }
 }

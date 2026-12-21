@@ -17,6 +17,31 @@ const NAVE = -6.3;
 const PAST_THE_GUIDE = { x: 12.6, z: -8.55 };
 const WHATSAPP = /^https:\/\/wa\.me\/\d{10,15}\?text=/;
 
+// Numbers from src/game/world/floors/lab/plan.ts (the Lab as a cavern).
+/** The pit under the intelligence, and its railing. */
+const PIT = { x: -2.6, z: -8.55, rim: 5.4 };
+/** The west end of the gallery's bench: whoever presents it stands beyond it. */
+const GALLERY = { west: -13.3 };
+/** From the railing by the lifts to where the gallery is looked at from, round the pit by the south. */
+const TO_THE_GALLERY = [
+  { x: 4.2, z: -13.6 },
+  // Outside the base of the arm that stands at the railing there: between it and the hall's back.
+  { x: 1.3, z: -15.9 },
+  { x: -1.6, z: -15.9 },
+  { x: -5.4, z: -14.1 },
+  { x: -8.8, z: -13.5 },
+];
+/** The same, by the north and the west. */
+const TO_THE_GALLERY_BY_THE_NORTH = [
+  { x: 3.6, z: -3.4 },
+  // Outside the other arm's base: between it and the hall's front.
+  { x: 1.3, z: -1.2 },
+  { x: -2.6, z: -1.2 },
+  { x: -9.6, z: -5.4 },
+  { x: -10.4, z: -11.2 },
+  { x: -8.8, z: -13.5 },
+];
+
 const SOFTWARE =
   "This browser draws WebGL in software (about 2 fps): the game falls behind the clock. Gameplay needs a GPU.";
 
@@ -247,6 +272,8 @@ test.describe("the guides of the departments", () => {
 
   /** In front of a floor's guide, where one talks to them (floors.json `guide`, interactables GUIDE_STAND). */
   const TALK = { x: 11.7, z: -8.55 };
+  /** In front of Leon, in the cavern: a step from (8.6, -4.6) towards (13.4, -6.9). */
+  const LEON_TALK = { x: 9.77, z: -5.16 };
 
   test("Sofia greets whoever steps out of the lift, says what she is, and takes the visitor to the featured project", async ({ page }) => {
     test.slow();
@@ -327,12 +354,45 @@ test.describe("the guides of the departments", () => {
     await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
     await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
     expect((await walkTo(page, { x: 10.6, z: LIFT.z[0] })).reached).toBe(true);
-    expect((await walkTo(page, TALK, { tolerance: 0.4 })).reached).toBe(true);
+    // The Lab is a cavern: Leon receives left of the way in, by the crystals (floors.json `guide`).
+    expect((await walkTo(page, LEON_TALK, { tolerance: 0.4 })).reached).toBe(true);
     await expect(prompt(page)).toContainText("Falar com o Leon");
     await page.keyboard.press("KeyE");
-    await expect(page.getByTestId("guide-ways").locator("button")).toHaveCount(5);
+    // The black hole made with Python (tests/e2e/hole.spec.ts), the core, the gallery of experiments, and each of the six in it — each with what is said of it.
+    await expect(page.getByTestId("guide-ways").locator("button")).toHaveCount(9);
+    await expect(page.getByTestId("guide-ways").locator("button").first()).toContainText("Criar um buraco negro com uma linha de Python");
+    await expect(page.getByTestId("guide-way-piece-buraco-negro")).toContainText("experimento 04");
     await page.getByTestId("guide-way-core").click();
     await expect(page.getByTestId("tech-panel")).toBeVisible({ timeout: 20_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("Leon takes the visitor to an experiment: the gallery opens on it, and he presents it from its end", async ({ page }) => {
+    test.slow();
+    const errors = trackErrors(page);
+    await page.getByTestId("menu-toggle").click();
+    await page.getByTestId("go-lab").click();
+    await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
+    await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+    expect((await walkTo(page, { x: 10.6, z: LIFT.z[0] })).reached).toBe(true);
+    expect((await walkTo(page, LEON_TALK, { tolerance: 0.4 })).reached).toBe(true);
+    await page.keyboard.press("KeyE");
+    await page.getByTestId("guide-way-piece-rick-clone").click();
+    await expect(page.getByTestId("showcase-panel")).toBeVisible({ timeout: 20_000 });
+    await expect(hud(page)).toHaveAttribute("data-experiment", "rick-clone");
+    await expect(page.getByTestId("showcase-item-rick-clone")).toHaveAttribute("aria-pressed", "true");
+    // Only the black hole is made at the pit: the others leave the ring as it is (20 Dec 2026).
+    await expect(hud(page)).toHaveAttribute("data-core", "");
+    // Whoever presents it stands at the gallery's end, west of its bench: never in front of the panel.
+    await expect
+      .poll(async () => ((await hud(page).getAttribute("data-staff")) ?? "").split(";").some((part) => part.includes(":presenting:")), { timeout: 30_000 })
+      .toBe(true);
+    const staff = ((await hud(page).getAttribute("data-staff")) ?? "").split(";").filter(Boolean);
+    const presenter = staff.find((part) => part.includes(":presenting:"))!;
+    const [px] = presenter.split(":")[2]!.split(",").map(Number);
+    expect(px).toBeLessThan(GALLERY.west - 0.2);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("showcase-panel")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
@@ -405,15 +465,18 @@ test.describe("the Lab", () => {
     await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
     await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
     expect((await walkTo(page, { x: 10.6, z: LIFT.z[0] })).reached).toBe(true);
+    // The gallery's experiment — My Company AI, on a first visit — lights nothing at the pit: only the
+    // black hole is made there (Rick, 20 Dec 2026), and only its channel lights for the gallery.
+    await expect(hud(page)).toHaveAttribute("data-experiment", "my-company-ai");
     await expect(hud(page)).toHaveAttribute("data-core", "");
 
-    // In front of the core, on the side of the lifts: the key offers its technologies.
-    expect((await walkTo(page, { x: 1.75, z: -8.55 }, { tolerance: 0.45 })).reached).toBe(true);
-    await expect(prompt(page)).toHaveAttribute("data-kind", "tech");
-    await expect(prompt(page)).toContainText("Ver as tecnologias");
+    // The technologies of the house are asked of Leon, who takes the visitor to the railing in
+    // front of the intelligence. (The key at the railing is the exercise in Python: hole.spec.ts.)
+    expect((await walkTo(page, { x: 9.77, z: -5.16 }, { tolerance: 0.4 })).reached).toBe(true);
     await page.keyboard.press("KeyE");
+    await page.getByTestId("guide-way-core").click();
     const panel = page.getByTestId("tech-panel");
-    await expect(panel).toBeVisible();
+    await expect(panel).toBeVisible({ timeout: 25_000 });
     await expect(page.getByTestId("tech-total")).toHaveText(/\d+ projetos · \d+ tecnologias/i);
     // The most used first, and it has the keyboard.
     const first = page.getByTestId("tech-list").locator("button").first();
@@ -424,35 +487,361 @@ test.describe("the Lab", () => {
     await expect(hud(page)).toHaveAttribute("data-core", "tech:React");
     await expect(page.getByTestId("tech-pieces").locator("li").first()).toBeVisible();
     expect(await page.getByTestId("tech-pieces").locator("li").count()).toBeGreaterThan(4);
-    // Asked again: back to going round by itself.
+    // Asked again: back to nothing lit.
     await page.getByTestId("tech-react").click();
     await expect(hud(page)).toHaveAttribute("data-core", "");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 
-    // At a station of the Lab: it lights up, and the core lights its piece; the piece's sheet is
-    // an experiment's, which sells nothing. Round the dais, down the room and in to the station.
+    // The gallery of experiments on the workshop's front, round the pit: one long panel, six small
+    // pictures on a bench. Stood at, the key offers it; nothing takes the camera until it is asked.
     await expect(hud(page)).toHaveAttribute("data-station", "");
-    expect((await walkTo(page, { x: 1.75, z: -12.0 })).reached).toBe(true);
-    expect((await walkTo(page, { x: -5.2, z: -12.0 }, { run: true })).reached).toBe(true);
-    expect((await walkTo(page, { x: -5.2, z: -15.5 }, { tolerance: 0.45 })).reached).toBe(true);
-    await expect(hud(page)).toHaveAttribute("data-station", "creative");
-    await expect(prompt(page)).toHaveAttribute("data-kind", "exhibit");
-    await expect(hud(page)).toHaveAttribute("data-core", "piece:vorcaro-film");
+    for (const step of TO_THE_GALLERY) expect((await walkTo(page, step, { run: true, tolerance: 0.45 })).reached).toBe(true);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "showcase");
+    await expect(prompt(page)).toContainText("Ver os experimentos");
+    await expect(page.getByTestId("showcase-panel")).toHaveCount(0);
+    const before = await player(page);
     await page.keyboard.press("KeyE");
-    const sheet = page.getByTestId("exhibit-panel");
-    await expect(sheet.locator("[data-sheet]")).toHaveAttribute("data-sheet", "lab");
-    await expect(sheet).toContainText("Experimento 05");
-    await expect(sheet.getByTestId("trust-seals")).toHaveCount(0);
-    const modules = page.getByTestId("exhibit-modules").locator("button");
-    expect(await modules.count()).toBeGreaterThan(2);
-    await expect(page.getByTestId("exhibit-module-next-js")).toContainText("projetos");
-    await page.getByTestId("exhibit-module-next-js").click();
-    await expect(page.getByTestId("exhibit-module-next-js")).toHaveAttribute("aria-pressed", "true");
-    await expect(hud(page)).toHaveAttribute("data-core", "tech:Next.js");
+    // The camera goes square to the panel; once it is there the interface is laid on the panel itself.
+    const surface = page.getByTestId("showcase-surface");
+    await expect(surface).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    await expect(surface).toHaveAttribute("data-mode", "panel");
+    await expect(surface).toHaveAttribute("data-slug", "my-company-ai");
+    await expect(hud(page)).toHaveAttribute("data-surface", "true");
+    await expect(page.getByTestId("showcase-stage")).toContainText("02 / 06");
+    await expect(page.getByTestId("showcase-items").locator("button")).toHaveCount(6);
+    await expect(page.getByTestId("showcase-action")).toBeFocused();
+    // One title, and it is on the panel: nothing beside it says the same again.
+    await expect(page.getByTestId("showcase-title")).toHaveCount(1);
+    // The scene is not the mouse's while it is looked at.
+    await expect(page.getByTestId("pointer-hint")).toHaveCount(0);
+    // The panel and the six small pictures are whole inside the window: each a finger's size, under
+    // the panel, and none under another.
+    const view = page.viewportSize()!;
+    const stage = (await page.getByTestId("showcase-stage").boundingBox())!;
+    expect(stage.x).toBeGreaterThan(0);
+    expect(stage.x + stage.width).toBeLessThan(view.width);
+    expect(stage.width / view.width).toBeGreaterThan(0.6);
+    const thumbs = await page
+      .getByTestId("showcase-items")
+      .locator("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const box = button.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        }),
+      );
+    thumbs.forEach((thumb, index) => {
+      expect(thumb.left).toBeGreaterThanOrEqual(0);
+      expect(thumb.right).toBeLessThanOrEqual(view.width);
+      expect(thumb.bottom).toBeLessThanOrEqual(view.height);
+      expect(thumb.bottom - thumb.top).toBeGreaterThanOrEqual(44);
+      expect(thumb.top).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+      if (index > 0) expect(thumb.left).toBeGreaterThanOrEqual(thumbs[index - 1]!.right - 1);
+    });
+
+    // 02 · My Company AI: one task for one press, from desk to desk, and what is handed in goes nowhere.
+    const experiment = page.getByTestId("showcase-experiment");
+    await expect(page.getByTestId("showcase-stage")).toContainText("Simulação local");
+    await expect(page.getByTestId("showcase-status")).toContainText("Preparar uma publicação sobre o laboratório");
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-phase", "running");
+    // Pressed again while it is on its way (the button says it is busy, and takes the press all
+    // the same): it is still the one task.
+    await expect(page.getByTestId("showcase-action")).toHaveAttribute("aria-disabled", "true");
+    await page.getByTestId("showcase-action").click({ force: true });
+    await expect(experiment).toHaveAttribute("data-sent", "1");
+    await expect(experiment).toHaveAttribute("data-phase", "running");
+    await expect(experiment).toHaveAttribute("data-phase", "delivered", { timeout: 30_000 });
+    await expect(experiment).toHaveAttribute("data-sent", "1");
+    await expect(page.getByTestId("showcase-delivery")).toBeVisible();
+    await expect(page.getByTestId("showcase-status")).toContainText("Nada foi publicado");
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-phase", "revised");
+
+    // Another one, by its button: the panel, the bench and the page agree on it; the pit is not its.
+    await page.getByTestId("showcase-item-vorcaro-film").click();
+    await expect(hud(page)).toHaveAttribute("data-experiment", "vorcaro-film");
+    await expect(hud(page)).toHaveAttribute("data-core", "");
+    await expect(surface).toHaveAttribute("data-slug", "vorcaro-film");
+    await expect(page.getByTestId("showcase-item-vorcaro-film")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("showcase-item-my-company-ai")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("showcase-stage")).toContainText("05 / 06");
+    // 05 · The film opens where the catalogue says it is, in another tab, and says so.
+    await expect(page.getByTestId("showcase-action")).toHaveAttribute("href", "https://vorcaro-film.vercel.app");
+    await expect(page.getByTestId("showcase-action")).toHaveAttribute("target", "_blank");
+    await expect(page.getByTestId("showcase-stage")).toContainText("abre em outra aba");
+    expect(await opened(page, () => page.getByTestId("showcase-action").click())).toMatch(/^https:\/\/vorcaro-film\.vercel\.app/);
+    // The arrows go through them, round the ends, and the keyboard goes with the choice.
+    await page.getByTestId("showcase-item-vorcaro-film").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(hud(page)).toHaveAttribute("data-experiment", "milclip");
+    await page.keyboard.press("ArrowRight");
+    await expect(hud(page)).toHaveAttribute("data-experiment", "llm-interview-academy");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(hud(page)).toHaveAttribute("data-experiment", "vorcaro-film");
+    await expect(page.getByTestId("showcase-item-vorcaro-film")).toBeFocused();
+    // Asked for fast, thirty times over: the last one asked for is the one shown, and it is alone.
+    const quick = ["rick-clone", "milclip", "my-company-ai", "buraco-negro", "llm-interview-academy", "vorcaro-film"];
+    for (let n = 0; n < 30; n += 1) await page.getByTestId(`showcase-item-${quick[n % quick.length]}`).click();
+    await expect(hud(page)).toHaveAttribute("data-experiment", "vorcaro-film");
+    await expect(surface).toHaveAttribute("data-slug", "vorcaro-film");
+    await expect(experiment).toHaveCount(1);
+
+    // How it was built takes the same panel: what the catalogue has of it, and its address.
+    await page.getByTestId("showcase-how").click();
+    await expect(hud(page)).toHaveAttribute("data-sheet", "true");
+    const how = page.getByTestId("showcase-how-view");
+    await expect(how).toHaveAttribute("data-slug", "vorcaro-film");
+    await expect(page.getByTestId("showcase-back")).toBeFocused();
+    await expect(page.getByTestId("showcase-summary")).toBeVisible();
+    await expect(page.getByTestId("showcase-panel").getByTestId("trust-seals")).toHaveCount(0);
+    expect(await page.getByTestId("showcase-modules").locator("li").count()).toBeGreaterThan(2);
+    await expect(page.getByTestId("showcase-module-next-js")).toContainText("projetos");
+    await expect(page.getByTestId("showcase-live")).toHaveAttribute("href", "https://vorcaro-film.vercel.app");
+    expect(await opened(page, () => page.getByTestId("showcase-quote").click())).toMatch(WHATSAPP);
+    // The experiment waits under it: one title is read, not two.
+    await expect(page.getByTestId("showcase-title")).toBeHidden();
+    // Esc closes it first, and the button that opened it has the keyboard again; the gallery stays.
     await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(hud(page)).toHaveAttribute("data-core", "piece:vorcaro-film");
+    await expect(hud(page)).toHaveAttribute("data-sheet", "false");
+    await expect(how).toHaveCount(0);
+    await expect(page.getByTestId("showcase-how")).toBeFocused();
+    await expect(surface).toHaveAttribute("data-slug", "vorcaro-film");
+    // One with no address has no link to it, and no sentence about not having one.
+    await page.getByTestId("showcase-item-my-company-ai").click();
+    await page.getByTestId("showcase-how").click();
+    await expect(how).toHaveAttribute("data-slug", "my-company-ai");
+    await expect(page.getByTestId("showcase-live")).toHaveCount(0);
+    await expect(how).not.toContainText("link público");
+    await page.getByTestId("showcase-back").click();
+    await expect(how).toHaveCount(0);
+    await expect(page.getByTestId("showcase-how")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("showcase-panel")).toHaveCount(0);
+    // Out: the visitor is where they stood, the camera theirs again, and the choice is kept.
+    const after = await player(page);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.15);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "showcase");
+    await expect(page.getByTestId("pointer-hint")).toBeVisible();
+    await expect(hud(page)).toHaveAttribute("data-surface", "false");
+    await expect(hud(page)).toHaveAttribute("data-experiment", "my-company-ai");
+    await expect(hud(page)).toHaveAttribute("data-core", "");
+    expect((await walkTo(page, { x: -8.8, z: -11.9 }, { tolerance: 0.5 })).reached).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("each of the six does what it says: a correction, an answer in steps, a cut, the way to the core", async ({ page }) => {
+    test.setTimeout(360_000);
+    const errors = trackErrors(page);
+    await page.getByTestId("menu-toggle").click();
+    await page.getByTestId("go-lab").click();
+    await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
+    await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+    expect((await walkTo(page, { x: 10.6, z: LIFT.z[0] })).reached).toBe(true);
+    for (const step of TO_THE_GALLERY) expect((await walkTo(page, step, { run: true, tolerance: 0.45 })).reached).toBe(true);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "showcase");
+    await page.keyboard.press("KeyE");
+    const surface = page.getByTestId("showcase-surface");
+    await expect(surface).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    const experiment = page.getByTestId("showcase-experiment");
+    const stage = page.getByTestId("showcase-stage");
+    /** Nothing in the page that could be heard is playing: the pictures move in silence. */
+    const silent = () => page.evaluate(() => [...document.querySelectorAll("video, audio")].every((media) => (media as HTMLMediaElement).muted || (media as HTMLMediaElement).paused));
+
+    // 01 · LLM Interview Academy: the question stays in English, the sample is a sample, and the
+    // correction puts the article in — marked for whoever sees it and said for whoever does not.
+    await page.getByTestId("showcase-item-llm-interview-academy").click();
+    await expect(surface).toHaveAttribute("data-slug", "llm-interview-academy");
+    await expect(page.getByTestId("showcase-title")).toHaveText("Tell me about yourself.");
+    await expect(page.getByTestId("showcase-answer")).toContainText("I am developer from Brazil.");
+    await expect(page.getByTestId("showcase-answer")).toContainText(/exemplo/i);
+    await expect(page.getByTestId("showcase-added")).toHaveCount(0);
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-corrected", "true");
+    await expect(page.getByTestId("showcase-added")).toHaveText("a");
+    await expect(page.getByTestId("showcase-answer")).toContainText("I am a developer from Brazil.");
+    await expect(page.getByTestId("showcase-live")).toHaveAttribute("href", "https://llm-interview-academy.vercel.app");
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-corrected", "false");
+    expect(await silent()).toBe(true);
+
+    // 03 · Rick Clone: a view of the process, said so. Each question is answered in four steps,
+    // with no service behind it, and the answer is there in words when it has been through them.
+    await page.getByTestId("showcase-item-rick-clone").click();
+    await expect(stage).toContainText("Visualização do processo");
+    await expect(page.getByTestId("showcase-note")).toContainText("Não é o Rick");
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-asked", "0");
+    await expect(page.getByTestId("showcase-caption")).not.toHaveText("");
+    await expect(experiment).toHaveAttribute("data-over", "true", { timeout: 60_000 });
+    await expect(page.getByTestId("showcase-told").locator("li")).toHaveCount(4);
+    await page.getByTestId("showcase-question-2").click();
+    await expect(experiment).toHaveAttribute("data-asked", "1");
+    await expect(experiment).toHaveAttribute("data-over", "false");
+    await expect(page.getByTestId("showcase-caption")).not.toHaveText("");
+    expect(await silent()).toBe(true);
+    // Left while it speaks: its words go with it.
+    await page.getByTestId("showcase-item-milclip").click();
+    await expect(surface).toHaveAttribute("data-slug", "milclip");
+    await expect(page.getByTestId("showcase-caption")).toHaveCount(0);
+
+    // 06 · MilClip: the window of the cut and the two marks answer the keyboard, the first mark
+    // never passes the last, and the cut is a preview — nothing is exported. (A browser without
+    // the film's codec says so and shows the still: either way the cut is made.)
+    await expect
+      .poll(async () => (await experiment.getAttribute("data-ready")) === "true" || (await experiment.getAttribute("data-failed")) === "true", { timeout: 20_000 })
+      .toBe(true);
+    const film = (await experiment.getAttribute("data-ready")) === "true";
+    const windowBefore = Number(await experiment.getAttribute("data-window"));
+    await page.getByTestId("showcase-window").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    expect(Number(await experiment.getAttribute("data-window"))).toBeLessThan(windowBefore);
+    // The arrows were the window's: the experiment did not change.
+    await expect(hud(page)).toHaveAttribute("data-experiment", "milclip");
+    await page.getByTestId("showcase-mark-start").focus();
+    for (let n = 0; n < 40; n += 1) await page.keyboard.press("ArrowRight");
+    const from = Number(await experiment.getAttribute("data-start"));
+    const to = Number(await experiment.getAttribute("data-end"));
+    expect(from).toBeGreaterThan(5);
+    expect(from).toBeLessThan(to);
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-phase", "played", { timeout: 30_000 });
+    await expect(page.getByTestId("showcase-status")).toContainText(film ? "Nenhum arquivo é exportado" : "O vídeo não carregou");
+    await expect(stage).toContainText("Big Buck Bunny");
+    expect(await silent()).toBe(true);
+    await page.getByTestId("showcase-action").click();
+    await expect(experiment).toHaveAttribute("data-phase", "marking");
+
+    // 04 · The black hole is the way to the core: the gallery lets go, the visitor is at the post
+    // in front of the pit and the exercise in Python is the one there is — still experiment 04.
+    await page.getByTestId("showcase-item-buraco-negro").click();
+    // The one experiment made at the pit: its channel of the ring lights for it.
+    await expect(hud(page)).toHaveAttribute("data-core", "piece:buraco-negro");
+    await expect(stage).toContainText("Mude a massa com Python.");
+    await page.getByTestId("showcase-action").click();
+    await expect(page.getByTestId("showcase-panel")).toHaveCount(0, { timeout: 20_000 });
+    await expect(hud(page)).toHaveAttribute("data-surface", "false");
+    await expect(page.getByTestId("hole-panel")).toBeVisible({ timeout: 30_000 });
+    await expect(hud(page)).toHaveAttribute("data-experiment", "buraco-negro");
+    const post = await player(page);
+    expect(Math.hypot(post.x - PIT.x, post.z - PIT.z)).toBeGreaterThan(PIT.rim);
+    expect(errors).toEqual([]);
+  });
+
+  test("three visits: out of the lift, round the pit, every experiment, how one was built, back, the lift — nobody ever over the pit", async ({ page }) => {
+    test.setTimeout(600_000);
+    const errors = trackErrors(page);
+    /** Whether anybody of the floor, or the visitor, is inside the pit's railing now. */
+    const overThePit = async () => {
+      const at = await player(page);
+      const people = ((await hud(page).getAttribute("data-staff")) ?? "").split(";").filter(Boolean).map((part) => part.split(":")[2]!.split(",").map(Number));
+      return [[at.x, at.z], ...people].some(([x, z]) => Math.hypot(x! - PIT.x, z! - PIT.z) < PIT.rim - 0.05);
+    };
+    const staffNow = async () =>
+      ((await hud(page).getAttribute("data-staff")) ?? "").split(";").filter(Boolean).map((part) => {
+        const [x, z] = part.split(":")[2]!.split(",").map(Number);
+        return { x: x!, z: z! };
+      });
+    /**
+     * To the next mark of the way. Somebody of the floor may be standing on it (they have a body,
+     * and the walk goes by places of theirs): the visitor goes round them, as anybody would, on
+     * the side away from the pit. Anything else in the way is a failure, and says where.
+     */
+    const walkOn = async (step: { x: number; z: number }) => {
+      let result = await walkTo(page, step, { run: true, tolerance: 0.5 });
+      for (let tries = 0; !result.reached && tries < 3; tries += 1) {
+        const at = await player(page);
+        const blocker = (await staffNow()).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
+        if (!blocker || Math.hypot(blocker.x - at.x, blocker.z - at.z) > 1.5) break;
+        const length = Math.hypot(step.x - at.x, step.z - at.z);
+        const aside = [1, -1]
+          .map((side) => ({ x: blocker.x + ((step.z - at.z) / length) * 1.5 * side, z: blocker.z - ((step.x - at.x) / length) * 1.5 * side }))
+          .sort((a, b) => Math.hypot(b.x - PIT.x, b.z - PIT.z) - Math.hypot(a.x - PIT.x, a.z - PIT.z))[0]!;
+        await walkTo(page, aside, { run: true, tolerance: 0.5, timeout: 12_000 });
+        expect(await overThePit()).toBe(false);
+        result = await walkTo(page, step, { run: true, tolerance: 0.5 });
+      }
+      // Somebody standing on the mark itself: a walker stops for a visitor close in front of them
+      // (brain.ts, MINDING.yieldAhead), and may have stopped on it — their body then keeps the
+      // visitor off it, however they come at it. The way is open all the same: come up beside
+      // them, the visitor has passed the mark, and the next one says whether the way goes on.
+      if (!result.reached) {
+        const at = await player(page);
+        const onTheMark = (await staffNow()).some((person) => Math.hypot(person.x - step.x, person.z - step.z) < 1.2);
+        if (onTheMark && Math.hypot(at.x - step.x, at.z - step.z) < 1.6) return;
+      }
+      const people = (await staffNow()).map((person) => `${person.x},${person.z}`).join(" · ");
+      expect(result.reached, `to ${step.x},${step.z}: stopped at ${result.at.x.toFixed(2)},${result.at.z.toFixed(2)}, the people of the floor at ${people}`).toBe(true);
+    };
+    const order = ["llm-interview-academy", "my-company-ai", "rick-clone", "buraco-negro", "vorcaro-film", "milclip"];
+    /** The one each visit ends on: the next visit finds it still chosen. */
+    const lasts = ["buraco-negro", "llm-interview-academy", "milclip"];
+    for (let visit = 0; visit < 3; visit += 1) {
+      await page.getByTestId("menu-toggle").click();
+      await page.getByTestId("go-lab").click();
+      await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
+      await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+      // The last one chosen is still the one shown: the first time, My Company AI.
+      await expect(hud(page)).toHaveAttribute("data-experiment", visit === 0 ? "my-company-ai" : lasts[visit - 1]!);
+      // Straight out of whichever cabin the lift came up in.
+      const cabin = await player(page);
+      expect((await walkTo(page, { x: 10.6, z: cabin.z })).reached).toBe(true);
+      expect(await overThePit()).toBe(false);
+      // Straight at the pit: the railing stops the visitor.
+      await walkTo(page, { x: PIT.x, z: PIT.z }, { run: true });
+      expect(await overThePit()).toBe(false);
+      const stopped = await player(page);
+      expect(Math.hypot(stopped.x - PIT.x, stopped.z - PIT.z)).toBeGreaterThan(PIT.rim);
+      // Back off the railing toward the lifts first: from where the railing stopped them, the command
+      // post of the black hole (at the railing's east side) can stand right in the straight line on.
+      await walkOn({ x: 6.6, z: cabin.z });
+      // Round it, by the south one time and the north the next.
+      const way = visit % 2 === 0 ? TO_THE_GALLERY : TO_THE_GALLERY_BY_THE_NORTH;
+      for (const step of way) {
+        await walkOn(step);
+        expect(await overThePit()).toBe(false);
+      }
+      await expect(prompt(page)).toHaveAttribute("data-kind", "showcase");
+      const stood = await player(page);
+      await page.keyboard.press("KeyE");
+      const surface = page.getByTestId("showcase-surface");
+      await expect(surface).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+      // It opens on the one the visit found chosen.
+      await expect(surface).toHaveAttribute("data-slug", visit === 0 ? "my-company-ai" : lasts[visit - 1]!);
+      for (const slug of order) {
+        await page.getByTestId(`showcase-item-${slug}`).click();
+        await expect(hud(page)).toHaveAttribute("data-experiment", slug);
+        await expect(surface).toHaveAttribute("data-slug", slug);
+        await expect(page.getByTestId("showcase-experiment")).toHaveCount(1);
+        expect(await overThePit()).toBe(false);
+      }
+      const last = lasts[visit]!;
+      await page.getByTestId(`showcase-item-${last}`).click();
+      await expect(hud(page)).toHaveAttribute("data-experiment", last);
+      // How it was built, and back: Esc closes that first, then the gallery.
+      await page.getByTestId("showcase-how").click();
+      await expect(page.getByTestId("showcase-how-view")).toHaveAttribute("data-slug", last);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("showcase-how-view")).toHaveCount(0);
+      await expect(page.getByTestId("showcase-how")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("showcase-panel")).toHaveCount(0);
+      expect(await overThePit()).toBe(false);
+      // Out: the scene offers the mouse again, the visitor is where they stood, and walks on.
+      await expect(page.getByTestId("pointer-hint")).toBeVisible();
+      const back = await player(page);
+      expect(Math.hypot(back.x - stood.x, back.z - stood.z)).toBeLessThan(0.15);
+      await walkOn({ x: -8.8, z: -12.3 });
+      expect(await overThePit()).toBe(false);
+      // Off the floor and back.
+      await page.getByTestId("menu-toggle").click();
+      await page.getByTestId("go-sketches").click();
+      await expect(hud(page)).toHaveAttribute("data-place", "sketches", { timeout: 60_000 });
+      await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+    }
     expect(errors).toEqual([]);
   });
 });

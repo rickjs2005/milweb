@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { firstName, GUIDES, HOST, isGuideFloor, RECEPTIONIST, staffById } from "@/data/characters";
+import { firstName, GUIDES, HOST, isGuideFloor, RECEPTIONIST, SPECIALISTS, staffById } from "@/data/characters";
 import { isNetworkId, socialUrl } from "@/data/social";
 import { playerInput } from "@/game/input/InputState";
 import { interactableById, type Interactable } from "@/game/interaction/interactables";
@@ -39,7 +39,7 @@ function Hello({ touch }: { touch: boolean }) {
   const hailer = useWorld((state) => state.hailer);
   const place = useWorld((state) => state.place);
   const visitor = useSettings((state) => state.visitorName).trim();
-  const { reception, host, guides } = useDictionary();
+  const { reception, host, guides, genesis } = useDictionary();
   // Greetings made before this interface was on screen are not news, and one that has had its
   // time is over.
   const [before] = useState(() => useWorld.getState().hails);
@@ -85,6 +85,21 @@ function Hello({ touch }: { touch: boolean }) {
           {GUIDES[place].name} · {guides.kind}
         </span>
         {guides.hello(place, visitor)}
+      </p>
+    );
+  }
+  // Iara, once a visit, as the visitor first comes round the wall of the Genesis room.
+  if (hailer === "genesis") {
+    return (
+      <p
+        key={hails}
+        className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
+        data-testid="genesis-says"
+      >
+        <span className="hq-label mb-1.5 block text-signal">
+          {SPECIALISTS.lab.name} · {guides.kind}
+        </span>
+        {genesis.says}
       </p>
     );
   }

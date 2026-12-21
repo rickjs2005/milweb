@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import type { ObstructionQuery } from "@/game/camera/follow";
+import type { CameraLocal, CloseFade, ObstructionQuery } from "@/game/camera/follow";
 
 /**
  * The few facts the player and the camera need from each other, shared without either
@@ -34,6 +34,14 @@ export const playerLink = {
   cameraSnap: false,
   /** The pitch the next snap takes, in radians; null for the camera's usual one. Read once. */
   cameraSnapPitch: null as number | null,
+  /** How far round the character from straight behind the next snap puts the camera, in radians; null for none. Read once. */
+  cameraSnapTurn: null as number | null,
+  /** How far over the character's shoulders the follow camera aims this frame (metres): see FollowCamera.lift. */
+  cameraLift: 0,
+  /** Where a floor asks for its own: between which distances of the camera the character thins out (camera/follow.ts, closeUpOpacity); null for the usual. */
+  closeFade: null as CloseFade | null,
+  /** Where a floor asks for it: its touch on the follow camera where the visitor stands (camera/follow.ts, CameraLocal); null for none. */
+  cameraLocal: null as CameraLocal | null,
   /** Line-of-sight test against the physics world; null until physics is up. */
   sight: null as ObstructionQuery | null,
 };

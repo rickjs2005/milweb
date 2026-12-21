@@ -3,8 +3,10 @@ import { crewOf, GUIDE_FLOORS, GUIDES, SPECIALISTS, type GuideFloor } from "@/da
 import { CHARACTER_MODEL_IDS } from "@/game/characters/contract";
 import { interactablesAt } from "@/game/interaction/interactables";
 import { MINDING } from "@/game/staff/brain";
-import { Crew, forgetGreetings, navigationOf } from "@/game/staff/crew";
+import { Crew, forgetGreetings, meetingPlace, navigationOf } from "@/game/staff/crew";
 import { approachOf, routineOf, sharesOf } from "@/game/staff/routines";
+import { galleryView, inGalleryPicture } from "@/game/world/floors/lab/galleryView";
+import { GALLERY, GALLERY_SIDE } from "@/game/world/floors/lab/plan";
 import { HQ } from "@/game/world/layout";
 import { cabinSpot, floorById, ROOM } from "@/game/world/places";
 
@@ -19,9 +21,9 @@ const STEP = 1 / 30;
 type Visitor = { x: number; y: number; z: number } | null;
 
 /** Plays a floor's people for `seconds`, the visitor where `visitor` says at each moment. */
-function play(crew: Crew, seconds: number, visitor: (time: number) => Visitor = () => null, talkingWith: (time: number) => string | null = () => null, each?: (time: number) => void) {
+function play(crew: Crew, seconds: number, visitor: (time: number) => Visitor = () => null, talkingWith: (time: number) => string | null = () => null, each?: (time: number) => void, busy = false) {
   for (let time = 0; time < seconds; time += STEP) {
-    crew.update(STEP, visitor(time), talkingWith(time) as never, false);
+    crew.update(STEP, visitor(time), talkingWith(time) as never, busy);
     each?.(time);
   }
 }
@@ -59,14 +61,14 @@ describe("the people of the departments", () => {
         expect(spot.x, where).toBeLessThan(HQ.lifts.wallX - 3);
         expect(spot.z, where).toBeGreaterThan(ROOM.back + 0.5);
         expect(spot.z, where).toBeLessThan(ROOM.front - 0.5);
-        for (const point of [approachOf(spot), spot.meet, ...(spot.asides ?? []), ...(spot.exits ?? [])]) {
+        for (const point of [approachOf(spot), spot.meet, spot.meetAlso, ...(spot.asides ?? []), ...(spot.exits ?? [])]) {
           if (!point) continue;
           expect(navigation.standable(point), `${where} (${point.x}, ${point.z})`).toBe(true);
         }
         // Whoever stands there can see every other place, by some way.
         for (const other of routine.spots) {
           expect(navigation.route(approachOf(spot), approachOf(other)), `${where} → ${other.id}`).not.toBeNull();
-          if (other.meet) expect(navigation.route(approachOf(spot), other.meet), `${where} → ${other.id} (meet)`).not.toBeNull();
+          for (const side of [other.meet, other.meetAlso]) if (side) expect(navigation.route(approachOf(spot), side), `${where} → ${other.id} (meet)`).not.toBeNull();
         }
       }
       // Each person has their place and at least two others to go to.
@@ -219,19 +221,97 @@ describe("the people of the departments", () => {
     }
   });
 
-  it("give up a desk to a visitor who comes for what it stands beside, and go back to it after", () => {
+  it("give up a place to a visitor who comes for what it stands beside, and go back to it after", () => {
+    // Leon and Iara both work by the intelligence's railing, where a visitor stands to ask about it.
+    const floor = "lab";
+    const y = floorById(floor).y;
+    const beside = routineOf(floor).spots.find((spot) => spot.id === "core")!;
+    const [stand] = sharesOf(floor, beside);
+    expect(stand).toBeDefined();
+    // A day on which somebody is working there: found by playing the floor, nobody about.
+    let found: { crew: Crew; worker: Crew["brains"][number] } | null = null;
+    for (let seed = 1; seed <= 24 && !found; seed += 1) {
+      const crew = crewFor(floor, seed);
+      for (let time = 0; time < 240 && !found; time += 1) {
+        play(crew, 1);
+        const worker = crew.brains.find((brain) => brain.spot?.id === beside.id && brain.speed === 0 && Math.hypot(brain.where.x - beside.x, brain.where.z - beside.z) < 0.3);
+        if (worker) found = { crew, worker };
+      }
+    }
+    expect(found, "nobody ever works by the railing").not.toBeNull();
+    const { crew, worker } = found!;
+    // Then the visitor comes and stays.
+    let stepped = false;
+    play(crew, 26, (time) => (time < 14 ? { x: stand!.x, y, z: stand!.z } : { x: 10, y, z: -3 }), undefined, (time) => {
+      if (time > 8 && time < 14 && worker.seat === 0 && Math.hypot(worker.where.x - stand!.x, worker.where.z - stand!.z) > 1.6) stepped = true;
+    });
+    expect(stepped).toBe(true);
+  });
+
+  it("keep the Lab's gallery clear: whoever looks after it stands at its end, never between a visitor and the panel", () => {
     const floor = "lab";
     const crew = crewFor(floor);
     const iara = crew.specialist;
     const y = floorById(floor).y;
-    const station = interactablesAt(floor).find((item) => item.id === "exhibit:lab:my-company-ai")!;
-    expect(iara.spot?.id).toBe("desk-intelligence");
-    expect(iara.seat).toBe(1);
-    let stepped = false;
-    play(crew, 26, (time) => (time < 14 ? { x: station.position[0], y, z: station.position[2] } : { x: 10, y, z: -10 }), undefined, (time) => {
-      if (time > 8 && time < 14 && iara.seat === 0 && Math.hypot(iara.where.x - station.position[0], iara.where.z - station.position[2]) > 1.6) stepped = true;
-    });
-    expect(stepped).toBe(true);
+    expect(iara.spot?.id).toBe("gallery");
+    const stands = interactablesAt(floor).filter((item) => item.kind === "showcase");
+    expect(stands.length).toBeGreaterThan(0);
+    for (const stand of stands) {
+      const [x, , z] = stand.position;
+      play(crew, 20, () => ({ x, y, z }), undefined, () => {
+        for (const brain of crew.brains) {
+          // Standing still between the bench and where the gallery is looked at from, in front of the panel: never.
+          const inFront = brain.where.z < z + 0.6 && Math.abs(brain.where.x - GALLERY.x) < GALLERY.width / 2;
+          if (brain.speed === 0) expect(inFront, `${brain.id} at ${brain.where.x.toFixed(1)}, ${brain.where.z.toFixed(1)}`).toBe(false);
+        }
+      });
+    }
+  });
+
+  it("keep out of the picture while the Lab's gallery is looked at, and present it from its end", () => {
+    const floor = "lab";
+    const y = floorById(floor).y;
+    const stand = interactablesAt(floor).find((item) => item.id === "showcase:lab")!;
+    const visitor = { x: stand.position[0], y, z: stand.position[2] };
+    const thing = { x: GALLERY.x - GALLERY.width * 0.25, y: GALLERY.bottom + GALLERY.height * 0.5, z: GALLERY.z };
+    for (const aspect of [1908 / 872, 1366 / 768, 390 / 844]) {
+      const view = galleryView(aspect, y);
+      const eye = { x: view.position[0], z: view.position[2] };
+      const clear = (x: number, z: number) => inGalleryPicture(eye, x, z);
+      // Where it is presented from is out of the picture; where the visitor stands is in it.
+      for (const side of GALLERY_SIDE) expect(clear(side.x, side.z)).toBe(false);
+      expect(clear(visitor.x, visitor.z)).toBe(true);
+      for (const seed of [3, 7, 11, 19]) {
+        const crew = crewFor(floor, seed);
+        // A day already going: each wherever their work has taken them.
+        play(crew, 40 + seed * 9);
+        crew.keepClear(clear);
+        const presents = crew.present(crew.specialist.id, visitor, thing, GALLERY_SIDE);
+        let inside = 0;
+        let pointed = false;
+        play(crew, 90, () => visitor, undefined, (time) => {
+          // Whoever was in it has had the time to walk out of it; nobody goes into it after. (What is kept
+          // clear is a little more than what is seen: somebody passing beside the camera is not in its picture.)
+          if (time > 14) for (const brain of crew.brains) if (brain.where.z < eye.z - 0.2 && clear(brain.where.x, brain.where.z)) inside += 1;
+          if (time > 30 && time < 30 + STEP) crew.indicate();
+          if (crew.specialist.state === "presenting") pointed = true;
+        }, true);
+        expect(inside, `aspect ${aspect.toFixed(2)}, seed ${seed}`).toBe(0);
+        if (presents) {
+          expect(pointed, `seed ${seed}`).toBe(true);
+          const at = crew.specialist.where;
+          expect(GALLERY_SIDE.some((side) => Math.hypot(side.x - at.x, side.z - at.z) < 0.35), `seed ${seed}`).toBe(true);
+        }
+        crew.keepClear(null);
+      }
+    }
+    // Asked while she is at her place by it, she presents: that is where she is most of her day.
+    const crew = crewFor(floor);
+    expect(crew.specialist.spot?.id).toBe("gallery");
+    play(crew, 4);
+    expect(crew.present(crew.specialist.id, visitor, thing, GALLERY_SIDE)).toBe(true);
+    // Somebody else asked to as well stands at its other place, not in hers.
+    expect(crew.presenter).toBe(crew.specialist);
   });
 
   it("call the director over: the director comes and waits by the visitor", () => {
@@ -247,5 +327,64 @@ describe("the people of the departments", () => {
     const far = Math.hypot(director.where.x - visitor.x, director.where.z - visitor.z);
     expect(far).toBeLessThan(1.8);
     expect(far).toBeGreaterThan(1);
+  });
+});
+
+describe("a colleague sent to another", () => {
+  /** Plays a floor with nobody visiting, and counts the meetings that ended: all of them, and those that were held. */
+  const meetings = (floor: GuideFloor, seeds: readonly number[], seconds: number) => {
+    let ended = 0;
+    let held = 0;
+    for (const seed of seeds) {
+      forgetGreetings();
+      const crew = crewFor(floor, seed);
+      let on = false;
+      let together = false;
+      play(crew, seconds, undefined, undefined, () => {
+        const guest = crew.specialist.meeting ? crew.specialist : crew.director.meeting ? crew.director : null;
+        if (guest?.arrived) together = true;
+        if (!guest && on) {
+          ended += 1;
+          if (together) held += 1;
+          together = false;
+        }
+        on = guest !== null;
+      });
+    }
+    return { ended, held };
+  };
+
+  // Seen in the Lab (19 Dec 2026): Iara walked half the room to Leon at his station, stopped
+  // 1.4 m short of him — the place to stand was on his far side, and he was "somebody in the way"
+  // — looked at him for three seconds and a half, and walked back. Or he had left before she came.
+  it("gets to them in the Lab, every time: nobody stops short of the one they came for and turns back", () => {
+    const { ended, held } = meetings("lab", [1, 2, 3, 4, 5, 6, 7, 8], 1200);
+    expect(ended).toBeGreaterThan(60);
+    expect(held).toBe(ended);
+  });
+
+  it("gets to them on the other floors too", () => {
+    for (const floor of GUIDE_FLOORS) {
+      if (floor === "lab") continue;
+      const { ended, held } = meetings(floor, [1, 2, 3, 4], 1200);
+      expect(ended, floor).toBeGreaterThan(30);
+      expect(held / ended, floor).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("stands on the side they come from, at a place with two sides: by Leon's station, from the gallery or from the lifts", () => {
+    const spots = routineOf("lab").spots;
+    const station = spots.find((spot) => spot.id === "station")!;
+    const from = (id: string) => approachOf(spots.find((spot) => spot.id === id)!);
+    expect(meetingPlace(station, from("gallery"))!.x).toBeLessThan(station.x);
+    expect(meetingPlace(station, from("west"))!.x).toBeLessThan(station.x);
+    expect(meetingPlace(station, from("core"))!.x).toBeGreaterThan(station.x);
+    expect(meetingPlace(station, from("crystals"))!.x).toBeGreaterThan(station.x);
+    // Either side is far enough from whoever is at the station to be walked up to (a specialist
+    // waits for the director from 1.4 m), and a place with one side has that one.
+    for (const side of [station.meet!, station.meetAlso!]) expect(Math.hypot(side.x - station.x, side.z - station.z)).toBeGreaterThan(1.45);
+    const core = spots.find((spot) => spot.id === "core")!;
+    expect(meetingPlace(core, from("gallery"))).toEqual(core.meet);
+    expect(meetingPlace(null, from("gallery"))).toBeNull();
   });
 });

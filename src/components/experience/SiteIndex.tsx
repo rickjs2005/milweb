@@ -4,6 +4,7 @@ import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
 import { SOCIAL } from "@/data/social";
 import { SERVICES, servicePath } from "@/data/services";
 import { LIGHT_PATH } from "@/lib/experience-mode";
+import { EXAMPLE_LINES } from "@/game/python/mass";
 import { FLOORS } from "@/game/world/places";
 import { MusicCredit } from "@/components/interface/MusicCredit";
 import { DICTIONARIES } from "@/i18n";
@@ -129,6 +130,25 @@ export function SiteIndex({ locale }: { locale: Locale }) {
 
           {(floor.id === "projects" || floor.id === "sketches" || floor.id === "lab") && (
             <ul className="mt-2">{worksOf(floor.id).map(piece)}</ul>
+          )}
+
+          {/* The Lab's exercise, as it reads with no scene and no interpreter: two lines of code and an example written out. */}
+          {floor.id === "lab" && (
+            <section className="mt-6" data-index="hole">
+              <h4 className="hq-label text-signal">{index.hole.title}</h4>
+              <p className="mt-2 text-sm leading-relaxed">{index.hole.line}</p>
+              <pre className="mt-3 overflow-x-auto border-l border-signal-deep pl-4 font-mono text-sm text-paper">
+                <code>{EXAMPLE_LINES}</code>
+              </pre>
+              <p className="mt-3 text-sm leading-relaxed">{index.hole.example}</p>
+            </section>
+          )}
+
+          {/* Project Genesis: a concept in planning, said as one — a note, not a seventh experiment. */}
+          {floor.id === "lab" && (
+            <p className="mt-6 text-sm leading-relaxed" data-index="genesis">
+              {words.genesis.note}
+            </p>
           )}
 
           {floor.id === "media" && (

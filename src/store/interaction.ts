@@ -1,11 +1,27 @@
 import { create } from "zustand";
-import { clipAfter, clipBySlug } from "@/data/portfolio";
+import { clipAfter, clipBySlug, worksOf } from "@/data/portfolio";
+import { openingExperiment } from "@/game/world/floors/lab/experiments";
 import type { Interactable } from "@/game/interaction/interactables";
 import type { StaffId } from "@/data/characters";
 import type { FloorId } from "@/game/world/places";
 
 /** What a visitor says to the receptionist's question: show me the building, or I am in a hurry. */
 export type DeskAnswer = "tour" | "hurry";
+
+/**
+ * The experiment the Lab's gallery shows before anybody has chosen: My Company AI, whose picture
+ * says what it is from across the hall and whose action is the plainest of the six — or the
+ * first, in a catalogue without it.
+ */
+export const FIRST_EXPERIMENT = openingExperiment(
+  worksOf("lab").map((work) => work.slug),
+  null,
+  null,
+  "my-company-ai",
+);
+
+/** Nothing made at the Lab's pit: the exercise as it is opened. */
+const NO_HOLE = { mass: null, radius: null, before: null, runs: 0 } as const;
 
 /** What, used, sits the visitor down in the cinema of the media floor: a poster, or the seats themselves. */
 const watches = (target: Interactable | null): boolean => target?.kind === "clip" || target?.kind === "cinema";
@@ -49,6 +65,40 @@ interface InteractionState {
   frame: number | null;
   /** A technology asked for in the Lab (its panel, or a piece's sheet), or null. */
   tech: string | null;
+  /**
+   * The experiment the Lab's gallery shows (its slug): one identifier for its long panel, the
+   * small picture lit on its bench, the module of the intelligence that stands for it and the
+   * interface's own list. It is kept while the page lives: whoever comes back finds what they left.
+   */
+  experiment: string;
+  /**
+   * Where it was last chosen from, and how many times it has been: at the gallery's bench, or
+   * from the intelligence (somebody of the floor showing a connection). The scene sends a pulse
+   * of light down the copper between the two, from the one to the other, each time.
+   */
+  chosen: { readonly from: "bench" | "core"; readonly count: number };
+  /** Whether "how I built it" is open in the gallery: it takes the panel's place, and Escape closes it first. */
+  sheet: boolean;
+  /**
+   * Whether the gallery's camera has arrived square before its panel: the interface is laid on
+   * the panel from then on (play/ShowcasePanel.tsx). The scene says so.
+   */
+  surface: boolean;
+  /** Whether the gallery's interface covers the whole screen (a narrow one): the panel behind it is not seen, and stops tracing. The interface says so. */
+  covered: boolean;
+  /**
+   * The black hole made at the Lab's pit with a line of Python (lab/Hole.ts, HolePanel.tsx): the
+   * mass last run, in Suns, and the radius of the horizon Python returned for it, in kilometres —
+   * Python's own number, never one worked out here —; the run before it with another mass, to
+   * compare with; and how many runs there have been since the exercise was opened. It lasts as
+   * long as the exercise is open: leaving closes the hole, and whoever comes back starts again.
+   */
+  hole: {
+    readonly mass: number | null;
+    readonly radius: number | null;
+    readonly before: { readonly mass: number; readonly radius: number } | null;
+    readonly runs: number;
+  };
   /** What the Lab's core is lighting because somebody asked ("piece:<slug>", "tech:<name>", or ""). The scene says so. */
   core: string;
   /** The station of the Research Lab the visitor is at, or "". The scene says so. */
@@ -77,6 +127,19 @@ interface InteractionState {
   setScreen: (screen: number) => void;
   setFrame: (frame: number | null) => void;
   setTech: (tech: string | null) => void;
+  /** Chooses the experiment the Lab's gallery shows. Nothing happens for a slug the Lab does not have. */
+  chooseExperiment: (slug: string, from?: "bench" | "core") => void;
+  setSheet: (sheet: boolean) => void;
+  setSurface: (surface: boolean) => void;
+  setCovered: (covered: boolean) => void;
+  /** Sends a pulse of light down the copper from the gallery's bench to the pit, for the experiment shown (it leads there). */
+  pulseExperiment: () => void;
+  /**
+   * Python has returned `radius` kilometres for a mass of `mass` Suns: the scene forms the hole,
+   * or changes its size. Nothing happens unless the exercise is open — an answer that comes after
+   * it was left is nobody's.
+   */
+  formHole: (mass: number, radius: number) => void;
   setCore: (core: string) => void;
   setStation: (station: string) => void;
   setCinema: (lights: "up" | "down" | "going", trailer: string | null) => void;
@@ -119,6 +182,12 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   screen: 0,
   frame: null,
   tech: null,
+  experiment: FIRST_EXPERIMENT,
+  chosen: { from: "bench", count: 0 },
+  sheet: false,
+  surface: false,
+  covered: false,
+  hole: NO_HOLE,
   core: "",
   station: "",
   lights: "up",
@@ -134,6 +203,28 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   },
   setTech: (tech) => {
     if (get().tech !== tech) set({ tech });
+  },
+  chooseExperiment: (slug, from = "bench") => {
+    if (!worksOf("lab").some((work) => work.slug === slug)) return;
+    if (get().experiment === slug && from === get().chosen.from) return;
+    set({ experiment: slug, chosen: { from, count: get().chosen.count + 1 } });
+  },
+  setSheet: (sheet) => {
+    if (get().sheet !== sheet) set({ sheet });
+  },
+  setSurface: (surface) => {
+    if (get().surface !== surface) set({ surface });
+  },
+  setCovered: (covered) => {
+    if (get().covered !== covered) set({ covered });
+  },
+  pulseExperiment: () => set({ chosen: { from: "bench", count: get().chosen.count + 1 } }),
+  formHole: (mass, radius) => {
+    if (get().panel?.kind !== "hole" || !Number.isFinite(mass) || !Number.isFinite(radius) || radius <= 0) return;
+    const now = get().hole;
+    // The run to compare with is the last one with another mass: the same mass again changes nothing of it.
+    const before = now.mass !== null && now.radius !== null && now.mass !== mass ? { mass: now.mass, radius: now.radius } : now.before;
+    set({ hole: { mass, radius, before, runs: now.runs + 1 } });
   },
   setCore: (core) => {
     if (get().core !== core) set({ core });
@@ -156,7 +247,7 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
     if (target.kind === "social") return;
     // A panel that opens has picked nothing yet.
     if (!watches(target)) {
-      set({ panel: target, frame: null, tech: null, desk: null });
+      set({ panel: target, frame: null, tech: null, desk: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
       return;
     }
     // A poster puts its own film on; the seats, whatever is on — or the programme from its start.
@@ -169,7 +260,7 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
     if (!panel) return;
     // Getting up from the cinema ends the film.
     if (watches(panel)) set({ panel: null, frame: null, tech: null, film: null, paused: false });
-    else set({ panel: null, frame: null, tech: null, desk: null });
+    else set({ panel: null, frame: null, tech: null, desk: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
   },
   askDesk: (answer, desk) => set({ panel: desk, frame: null, tech: null, desk: answer }),
   stopFilm: () => {
@@ -193,5 +284,5 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   clearVisit: () => {
     if (get().visit !== null) set({ visit: null });
   },
-  reset: () => set({ target: null, pointed: null, panel: null, desk: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, core: "", station: "", visit: null, called: null }),
+  reset: () => set({ target: null, pointed: null, panel: null, desk: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, sheet: false, surface: false, covered: false, hole: NO_HOLE, core: "", station: "", visit: null, called: null }),
 }));

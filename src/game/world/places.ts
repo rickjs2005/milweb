@@ -463,6 +463,11 @@ export interface FloorSpec {
   /** What the walls are made of: pale stone, or dark. The words on them are set against it. */
   readonly walls: "concrete" | "blackstone";
   readonly window: boolean;
+  /**
+   * The Lab as a cavern (18 Dec 2026): its room is not the baked box but a hall in the rock, built
+   * at run time from game/world/floors/lab/plan.ts — which also says what stops a body in it.
+   */
+  readonly cavern: boolean;
   /** The size of this floor's screens: the building's, unless the floor has its own. */
   readonly screen: ScreenSpec;
   readonly exhibits: readonly ExhibitSpot[];
@@ -599,6 +604,8 @@ interface RawFloor {
   };
   trophies?: { count: number; size: number; plinth: { width: number; depth: number; height: number } };
   core?: FloorCore;
+  /** The Lab as a cavern of rock over a pit: see game/world/floors/lab/plan.ts. */
+  cavern?: boolean;
   aquarium?: Omit<FloorAquarium, "stand"> & { stand: string };
   stations?: { id: string; face: string; x0: number; x1: number }[];
   bays?: {
@@ -833,6 +840,7 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     ceiling: floor.ceiling,
     walls: floor.walls === "blackstone" ? "blackstone" : "concrete",
     window: floor.window ?? false,
+    cavern: floor.cavern ?? false,
     screen: { ...layout.screen, ...floor.screen },
     exhibits: floor.exhibits as ExhibitSpot[],
     blocks: floor.blocks,

@@ -23,8 +23,18 @@ export interface PlanBox {
   readonly z1: number;
 }
 
+/** A round hole in the floor, or a round thing on it, a body walks round (metres): the Lab's pit, to its railing. */
+export interface PlanDisc {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 /** How far from anything the middle of a walking body keeps (metres): about a shoulder's width, halved. */
 export const BODY_CLEARANCE = 0.26;
+
+/** How far a way keeps from somebody standing on the floor, when it is asked to go round them (metres): they are passed, not brushed. */
+export const PASSING = 1.25;
 
 /** True when the straight line from a to b keeps `clear` from the box (the box grown by it, against the segment). */
 export function segmentClear(a: PlanPoint, b: PlanPoint, box: PlanBox, clear = BODY_CLEARANCE): boolean {
@@ -69,6 +79,15 @@ export function distanceToSegment(p: PlanPoint, a: PlanPoint, b: PlanPoint): num
   return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
 }
 
+/**
+ * True when the straight line from a to b keeps `clear` from the disc: the disc's middle is put
+ * on the line (and kept between its two ends), and what is left between them has to be more than
+ * the disc and the body. A line of no length is its one point.
+ */
+export function segmentClearOfDisc(a: PlanPoint, b: PlanPoint, disc: PlanDisc, clear = BODY_CLEARANCE): boolean {
+  return distanceToSegment(disc, a, b) >= disc.radius + clear;
+}
+
 /** How near a route (a list of points) comes to a point. */
 export function routeDistance(route: readonly PlanPoint[], p: PlanPoint): number {
   if (route.length === 0) return Infinity;
@@ -97,6 +116,8 @@ export class FloorNavigation {
   constructor(
     private readonly obstacles: readonly PlanBox[],
     points: readonly PlanPoint[],
+    /** Round ground nobody walks: a way goes round it, by the points given about it. */
+    private readonly discs: readonly PlanDisc[] = [],
   ) {
     // Points in the way of something are no use to anybody.
     this.nodes = points.filter((point) => this.standable(point));
@@ -115,12 +136,12 @@ export class FloorNavigation {
 
   /** True when a body can stand there without touching anything. */
   standable(p: PlanPoint): boolean {
-    return this.obstacles.every((box) => pointClear(p, box));
+    return this.obstacles.every((box) => pointClear(p, box)) && this.discs.every((disc) => Math.hypot(p.x - disc.x, p.z - disc.z) >= disc.radius + BODY_CLEARANCE);
   }
 
   /** True when a body can walk the straight line from a to b. */
   sees(a: PlanPoint, b: PlanPoint): boolean {
-    return this.obstacles.every((box) => segmentClear(a, b, box));
+    return this.obstacles.every((box) => segmentClear(a, b, box)) && this.discs.every((disc) => segmentClearOfDisc(a, b, disc));
   }
 
   /** The points routes pass (tests and tools read them). */
@@ -132,9 +153,24 @@ export class FloorNavigation {
    * The shortest way from one point to another: the points to walk to, in order, the last of
    * them `to` itself (the first is not `from`). Straight there when nothing is in the way. null
    * when there is no way: one of the two ends is somewhere a body cannot be, or nothing joins them.
+   *
+   * `around` is who stands on the floor: the way keeps `PASSING` from each of them where there is
+   * such a way (somebody at either end of it is not gone round: they are left, or come to), and
+   * is the shortest one as if nobody were there where there is not.
    */
-  route(from: PlanPoint, to: PlanPoint): PlanPoint[] | null {
-    if (this.sees(from, to)) return [{ x: to.x, z: to.z }];
+  route(from: PlanPoint, to: PlanPoint, around: readonly PlanPoint[] = []): PlanPoint[] | null {
+    const near = (p: PlanPoint, q: PlanPoint) => Math.hypot(p.x - q.x, p.z - q.z) < PASSING;
+    const people = around.filter((person) => !near(person, from) && !near(person, to));
+    if (people.length > 0) {
+      const round = this.shortest(from, to, (a, b) => this.sees(a, b) && people.every((person) => distanceToSegment(person, a, b) >= PASSING));
+      if (round) return round;
+    }
+    return this.shortest(from, to, (a, b) => this.sees(a, b));
+  }
+
+  /** The shortest way through the nodes, by the lines `open` lets a body walk. */
+  private shortest(from: PlanPoint, to: PlanPoint, open: (a: PlanPoint, b: PlanPoint) => boolean): PlanPoint[] | null {
+    if (open(from, to)) return [{ x: to.x, z: to.z }];
     const count = this.nodes.length;
     // Dijkstra over the nodes, with `from` and `to` joined to every node they see.
     const distance = new Array<number>(count).fill(Infinity);
@@ -143,8 +179,8 @@ export class FloorNavigation {
     const ends = new Array<number>(count).fill(Infinity);
     for (let i = 0; i < count; i += 1) {
       const node = this.nodes[i]!;
-      if (this.sees(from, node)) distance[i] = Math.hypot(node.x - from.x, node.z - from.z);
-      if (this.sees(node, to)) ends[i] = Math.hypot(node.x - to.x, node.z - to.z);
+      if (open(from, node)) distance[i] = Math.hypot(node.x - from.x, node.z - from.z);
+      if (open(node, to)) ends[i] = Math.hypot(node.x - to.x, node.z - to.z);
     }
     let best = Infinity;
     let last = -1;
@@ -159,7 +195,7 @@ export class FloorNavigation {
       }
       for (const link of this.links[at]!) {
         const through = distance[at]! + link.length;
-        if (through < distance[link.to]!) {
+        if (through < distance[link.to]! && open(this.nodes[at]!, this.nodes[link.to]!)) {
           distance[link.to] = through;
           previous[link.to] = at;
         }

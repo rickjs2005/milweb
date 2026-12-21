@@ -1,8 +1,10 @@
 "use client";
 
 import { GUIDE_FLOORS, GUIDES, HOST, isGuideFloor, SPECIALISTS, staffById } from "@/data/characters";
+import { worksOf } from "@/data/portfolio";
 import type { Interactable } from "@/game/interaction/interactables";
 import { guideWays, specialistWays, type GuideWay } from "@/game/interaction/guideWays";
+import { python } from "@/game/python/runtime";
 import { staffOf } from "@/game/staff/reach";
 import { useDictionary } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
@@ -19,7 +21,7 @@ import { PanelShell } from "./PanelShell";
  */
 export function GuidePanel({ target }: { target: Interactable }) {
   const words = useDictionary();
-  const { guides, studio, stations, floors } = words;
+  const { guides, studio, stations, floors, showcase } = words;
   const requestVisit = useInteraction((state) => state.requestVisit);
   const open = useInteraction((state) => state.use);
   const close = useInteraction((state) => state.close);
@@ -38,7 +40,11 @@ export function GuidePanel({ target }: { target: Interactable }) {
   const go = (way: GuideWay) => {
     // Every project is a panel of its own (the index), not a place: it opens from here.
     if (way.kind === "index") open({ id: "projects-index", place: "projects", kind: "projects", position: [0, 0, 0], radius: 0, index: 0 });
-    else requestVisit(way.match, place, definition.id);
+    else {
+      // The invitation to the pit taken: the Lab's Python is begun on the way there.
+      if (way.kind === "hole") python.warm();
+      requestVisit(way.match, place, definition.id);
+    }
   };
   const say = (way: GuideWay): { title: string; line?: string } => {
     switch (way.kind) {
@@ -50,10 +56,14 @@ export function GuidePanel({ target }: { target: Interactable }) {
         return { title: studio.categories[way.category].name, line: studio.categories[way.category].line };
       case "station":
         return { title: stations[way.station].name, line: way.name };
-      case "piece":
-        return { title: way.name };
+      case "piece": {
+        // In the Lab, what somebody of the floor says of the experiment: a question, and its number in the gallery.
+        const at = place === "lab" ? worksOf("lab").findIndex((work) => work.slug === way.match) : -1;
+        const invite = at >= 0 ? showcase.invites[way.match] : undefined;
+        return { title: way.name, line: invite ? `${invite} ${showcase.is(String(at + 1).padStart(2, "0"))}` : undefined };
+      }
       default:
-        return { title: guides.options[way.kind], line: way.kind === "quote" || way.kind === "cinema" ? guides.goes : undefined };
+        return { title: guides.options[way.kind], line: way.kind === "quote" || way.kind === "cinema" || way.kind === "gallery" || way.kind === "hole" ? guides.goes : undefined };
     }
   };
   const summon = () => {

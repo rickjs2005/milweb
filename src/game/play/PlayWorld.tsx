@@ -22,7 +22,9 @@ import { playerLink } from "@/game/player/link";
 import type { PlayerSystem } from "@/game/player/PlayerSystem";
 import type { ExteriorRuntime } from "@/game/world/exterior/runtime";
 import type { LiftDoors } from "@/game/world/lifts/LiftDoors";
-import { CABINS } from "@/game/world/places";
+import { doorSections, genesisLink, SECTION } from "@/game/world/floors/lab/genesisDoor";
+import { GENESIS } from "@/game/world/floors/lab/plan";
+import { CABINS, floorById } from "@/game/world/places";
 import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
@@ -112,6 +114,40 @@ function LiftDoorColliders({ lifts }: { lifts: LiftDoors }) {
           position={[doorway.center[0], PARKED, doorway.center[2]]}
         >
           <CuboidCollider args={[...doorway.halfExtents]} collisionGroups={KIND_GROUPS.solid} />
+        </RigidBody>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The leaves of the Lab's Genesis door (floors/lab/genesisDoor.ts): four sections, each a body that
+ * goes where the door puts it before every step of the physics — shut means shut, open leaves
+ * nothing in the doorway, and nothing is ever moved by them (the door does not close on anybody).
+ */
+function GenesisDoorColliders() {
+  const bodies = useRef<(RapierRigidBody | null)[]>([]);
+  const floor = useMemo(() => floorById("lab").y, []);
+  const shut = useMemo(() => doorSections(0), []);
+  const half = useMemo(() => [shut[0]!.width / 2 - 0.002, (GENESIS.door.height - SECTION.gap) / 2, SECTION.thickness / 2 + 0.01] as const, [shut]);
+  useBeforePhysicsStep(() => {
+    genesisLink.sections.forEach((section, index) => {
+      bodies.current[index]?.setNextKinematicTranslation({ x: section.x, y: floor + half[1], z: section.z });
+    });
+  });
+  return (
+    <>
+      {shut.map((section, index) => (
+        <RigidBody
+          key={index}
+          ref={(body) => {
+            bodies.current[index] = body;
+          }}
+          type="kinematicPosition"
+          colliders={false}
+          position={[section.x, floor + half[1], section.z]}
+        >
+          <CuboidCollider args={[...half]} collisionGroups={KIND_GROUPS.solid} />
         </RigidBody>
       ))}
     </>
@@ -233,6 +269,7 @@ export default function PlayWorld({ exterior, player, lifts, onReady }: PlayWorl
       <DoorColliders exterior={exterior} />
       <LiftDoorColliders lifts={lifts} />
       <StaffColliders />
+      <GenesisDoorColliders />
       <Player player={player} />
       <PhysicsReady onReady={onReady} />
     </Physics>

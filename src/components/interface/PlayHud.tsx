@@ -21,6 +21,10 @@ import { openSocial } from "@/game/interaction/open";
 import { pointing } from "@/game/interaction/pointing";
 import { playerLink } from "@/game/player/link";
 import { staffLink } from "@/game/staff/link";
+import { python } from "@/game/python/runtime";
+import { holeLink } from "@/game/world/floors/lab/holeView";
+import { genesisLink } from "@/game/world/floors/lab/genesisDoor";
+import { HOLE } from "@/game/world/floors/lab/plan";
 import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import type { ControlId, TouchControlId } from "@/i18n/types";
@@ -62,6 +66,15 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const screen = useInteraction((state) => state.screen);
   const core = useInteraction((state) => state.core);
   const station = useInteraction((state) => state.station);
+  // The experiment the Lab's gallery shows, and whether its sheet is open: for tests and tools.
+  const experiment = useInteraction((state) => state.experiment);
+  // The Lab's gallery looked at: the scene is not the mouse's to turn, so it is not offered.
+  const watching = useInteraction((state) => state.panel?.kind === "showcase" || state.panel?.kind === "hole");
+  // The black hole made at the Lab's pit: the mass run, the radius Python returned and how many runs. For tests and tools.
+  const hole = useInteraction((state) => state.hole);
+  const sheet = useInteraction((state) => state.sheet);
+  // Whether the Lab's gallery has its interface laid on its panel: for tests and tools.
+  const laid = useInteraction((state) => state.surface);
   // The cinema of the media floor: what is on, whether it is held, its lights, the poster playing.
   const film = useInteraction((state) => state.film);
   const paused = useInteraction((state) => state.paused);
@@ -81,7 +94,11 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const provisional = CHARACTER_ASSETS[definition.model].provisional;
   const guide: readonly (readonly [keys: string, action: string])[] = touch
     ? TOUCH_GUIDE.map((id) => [controls.touch[id], controls.actions[id]])
-    : KEYBOARD_GUIDE.map((id) => [controls.keyboard[id], controls.actions[id]]);
+    : [
+        ...KEYBOARD_GUIDE.map((id) => [controls.keyboard[id], controls.actions[id]] as const),
+        // In the Lab there is something overhead to see whole: the key that composes the camera on it.
+        ...(place === "lab" ? [[controls.reframe.key, controls.reframe.action] as const] : []),
+      ];
 
   // Input is live only while this panel is: no walking behind menus of other phases.
   useEffect(() => {
@@ -130,12 +147,23 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.heading = heading.toFixed(2);
       // yaw, pitch, distance from the character, distance asked for.
       element.dataset.camera = [cameraYaw, cameraPitch, cameraDistance, cameraWanted].map((value) => value.toFixed(3)).join(",");
+      // How far over the character's shoulders it aims (a floor composed on what is overhead).
+      element.dataset.lift = playerLink.cameraLift.toFixed(3);
       // What is being heard, whether the music is playing, and how many feet have landed since the page opened.
       element.dataset.soundscape = audio.sceneKey;
       element.dataset.music = audio.musicPlaying ? "playing" : "silent";
       element.dataset.steps = String(audio.steps);
+      // The swell of a black hole's disc forming: how many have been begun, and whether one is still to be heard.
+      element.dataset.swell = `${audio.swells}:${audio.swelling ? 1 : 0}`;
       // The people of the floor on stage: who, doing what, where, how far down (tests and tools).
       element.dataset.staff = staffLink.report;
+      // The Lab's Genesis door: its state, and whether anybody is by it.
+      element.dataset.genesisDoor = `${genesisLink.state}:${genesisLink.occupied ? 1 : 0}:${genesisLink.grants}`;
+      // The black hole as the scene has it: how much of itself, its horizon's radius as drawn (in
+      // kilometres again), how many runs have begun and whether one is under way. And the Lab's
+      // Python: where it is, how many workers there have been and how many there are.
+      element.dataset.holeOn = `${holeLink.presence.toFixed(2)}:${(holeLink.drawn / HOLE.metresPerKm).toFixed(3)}:${holeLink.formations}:${holeLink.forming ? 1 : 0}`;
+      element.dataset.python = `${python.status}:${python.starts}:${python.alive}`;
       // The office's aquarium: somebody by it or looking in, and how many fish came to the glass (tests and tools).
       element.dataset.tank = tankLink.report;
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
@@ -167,6 +195,10 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
         data-screen={screen}
         data-core={core}
         data-station={station}
+        data-experiment={experiment}
+        data-hole={`${hole.mass ?? ""}:${hole.radius ?? ""}:${hole.runs}`}
+        data-sheet={sheet}
+        data-surface={laid}
         data-film={film ?? ""}
         data-paused={paused}
         data-lights={lights}
@@ -314,7 +346,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
         <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : "flex flex-col items-center gap-3"}>
           {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
               (the view and the character then turn with it), Esc gives the cursor back. */}
-          {!touch && (
+          {!touch && !watching && (
             <p className="hq-label text-ash" aria-live="polite" data-testid="pointer-hint" data-pointer={mouseHeld ? "held" : "free"}>
               {mouseHeld ? controls.pointer.held : controls.pointer.free}
             </p>
@@ -340,6 +372,22 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       <InteractPrompt touch={touch} />
       <TravelOverlay />
       {touch && <TouchControls />}
+      {/* What C does, for a finger: in the Lab, the picture composed on the core again. */}
+      {touch && place === "lab" && !panelOpen && (
+        <button
+          type="button"
+          className="hq-over-scene pointer-events-auto absolute bottom-10 right-5 z-20 flex h-12 w-12 items-center justify-center rounded-full border border-line-strong bg-ink/45 text-paper active:border-signal"
+          aria-label={controls.reframe.action}
+          title={controls.reframe.action}
+          onClick={() => playerInput.pressReframe()}
+          data-testid="touch-reframe"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            <circle cx="12" cy="12" r="2.4" />
+          </svg>
+        </button>
+      )}
       <Panels />
     </>
   );

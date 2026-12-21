@@ -1,8 +1,9 @@
 import { crewOf, type GuideFloor, type StaffId, type StaffMember } from "@/data/characters";
 import { floorColliders } from "@/game/physics/colliders";
+import { ARMS, armBase, PIT } from "@/game/world/floors/lab/plan";
 import { floorById } from "@/game/world/places";
-import { StaffBrain, type Gaze } from "./brain";
-import { FloorNavigation, type PlanBox, type PlanPoint } from "./navigation";
+import { StaffBrain, type ClearOf, type Gaze } from "./brain";
+import { FloorNavigation, type PlanBox, type PlanDisc, type PlanPoint } from "./navigation";
 import { approachOf, routineOf, sharesOf, type StaffSpot } from "./routines";
 
 /**
@@ -54,6 +55,32 @@ export function obstaclesOf(floor: GuideFloor): readonly PlanBox[] {
   return found;
 }
 
+/**
+ * The round ground of a floor nobody walks, on its plan: the Lab's pit, to its railing (19 Dec
+ * 2026). It stops the visitor as an edge of the grounds — "bounds" colliders, so that the camera
+ * may lean over the railing — and `obstaclesOf` leaves every such edge out, as the camera needs.
+ * To the people of the floor the pit was open floor, and the straight line across it the shortest
+ * way: Rick saw Iara walk over it in the air. Their map has it now, as the circle it is.
+ */
+export function holesOf(floor: GuideFloor): readonly PlanDisc[] {
+  if (!floorById(floor).cavern) return [];
+  // The two arms' bases stand on the floor outside the railing (20 Dec 2026): round things a body
+  // walks round, like the pit — behind them, never over their flanges.
+  const bases = [ARMS.placer, ARMS.checker].map((arm) => ({ ...armBase(arm.angle), radius: ARMS.foot }));
+  return [{ x: PIT.x, z: PIT.z, radius: PIT.rim }, ...bases];
+}
+
+/**
+ * Where a colleague coming from `from` stands with whoever is at `spot`: of the place's sides for
+ * it, the nearer one — the side they arrive on, so that nobody has to walk past the one they came to.
+ */
+export function meetingPlace(spot: StaffSpot | null, from: PlanPoint): PlanPoint | null {
+  const sides = [spot?.meet, spot?.meetAlso].filter((side): side is PlanPoint => side !== undefined);
+  if (sides.length === 0) return null;
+  const far = (side: PlanPoint) => Math.hypot(side.x - from.x, side.z - from.z);
+  return sides.reduce((best, side) => (far(side) < far(best) ? side : best));
+}
+
 /** The open ground of a floor: worked out once, the first time somebody walks it. */
 export function navigationOf(floor: GuideFloor): FloorNavigation {
   let found = NAVIGATIONS.get(floor);
@@ -64,10 +91,11 @@ export function navigationOf(floor: GuideFloor): FloorNavigation {
     for (const spot of routine.spots) {
       points.push(approachOf(spot));
       if (spot.meet) points.push(spot.meet);
+      if (spot.meetAlso) points.push(spot.meetAlso);
       for (const aside of spot.asides ?? []) points.push(aside);
       for (const exit of spot.exits ?? []) points.push(exit);
     }
-    found = { navigation: new FloorNavigation(obstacles, points), obstacles };
+    found = { navigation: new FloorNavigation(obstacles, points, holesOf(floor)), obstacles };
     NAVIGATIONS.set(floor, found);
   }
   return found.navigation;
@@ -131,6 +159,17 @@ export class Crew {
   }
 
   /** Registers who hears that somebody has just greeted the visitor (one listener). */
+  /**
+   * A part of the floor the visitor is looking at through a camera that stands back from it
+   * (StaffSenses.clear): set by whoever puts the camera there, null again when it is over.
+   */
+  private clear: ClearOf | null = null;
+
+  /** Sets, or with null lifts, the part of the floor that is kept clear of people (see `clear`). */
+  keepClear(clear: ClearOf | null): void {
+    this.clear = clear;
+  }
+
   listen(onGreet: (id: StaffId) => void): void {
     this.onGreet = onGreet;
   }
@@ -163,7 +202,7 @@ export class Crew {
     this.keepMeeting(visitor);
     for (const brain of this.brains) {
       const others = this.brains.filter((other) => other !== brain).map((other) => other.where);
-      brain.tick(delta, { visitor, talking: talkingWith === brain.id, busy: busy || (talkingWith !== null && talkingWith !== brain.id), others });
+      brain.tick(delta, { visitor, talking: talkingWith === brain.id, busy: busy || (talkingWith !== null && talkingWith !== brain.id), others, clear: this.clear });
     }
   }
 
@@ -175,12 +214,36 @@ export class Crew {
     return brain.summon(visitor);
   }
 
-  /** Somebody presents what the visitor was taken to: they stand at `stand`, in front of `thing`. */
-  present(id: StaffId, stand: PlanPoint, thing: Gaze): boolean {
+  /**
+   * Somebody presents what the visitor was taken to: they stand at `stand`, in front of `thing`.
+   * `beside`, where to stand for a thing looked at from far back, is theirs only where no
+   * colleague stands or presents from; and nobody goes to it through the picture kept clear.
+   */
+  present(id: StaffId, stand: PlanPoint, thing: Gaze, beside?: readonly PlanPoint[]): boolean {
     const brain = this.brainOf(id);
     if (!brain) return false;
+    const free = beside?.filter((at) =>
+      this.brains.every((other) => {
+        if (other === brain) return true;
+        const theirs = other.presentingAt;
+        return Math.hypot(other.where.x - at.x, other.where.z - at.z) > 0.7 && (!theirs || Math.hypot(theirs.x - at.x, theirs.z - at.z) > 0.7);
+      }),
+    );
+    if (free && free.length === 0) return false;
+    const standing = this.brains.filter((other) => other !== brain && other.speed === 0).map((other) => other.where);
+    if (!brain.present(stand, thing, free, this.clear, standing)) return false;
     this.endMeeting();
-    return brain.present(stand, thing);
+    return true;
+  }
+
+  /** Whoever presents shows the thing again: it has changed. */
+  indicate(): void {
+    for (const brain of this.brains) brain.indicate();
+  }
+
+  /** Who presents now, or is on the way to. */
+  get presenter(): StaffBrain | null {
+    return this.brains.find((brain) => brain.presentingAt !== null) ?? null;
   }
 
   /** Whether a place is somebody else's: they are at it, going to it, or standing on it. */
@@ -199,7 +262,16 @@ export class Crew {
     if (meeting) {
       const over = meeting.guest.meeting !== meeting.host;
       const interrupted = meeting.guest.engaged || meeting.host.engaged;
-      if (over || interrupted) this.endMeeting();
+      // A picture kept clear of people (the gallery looked at, a black hole being made): whoever
+      // was on the way to a colleague lets it go — the way is as likely through it as not.
+      const across = this.clear !== null && meeting.guest.state === "walking";
+      if (over || interrupted || across) this.endMeeting();
+      return;
+    }
+    // And nobody sets out to one while it is kept (20 Dec 2026: Iara, done presenting the gallery,
+    // walked along its bench to meet Leon at the railing, across what the visitor was looking at).
+    if (this.clear) {
+      this.nextMeeting = Math.max(this.nextMeeting, this.clock + 4);
       return;
     }
     if (this.clock < this.nextMeeting) return;
@@ -213,7 +285,7 @@ export class Crew {
     for (const kind of kinds) {
       const host = kind === "report" ? director : specialist;
       const guest = kind === "report" ? specialist : director;
-      const at = host.spot?.meet;
+      const at = meetingPlace(host.spot, guest.where);
       if (!at || !clear(at)) continue;
       if (guest.visit(host, at, kind, this.between(MEETINGS.length))) {
         host.receive(guest);

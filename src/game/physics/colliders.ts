@@ -1,3 +1,4 @@
+import { GENESIS, labBoxes } from "@/game/world/floors/lab/plan";
 import { HQ, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
 import { chairFootprint, faceVector, FLOORS, ROOM, sofaFootprint, STATION_FIN } from "@/game/world/places";
 
@@ -258,13 +259,21 @@ export function floorColliders(): BoxCollider[] {
     colliders.push(box(`${id}-slab`, "solid", west - 1, liftBack + 1, y - 1, y, back - 1, front + 1));
     colliders.push(box(`${id}-ceiling`, "solid", west - 1, east, top, top + 1, back - 1, front + 1));
     colliders.push(box(`${id}-wall-west`, "solid", west - 1, west, y, top, back, front));
-    colliders.push(box(`${id}-wall-back`, "solid", west - 1, east, y, top, back - 1, back));
+    // The Lab's back wall leaves the passage to Project Genesis open: the passage's own walls close it there (floors/lab/plan.ts, GENESIS).
+    if (floor.cavern) {
+      colliders.push(box(`${id}-wall-back`, "solid", west - 1, GENESIS.x0, y, top, back - 1, back));
+      colliders.push(box(`${id}-wall-back-east`, "solid", GENESIS.x1, east, y, top, back - 1, back));
+    } else colliders.push(box(`${id}-wall-back`, "solid", west - 1, east, y, top, back - 1, back));
     // A floor with a window: bodies stop at the glass, the camera looks through it.
     colliders.push(box(`${id}-wall-front`, floor.window ? "glass" : "solid", west - 1, east, y, top, front, front + 1));
     liftBank(colliders, `${id}-lift`, y, top + 1, back - 1, front + 1, Math.min(y + lifts.cladTop - podium.height, top));
     colliders.push(box(`${id}-lift-back`, "solid", liftBack, liftBack + 1, y, top + 1, back - 1, front + 1));
     for (const block of floor.blocks) {
       colliders.push(box(`${id}-${block.id}`, "solid", block.x0, block.x1, y, y + block.height, block.z0, block.z1));
+    }
+    // The Lab's cavern: its pit, closed by the railing, and the workshop's front (floors/lab/plan.ts).
+    if (floor.cavern) {
+      for (const item of labBoxes()) colliders.push(box(`${id}-${item.id}`, item.kind, item.x0, item.x1, y + item.y0, y + item.y1, item.z0, item.z1));
     }
     // The tank over the aquarium's stand: glass and water, but it stops the camera as well as a
     // body — a camera pulled in front of it is better than one that ends up under the water.

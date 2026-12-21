@@ -53,6 +53,9 @@ absolutely; without it none of those is written, and nothing is invented
 
 Useful URL parameters: `?quality=low|medium|high` forces a graphics tier for one visit and
 `?shot=approach|threshold|terrace|signage|monolith` opens the tour on a given view.
+For review captures, `#look=x,y,z,tx,ty,tz,fov` in the address (world coordinates of the
+camera and of what it looks at, degrees of vertical field of view) seats the camera there
+until the fragment is taken away (`camera/seatView.ts`); it moves nothing in the scene.
 
 ### Controls
 
@@ -219,48 +222,149 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
      the piece is, what was tried in it, its screens to pick from (the one picked is the one
      the wall shows) and the way to it. Nothing on it sells: no guarantees, and the way to a
      quote is a plain link at its foot.
-  4. **Lab** — the MilWeb Research Lab (Rick's brief, 3 Dec 2026, night: where ideas are
-     tested, built and programmed; the sketch room is where they are born). Four stations, no
-     more, framed in the room's architecture — at each end two fins of steel from floor to
-     ceiling with a line of the one colour down their inner face, joined to the fins across the
-     room by beams of steel under the ceiling; a dark panel the station's screens are set into;
-     a header of steel whose underside is the station's own warm lamp — and in each a desk with
-     two monitors and a chair (`stations` in `floors.json`, `game/world/floors/Research.ts`).
-     01 Development Station (application code and architecture): LLM Interview Academy, voice
-     training for AI-evaluation interviews. 02 Intelligence Center (AI agents, automation and
-     data): My Company AI, a company of AI agents in a pixel-art office, and Rick Clone, a
-     digital clone that speaks with his face and voice. 03 Creative Engineering (WebGL, shaders
-     and 3D experiences): Buraco Negro, a black hole ray-traced in WebGL2, and the film about
-     Daniel Vorcaro whose timeline is the scroll. 04 Systems (APIs, databases and integrations):
-     MilClip, live streams cut into captioned vertical clips, beside four server racks whose
-     machines' lights blink (one draw call worked out on the GPU, `Workshop.ts`). The six were
-     chosen by Rick on 3 Dec 2026 and hang on no other floor. A station whoever comes to lights
-     up, as a lamp is switched on at a bench: its name over its screens comes up from a whisper,
-     the light of its fins and a pool of warm light on the floor in front of it come up, and its
-     monitors wake — each showing the kind of work done there, with no words and no numbers:
-     code going by and the shape of an application (Development), a queue of agents at work and
-     a signal (Intelligence), two shaders running live (Creative Engineering), a log of requests
-     and a signal (Systems). The robot arm and the bench it worked at are gone (the brief: no
-     robots); the floor's name moved off the room's middle line, beside the core rather than
-     behind it.
-     In the middle of the room, hung from the ceiling on a rod and three cables over a low dais
-     edged with a line of the one colour, **the Experimental Core**: what every piece in the
-     building was made with, as a map in light that turns slowly inside a frame (the edges of an
-     icosahedron, turning the other way, its corners points of the one colour), pulses of light
-     running along its lines from the pieces to what they were made with. It answers whoever
-     comes near — from seven metres to two and a half the frame opens a little and comes up, it
-     turns faster, and the pulses run brighter and quicker
-     (`game/world/floors/TechCore.ts`, from `src/data/tech.ts`). The technologies are an inner
-     sphere, each as large as the number of pieces that use it, the pieces an outer one, and a
-     line ties each piece to each technology it was made with; under it, how many of each
-     there are. By itself it goes from one technology to the next, lighting where each is
-     used; at a screen of the Lab it lights that piece and what it was made with. In front of
-     it the key opens every technology of the house, the most used first: one asked about is
-     lit with every piece made with it — the camera steps back to show the core whole — and
-     the pieces are named. A piece of the Lab opens as an experiment's sheet, not a case: what
-     it was made with as modules that say how much of the house uses each (one clicked lights
-     the core the same way), how it was built, its screens to pick from, and the way to it;
-     nothing on it sells.
+  4. **Lab** — a cavern (Rick, 18 Dec 2026: "surreal and cinematic, something that plays with
+     the visitor's mind"; the brief and its picture, `game/world/floors/lab/`). The lift opens on
+     a hall cut into the rock: a platform of graphite plates over the dark, a line of copper in
+     it from the threshold to a sunken fabrication pit closed by a railing, monumental crystals
+     on the left (ivory and smoky quartz, leaning towards the pit, lit from inside by the day
+     they catch), and on the right a glass workshop of two storeys anchored in the stone, its
+     east end of concrete with the floor's number in orange. Daylight falls through a fracture
+     in the roof in a few beams, with dust drifting in them. Over the pit, level with the railing, is a
+     machine in the language of a particle accelerator (20 Dec 2026, after eight reference
+     pictures of Rick's; `Machine.ts`, `plan.ts`): a horizontal ring of four curved housings of
+     wound copper, one a quadrant, each sixty degrees of arc with steel bands, chamfered
+     terminals and an amber opening on the tangent, held by struts fixed to the pit's wall; a
+     thin tracer closes the circle across the four gaps, and inside the track six channels of
+     light stand for the Lab's six experiments (LLM Interview Academy, My Company AI, Rick
+     Clone, Buraco Negro, the film about Daniel Vorcaro, MilClip), by their ids in the
+     catalogue. The pit under it goes down three recessed levels, with braces, service niches,
+     conduits and an emitter lost in the dark at its bottom (`Cavern.ts`). Two articulated arms
+     of one family stand on the floor outside the railing, 66 degrees either side of the line
+     from the lifts (`armModel.ts`, `armPoses.ts`, `Arms.ts`): a wide base of dark steel with a
+     flange and an amber slit, a turntable, shoulder, elbow, wrist and two fingers, an ivory
+     fairing with an inset orange stripe, graphite joints, hoses with slack and a piston
+     between two real fixing points. Every axis goes through the middle of its bearing and no
+     length ever changes: a pose is angles, and going from one to another is angles eased
+     within their limits. As the visitor reaches the floor, once a visit, the right-hand arm
+     seats a small piece in a guide of a coil and opens its fingers, while the other lines up
+     the sight: a fine beam between the two grippers, crossing over the pit's middle (with
+     reduced motion it is found done). The path to the gallery goes outside the bases, and the
+     staff's lanes too (`staff/crew.ts`, `routines.ts`). It is a visual simulator and says so:
+     nothing here claims that an accelerator makes an astrophysical black hole. The experiments are a gallery on the workshop's front
+     (`Showcase.ts`, 19 Dec 2026; rebuilt on 20 Dec 2026 as six things to try): one long panel
+     in a thin graphite frame between vertical copper fins, on a technical base lit from under,
+     and a bench of six small pictures tilted towards the visitor. Each picture is drawn for
+     its size (`covers.ts`: a voice wave, a pixel-art office, a head of points, the accretion
+     disc, a frame of the film in black and white, a frame with its upright window), numbered,
+     and the chosen one is outlined in orange. One identifier in the store (`experiment`: My
+     Company AI on a first visit, then whatever was last chosen, or the one the visitor was led
+     to) is what the panel, the bench and the page's own layer show. Only the black hole is
+     made at the pit (Rick, 20 Dec 2026): one line of copper leaves the bench, under its picture,
+     and only its choice sends a pulse down it and lights its channel of the ring (`plan.ts`,
+     `HOLE_PIECE`, `copperRun`); the other five leave the machine as it is. Stood in front of it, the key offers "see the experiments" and nothing
+     takes the camera before that; asked, the camera is kept and goes to a frontal view worked
+     out from the canvas's own shape (`galleryView.ts`), the visitor's body staying where it
+     stood. The page then lays its controls on the panel's projected rectangle
+     (`ShowcasePanel.tsx`, measured again after a resize; on a narrow or upright screen a
+     column instead: the picture, the action, a strip of the six), and one experiment at a
+     time is mounted there (`play/showcase/`). LLM Interview Academy: the question in English,
+     a sample answer missing its article, and "see the correction" puts the article in, marks
+     it and says why; no microphone is asked for and no grade is given. My Company AI: a task
+     is sent and an envelope goes from coordination through research, creation and review,
+     lighting a desk at each, with a prepared delivery at the end; it says "local simulation"
+     and publishes nothing. Rick Clone: a neutral head of points, a synthetic wave and lips
+     moved by set phonemes; two questions walk the steps from question to playback; it says
+     "visualization of the process" and uses no voice and no likeness. Buraco Negro: the
+     house's ray tracer (`blackHole.ts`) seen through the panel, and "go to the core" sends
+     the pulse and takes the visitor to the command post, where the one simulator is. The
+     film: a frame in black and white under a serif title, one orange line, and its address in
+     another tab, said to be so; no bar and no chapters, since the catalogue has no data for
+     them. MilClip: a 14 s test excerpt (Big Buck Bunny, CC BY 3.0, credited on the panel;
+     `public/experiments/`) decoded once and drawn twice: the 16:9 source with a 9:16 window
+     to drag or move with the arrows, the upright result, a strip with two marks (the start
+     stays before the end), and "make the cut" plays only that interval; it is called a
+     preview, never an export. "How I built it" takes the panel's place (`HowView.tsx`: the
+     catalogue's summary, the technologies with how many pieces use each, the address when there
+     is one; nothing in it leads to the pit). Escape shuts that first, then the gallery, and gives the camera and
+     the walk back. A picture that does not come is shown as a plate that says so, never left
+     blank. The workshop behind the panel is solid for its whole depth (`plan.ts`,
+     `workshop-front`). The crystals stand clear of the floor that is walked on, under a person's
+     height (their random draws written out in `CRYSTALS`, checked against the drawn mesh in
+     `tests/unit/lab-stones.test.ts`). Project Genesis (20 Dec 2026), a concept being planned: a
+     door in the rock just right of the workshop's end with the 04, a short way in and a wall
+     that turns it, and a room with a chamber of glass, a figure of points sampled once from the
+     CC0 casual man in its rest pose (`tools/genesis/figure.mjs`,
+     `public/experiments/genesis-figura.bin`) with a brain drawn in light in its head, a plate,
+     a "project plan" panel with three empty markers, two racks and a reading stand
+     (`lab/Genesis.ts`, `GENESIS` in `plan.ts`). The door ("GENESIS 07", a band of caution, two
+     still amber beacons, a reader on the right) is shut: "Enter Genesis" at it (E, or a tap)
+     has the reader grant access once and its two leaves, each two telescoping sections, part.
+     It stays open while anybody is on its sill, before it, in the way in, one of the floor's
+     people passes, or the camera is in its sweep or sees the visitor through it; it shuts two
+     seconds after, opens again from where it was for whoever comes while it shuts, and opens
+     from inside without asking (`lab/genesisDoor.ts`, four kinematic bodies in `PlayWorld`,
+     `data-genesis-door` on the HUD, `tests/unit/lab-door.test.ts`). Before the door and in
+     the room the follow camera takes a local touch (`GENESIS_CAMERA`, `CameraLocal`). From the
+     hall nothing of the room is seen (`tests/unit/lab-genesis.test.ts`); it is drawn only from
+     inside, and never while a black hole is made. Its sheet (`GenesisPanel.tsx`) says it is
+     planned, asks its question, says no prototype exists and names themes for the future;
+     nothing in it runs, listens or answers. Iara comes along when the visitor goes in, says
+     once a visit what Genesis is about, and presents it from beside the plate. On this floor the lift lets
+     the visitor out onto the hall's floor (`ARRIVAL`) and the character stays whole until the
+     camera is within 0.8 m of it (`CLOSE_FADE`): in the cabin the camera stood 0.84 m behind
+     it, and the close-up fade drew it in a stipple. At the railing, where the pair of copper lines
+     arrives, a small graphite post with a tilted screen is the command post, and the key
+     offers "make a black hole" (`Hole.ts`, `holeView.ts`, `HolePanel.tsx`, `game/python/`; 20
+     Dec 2026). The visitor takes a step to the post's side and the camera goes back along the
+     copper to a view worked out from the canvas's shape (both arms whole, the sight a third
+     of the way down; on an upright phone it stands as far back as the hall goes and opens its
+     lens). A compact terminal, `buraco_negro.py`, has two lines — `massa = [ ]` and
+     `raio_km = 2.95 * massa` — and one field: a whole number of solar masses from 5 to 30,
+     checked before anything runs (empty, text, decimals, exponents and what is out of range
+     are refused with a sentence). The number, and nothing else the visitor types, is given to
+     one fixed function, `calcular_raio`, run by real Python: MicroPython 1.29 compiled to
+     WebAssembly (MIT), served by the site itself from `public/python/`, in a Web Worker
+     started when it is first needed. No text of the visitor's is ever run as code, no code is
+     put together from strings, nothing is sent to a server; if Python cannot be had the panel
+     says so, with a way to try again and a way back, and never shows a made-up result. What
+     Python returns is what the panel says and what the scene draws, in four seconds: a pulse
+     leaves the post and the four coils light in turn while the fingers open; the wrists rise
+     and the arms fold away as sparks leave the track in a spiral; they converge on the sight;
+     the shadow appears there, opaque, and a thin disc tilted twelve degrees opens round it,
+     its far side bent over the shadow (the gallery's own shader, `lensing.ts`; never two
+     heavy drawings at once), the fracture's daylight and the gallery's panel turned down.
+     Standing, it does not stand still (Rick, 20 Dec 2026: "it was meant to be bending space,
+     or moving; it is just there"): the gas is seen to go round, four times as fast as the
+     gallery's, with two arms of denser gas and four hot knots that leave tails, the inner ones
+     overtaking the outer; a thin stream of points keeps leaving the ring's four gaps and
+     winding up into the disc; and the hall behind is seen through bent space — what has been
+     drawn of it is copied from the screen where the hole is and drawn again out of place
+     (`Hole:lens`): pushed away from the hole, drawn out into a ring four radii out, upside
+     down inside it, with a slow wave running out through it. With reduced motion the hall is
+     bent and nothing of it moves.
+     Then the result: "Horizon radius ≈ 29.5 km", "Artistic visualisation", change the mass or
+     go back. The shadow grows in a straight line with the mass, from the same camera, with
+     room for 30 Suns — so 10 are a third of the largest. Esc, or the close button, gives the
+     hall back from any moment of it; each run has a number, and an answer that arrives late
+     is dropped. With reduced motion the result is simply there. Leon's hello invites to it. Every technology of the house is
+     one button from there; one asked about lights every channel made with it, and an
+     experiment of this floor named there leads to the gallery.
+     Arriving, the camera composes itself once on the machine — its whole volume and both
+     arms, the visitor's feet in the frame — by moving, from the canvas's shape, before it
+     would widen its lens (`camera/compose.ts`); C asks for it again (on a touch screen, a
+     round button at the foot of the screen does), and a few steps on, or a touch of the
+     mouse, it is the visitor's own again. Leon receives left of the way in, by
+     the crystals, and goes back to a technical station on the railing by a robot arm; Iara
+     presents the gallery from its west end, pointing at what is chosen, and nobody of the
+     floor stands or walks in the picture while it is looked at. The pit is one closed disc in
+     the room's plan for everybody, and each arm's base another (`staff/navigation.ts`,
+     `staff/crew.ts`): routes go round them, never over, and round a colleague who is
+     standing; while the exercise is open nobody of the floor walks in its picture. The room is
+     built at run time from `plan.ts` (one source for the drawing, what stops a body — the pit,
+     closed, the arms' bases, the command post and the workshop's front — and the tests); of the baked box only the lifts are
+     drawn. Lit by one small model in its shaders (`shading.ts`): the white day under the
+     fracture, the coils' amber near the ring, the disc's light when there is a black hole, the
+     workshop's work light, the dark further off.
   5. **Office** — the tallest room, a wall of glass over the city (and the city again in the
      floor), furnished as a room to sit and talk in. By the glass, Rick's desk (a lamp over it,
      a chair pushed back, and a console of light: see below) and, nearer the lifts, a meeting
@@ -1073,6 +1177,36 @@ cabin and walking out (p95 16.8 ms); seated at the editing desk with the ten-min
 and its three monitors following it, 60 on High and on Low (p95 16.9 and 16.8 ms). The ride: 1.9 s
 on Low, 2.0 on Medium, 2.1 on High.
 
+The Lab as a cavern (18 Dec 2026, night, Intel UHD on Rick's notebook, `.audit/perf.mjs
+--scenes=lab --walk=1`): 60 on all three tiers, in the cabin and with the arms at work (p95
+16.9 ms) — after the rock's grain was worked out once per vertex instead of per pixel and the
+daylight beams drawn on one side only (before that, 53–58 with frames of 33 ms). With the polish of 19 Dec
+(finer rock, its upper walls lit, a haze, the floor's gloss, bodies in the modules, drifting
+shards): 59–60 on Low and High, 57–60 on Medium (p95 up to 33 ms walking out on Medium).
+
+The Lab's black hole exercise (20 Dec 2026, same notebook, Intel UHD, 1440 × 810, four or
+five seconds each, Chrome with a window): on Medium and on Low 60 a second in every moment
+of it — out of the lift, in the hall, at the railing, the terminal open, a hole forming,
+standing at 10, 20 and 30 Suns, closing, after thirty runs — with a median of 16.6 ms and
+95% of frames at 16.9 ms or less; on High 57.5–60 (95% at 17.3 ms or less, standing at 30
+Suns the slowest). GPU time a frame on Medium, timed round every draw call: 12.3 ms at the
+railing, 11.9 with the terminal open, 12.3–13.0 with a hole standing, 62–76 draw calls. The
+JS heap 23.4 MB before Python and 24.3 after thirty runs; one worker throughout. Python is
+ready 134–228 ms after it is asked for and one call takes 0.2–0.3 ms; it is 562 kB before
+compression (the interpreter's module 110 kB, its WebAssembly 450 kB, the worker 2.6 kB),
+fetched only when the exercise is first opened. The rock of the vault was the costliest
+thing on that screen (3.4 ms): solid things are drawn in the order their materials were
+made and it was the first, shaded whole and then covered; it is drawn last of them now
+(`Cavern.ts`), and that took the 95th percentile of the frame time from 33 ms back to 16.9.
+Bending the hall behind the hole (the same day, later) reads the screen back, and on this
+notebook that copy is 0.9–1.0 ms of GPU a frame whatever its size — the whole picture is brought
+down from its antialiasing first. So it is made when the view changes (the camera, the hole's
+size) and otherwise one frame in six: with that a hole standing takes 10.5 ms of GPU a frame at
+10 Suns, 11.7 at 20 and 12.5 at 30, no more than before it turned and bent anything. Its frame
+rate has not been measured clean since: the only runs were made while a transcription of
+Rick's used half the processor, and gave 48–57 a second everywhere, the moments where nothing
+of this is drawn included.
+
 The Lab as the Research Lab (3 Dec 2026, night): 60 on all three tiers, standing in the cabin
 and walking out (p95 16.8 ms); standing at the Experimental Core, with its pulses at their
 quickest, 60 on High and on Low (p95 16.8 ms). The ride: 2.1 s on Low and Medium, 2.2 on High.
@@ -1099,7 +1233,7 @@ seconds — every variant is now linked beforehand, off the main thread
 not sorted — the city's towers are stored nearest-first and drawn after the building, so what
 is hidden is rejected before its windows are computed.
 
-**Tests** — 398 unit tests, six of them the character's body in the real physics engine on
+**Tests** — 585 unit tests, six of them the character's body in the real physics engine on
 the building's real colliders, seven the three people's real files (head, wave, the
 receptionist noticing a visitor), ten the office's furniture (solid, nothing standing in
 anything else, the ways from the lifts to the desk open, the trees clear of walls, glass,
@@ -1224,6 +1358,18 @@ Known and not done:
 - The Lab's core counts what the pages say a piece was made with: up to six names for each
   (the light site's first six, or what a repository lists). A technology a page leaves out is
   not on the map, and one written two ways is one only where `src/data/tech.ts` knows both.
+- **The Lab's black hole is a drawing of one number.** Python works out the radius
+  (2.95 km a solar mass); the shadow and its disc are an artistic visualisation whose size
+  on the screen grows in a straight line with the mass and stands for no distance — the
+  panel says so. The scale has room for 30 Suns, so the 10 the exercise suggests are a third
+  of the largest and smaller than in the reference picture. The camera of the exercise
+  stands behind the command post, the visitor's character in the picture beside it, where
+  the brief asked for a camera in front of the character. The terminal has no "back" button:
+  its close button and Esc are the way back, as in the reference. On an upright phone the
+  picture of the arrival is composed on the pit to its railing and cuts the arms' bases;
+  the exercise's own view opens its lens for them, and there a hole of 10 Suns is small. The
+  keyboard of a phone was only played in tests (the visual viewport made shorter); no real
+  phone was used. The text version and the Light version do not load Python.
 - **Five of the Lab's six pieces run on Rick's machine, not at an address** (MilClip, Rick
   Clone, My Company AI, Buraco Negro, and the film is online): their screens are captures of
   each running, made for the building (`tools/content/extras/pictures/`), and there is no

@@ -15,6 +15,7 @@
     "world:build": "node tools/world/build.mjs",
     "world:pack": "node tools/world/pack.mjs",
     "characters:pack": "node tools/characters/pack.mjs",
+    "genesis:figure": "node tools/genesis/figure.mjs",
     "content:sync": "npx --yes tsx --tsconfig ../milweb/tsconfig.json tools/content/sync.mts",
     "content:services": "npx --yes tsx --tsconfig ../milweb/tsconfig.json tools/content/services.mts",
     "devices:capture": "npx --yes tsx --tsconfig ../milweb/tsconfig.json tools/content/devices.mts",

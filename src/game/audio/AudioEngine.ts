@@ -5,11 +5,13 @@ import {
   arrival,
   cityBed,
   createNoiseBank,
+  discSwell,
   doorSlide,
   footstep,
   humBed,
   waterBed,
   impulseResponse,
+  latch,
   liftArrival,
   liftMotor,
   passingCar,
@@ -62,7 +64,12 @@ export const TRIM = {
    * gain about -29: ten decibels over the air of a room, a few under a footstep's peak.
    */
   music: 0.16,
+  /** The swell of a black hole's disc forming at the Lab's pit: low, and under a door. */
+  swell: 0.3,
 } as const;
+
+/** How much of the building's air is left while a black hole hangs over the Lab's pit. */
+const HUSHED = 0.4;
 
 /** How the music comes in and goes, as time constants in seconds: in slowly, out quickly. */
 const MUSIC_FADE = { in: 1.6, out: 0.25 } as const;
@@ -177,6 +184,11 @@ export class AudioEngine {
   private enabled = true;
   private hidden = false;
   private ducked = false;
+  /** How much of the air is let through (1: all of it): less while a black hole hangs over the Lab's pit. */
+  private quiet = 1;
+  /** The swell of a disc forming, while it is still to be heard: there is never more than one, and it can be let go. */
+  private swell: { out: GainNode; until: number } | null = null;
+  private confirmed = -1;
   private scene: SoundScene = SILENCE;
   private motor: Motor | null = null;
   private nextCar = 0;
@@ -193,6 +205,13 @@ export class AudioEngine {
 
   /** How many feet have landed, whether or not they could be heard. Tests and tools read it. */
   steps = 0;
+  /** How many swells of a disc forming have been begun. Tests and tools read it. */
+  swells = 0;
+
+  /** Whether a swell of a disc forming is still to be heard, or being heard. */
+  get swelling(): boolean {
+    return this.swell !== null;
+  }
 
   /**
    * @param createContext how to make the audio context: the browser's own, unless a test says otherwise
@@ -436,7 +455,63 @@ export class AudioEngine {
         graph.sends[name].gain.setTargetAtTime(name === reverb.room ? reverb.send : 0, now, 0.15);
       }
     }
-    graph.ambience.gain.setTargetAtTime(this.ducked ? DUCKED : 1, now, 0.4);
+    graph.ambience.gain.setTargetAtTime(this.ducked ? DUCKED : this.quiet, now, 0.4);
+  }
+
+  /** The hall goes quiet while a black hole hangs over the Lab's pit: the air of the building, not its music. */
+  hush(on: boolean): void {
+    const quiet = on ? HUSHED : 1;
+    if (this.quiet === quiet) return;
+    this.quiet = quiet;
+    const graph = this.graph;
+    if (graph) this.safely(() => this.applyScene(graph));
+  }
+
+  /**
+   * A black hole is being made at the Lab's pit (lab/Hole.ts): the short confirmation now, as
+   * the arms' fingers open; `delay` seconds on, the coils' hum rising for `hum` seconds; nothing
+   * for `gap`; and then, as its disc forms, the low swell. With no hum (somebody who asked for
+   * less movement: nothing forms, it is there) it is the swell alone. There is never more than
+   * one: a run made while one is still to be heard has the confirmation only — and not that
+   * either if the last was a moment ago.
+   */
+  forming(delay: number, hum = 0, gap = 0): void {
+    const graph = this.live;
+    if (!graph) return;
+    const now = graph.context.currentTime;
+    if (now - this.confirmed > 0.25) {
+      this.confirmed = now;
+      this.ui("confirm");
+    }
+    if (this.swell) return;
+    this.safely(() => {
+      const wait = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+      const out = graph.context.createGain();
+      out.gain.value = TRIM.swell;
+      out.connect(graph.effects);
+      const seconds = wait + discSwell(graph.context, out, now + wait, graph.bank, hum, gap);
+      const voice = { out, until: now + seconds };
+      this.swell = voice;
+      this.swells += 1;
+      setTimeout(() => {
+        out.disconnect();
+        if (this.swell === voice) this.swell = null;
+      }, (seconds + 0.3) * 1000);
+    });
+  }
+
+  /** The black hole was left: what of its swell is still to be heard is let go, quickly. */
+  unform(): void {
+    const voice = this.swell;
+    const graph = this.graph;
+    if (!voice) return;
+    this.swell = null;
+    if (!graph) return;
+    this.safely(() => {
+      const now = graph.context.currentTime;
+      voice.out.gain.cancelScheduledValues(now);
+      voice.out.gain.setTargetAtTime(0, now, 0.05);
+    });
   }
 
   /** A film is playing (or stopped): the building falls silent under it. */
@@ -591,6 +666,18 @@ export class AudioEngine {
       (graph) => graph.effects,
       TRIM.door,
       (graph, out, at) => doorSlide(graph.context, out, at, graph.bank, { kind, opening, level }),
+      pan,
+    );
+  }
+
+  /** The latch of the Lab's Genesis door, let go as its reader grants access. `nearness` as for a door. */
+  latch(nearness = 1, pan = 0): void {
+    if (!Number.isFinite(nearness) || nearness <= 0.02) return;
+    const level = Math.min(1, nearness);
+    this.play(
+      (graph) => graph.effects,
+      TRIM.door,
+      (graph, out, at) => latch(graph.context, out, at, graph.bank, level),
       pan,
     );
   }

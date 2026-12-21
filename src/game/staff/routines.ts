@@ -1,6 +1,7 @@
 import type { GuideFloor, StaffId } from "@/data/characters";
 import type { SeatFit } from "@/game/characters/seat";
 import { interactablesAt } from "@/game/interaction/interactables";
+import { CRYSTALS, GALLERY, GALLERY_SIDE, stationStand } from "@/game/world/floors/lab/plan";
 import { floorById } from "@/game/world/places";
 import type { PlanPoint } from "./navigation";
 
@@ -43,6 +44,12 @@ export interface StaffSpot {
   readonly exits?: readonly PlanPoint[];
   /** Where a colleague who comes to somebody at this place stands. */
   readonly meet?: PlanPoint;
+  /**
+   * The same on the other side of whoever is here, where the way to the place passes them (a
+   * stand on a walk, reached from both ends): a colleague stands at the nearer one to where they
+   * come from, and so never has to get past the one they came to.
+   */
+  readonly meetAlso?: PlanPoint;
   /**
    * Where whoever is at this place steps to when a visitor comes for what it stands beside: of
    * these, the one furthest from the visitor.
@@ -255,91 +262,115 @@ function routine(floor: GuideFloor): FloorRoutine {
         ],
       };
     case "lab":
+      // The cavern (floors/lab/plan.ts): Leon receives left of the way in, and works at the
+      // technical station on the railing, by the arm that checks the plate; Iara keeps the gallery
+      // of the experiments, at its west end — beside it, never in front of the panel; both go to
+      // the railing to watch the intelligence, and round the pit — never across it.
       return {
         floor,
-        homes: { leon: "post", iara: "desk-intelligence" },
+        homes: { leon: "post", iara: "gallery" },
         spots: [
-          post("lab", "leon", { x: 9.6, z: -9.45 }),
+          post("lab", "leon", { x: 7.4, z: -5.6 }),
+          (() => {
+            const station = stationStand();
+            return {
+              id: "station",
+              x: station.x,
+              z: station.z,
+              faces: { x: station.face.x, z: station.face.z },
+              // The instrument panel on the railing, under the hand: the eyes are down on it.
+              looks: station.face,
+              activity: "work" as const,
+              // On the walk north of the pit, come to from the lifts' end or from the gallery's.
+              meet: { x: station.x + 1.5, z: station.z + 0.5 },
+              meetAlso: { x: station.x - 1.5, z: station.z + 0.5 },
+              dwell: [18, 30] as const,
+              gestures: [4, 8] as const,
+              who: { leon: 4 },
+            };
+          })(),
           {
             id: "core",
-            x: 3.4,
-            z: -10.8,
-            faces: { x: -0.5, z: -8.55 },
-            looks: { x: -0.5, y: 2.2, z: -8.55 },
+            x: 3.9,
+            z: -10.3,
+            faces: { x: -2.6, z: -8.55 },
+            looks: { x: -2.6, y: 3.0, z: -8.55 },
             activity: "observe",
-            meet: { x: 4.2, z: -11.6 },
+            meet: { x: 4.9, z: -11.3 },
+            // Beside where the core is asked about from: given up to a visitor who comes for it.
+            asides: [{ x: 5.4, z: -11.9 }, { x: 4.4, z: -12.9 }],
             dwell: [12, 20],
             gestures: [7, 12],
             who: { leon: 3, iara: 1 },
           },
-          // Iara's place: the desk of the intelligence station.
           {
-            id: "desk-intelligence",
-            x: 6.95,
-            z: -0.94,
-            faces: { x: 6.95, z: 0 },
-            looks: { x: 7.25, y: 1.03, z: -0.42 },
+            id: "gallery",
+            // At the west end of the gallery's bench, beside it: whoever looks at the panel from
+            // in front of it, however far back, has nobody between them and it.
+            x: GALLERY_SIDE[0]!.x,
+            z: GALLERY_SIDE[0]!.z,
+            faces: { x: GALLERY.x - 2.6, z: GALLERY.z },
+            looks: { x: GALLERY.x - 2.2, y: 2.35, z: GALLERY.z },
             activity: "work",
-            sits: DESK_SEAT,
-            via: { x: 8, z: -1.2 },
-            exits: [{ x: 6.2, z: -1.15 }],
-            meet: { x: 8.3, z: -2.2 },
-            asides: [{ x: 8.6, z: -3 }, { x: 6, z: -3.4 }],
+            meet: { x: -12.9, z: -12.9 },
+            // Away from the bench, along the west wall: never where a visitor stands at it.
+            asides: [{ x: -13.6, z: -12.3 }, { x: -12.6, z: -11.4 }],
             dwell: [22, 38],
             gestures: [5, 9],
             who: { iara: 5 },
           },
           {
-            id: "desk-development",
-            x: 6.95,
-            z: -16.16,
-            faces: { x: 6.95, z: -17 },
-            looks: { x: 7.25, y: 1.03, z: -16.68 },
-            activity: "work",
-            sits: DESK_SEAT,
-            via: { x: 7.55, z: -15.95 },
-            exits: [{ x: 6.3, z: -15.95 }],
-            meet: { x: 8.3, z: -15 },
-            asides: [{ x: 8.6, z: -14.4 }, { x: 4.9, z: -14.2 }],
-            dwell: [18, 30],
-            gestures: [5, 9],
-            who: { leon: 2, iara: 1 },
-          },
-          {
-            id: "desk-creative",
-            x: -5.85,
-            z: -16.16,
-            faces: { x: -5.85, z: -17 },
-            looks: { x: -5.85, y: 1.03, z: -16.68 },
-            activity: "work",
-            sits: DESK_SEAT,
-            via: { x: -5.25, z: -15.95 },
-            exits: [{ x: -6.5, z: -15.95 }],
-            meet: { x: -4.4, z: -15.1 },
-            asides: [{ x: -3.9, z: -14.2 }, { x: -7.4, z: -13.9 }],
-            dwell: [18, 30],
-            gestures: [5, 9],
-            who: { leon: 2, iara: 1 },
-          },
-          {
-            id: "racks",
-            x: -8.65,
-            z: -2.9,
-            faces: { x: -8.65, z: 0 },
-            looks: { x: -8.65, y: 1.2, z: -1.05 },
+            id: "crystals",
+            x: 2.2,
+            z: -1.3,
+            // The tall one in front of the railing here.
+            faces: { x: CRYSTALS[0]!.x, z: CRYSTALS[0]!.z },
+            // Not its top: a head thrown back at the railing reads as somebody leaning over it.
+            looks: { x: CRYSTALS[0]!.x, y: 2.7, z: CRYSTALS[0]!.z },
             activity: "observe",
-            meet: { x: -7.6, z: -3.4 },
+            meet: { x: 3.6, z: -1.8 },
             dwell: [10, 18],
             gestures: [6, 10],
-            who: { iara: 2, leon: 1 },
+            who: { leon: 1, iara: 2 },
+          },
+          {
+            id: "west",
+            x: -10.2,
+            z: -8.55,
+            faces: { x: -2.6, z: -8.55 },
+            looks: { x: -2.6, y: 3.2, z: -8.55 },
+            activity: "observe",
+            meet: { x: -10.9, z: -7.3 },
+            dwell: [10, 18],
+            gestures: [6, 10],
+            who: { iara: 1, leon: 1 },
           },
         ],
+        // Round the pit, never across it (20 Dec 2026: the two arms' bases stand on the floor outside
+        // the railing, either side of it). The way goes between each base and the hall's edge, and
+        // keeps a body and a half clear of where somebody stands at the railing — the station on the
+        // north walk, the west railing: who walks by is not stopped by who works there.
         waypoints: [
-          { x: 8.6, z: -8.55 },
-          { x: 2.4, z: -5.6 },
-          { x: 2.4, z: -11.6 },
-          { x: -3.2, z: -5.6 },
-          { x: -3.2, z: -11.6 },
+          { x: 5.2, z: -8.55 },
+          { x: 2.4, z: -3.4 },
+          { x: 1.0, z: -2.0 },
+          { x: -1.5, z: -1.1 },
+          { x: -8.6, z: -1.9 },
+          { x: -11.6, z: -3.0 },
+          { x: -8.6, z: -8.55 },
+          { x: -7.6, z: -13.7 },
+          { x: -2.6, z: -14.7 },
+          { x: -1.4, z: -15.7 },
+          { x: 1.3, z: -15.7 },
+          { x: 2.4, z: -13.7 },
+          { x: -12.8, z: -13.3 },
+          // In at the door to Project Genesis (lab/plan.ts, GENESIS), down the way and round its wall:
+          // nobody goes there by themselves — only to present it, when its sheet is opened.
+          { x: -1.2, z: -16.2 },
+          { x: -1.2, z: -18.6 },
+          // Round the wall along the room's south side: never through the picture its sheet frames (lab/genesisView.ts).
+          { x: -1.3, z: -22.2 },
+          { x: 1.0, z: -22.55 },
         ],
       };
     case "sketches":
