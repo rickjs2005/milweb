@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CLIPS, FOYER, isGallery, OFFICE, worksOf } from "@/data/portfolio";
+import { CLIPS, isGallery, OFFICE, worksOf } from "@/data/portfolio";
 import { INTERACTABLES, interactablesAt, withinReach } from "@/game/interaction/interactables";
 import { exteriorColliders, floorColliders, liftDoorCollider, overlapsBody } from "@/game/physics/colliders";
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
 import floorManifest from "@/game/world/floors/manifest.json";
 import { HQ } from "@/game/world/layout";
-import { SENTENCE_PLACES, SENTENCES, type SentenceId } from "@/game/world/lobby/sentences";
+import { REFLECTIONS, SENTENCES, type SentenceId } from "@/game/world/lobby/sentences";
 import {
   cabinAt,
   cabinSpot,
@@ -25,8 +25,9 @@ import {
 import { zoneAt } from "@/game/world/zones";
 import { DICTIONARIES } from "@/i18n";
 import { LOCALES } from "@/i18n/config";
-import { useInteraction } from "@/store/interaction";
+import { useInteraction, watching } from "@/store/interaction";
 import { useWorld } from "@/store/world";
+import { collection } from "@/game/world/floors/atelier/plan";
 
 const { radius, height } = CHARACTER_CAPSULE;
 const everything = [...exteriorColliders(), ...floorColliders()];
@@ -94,9 +95,10 @@ describe("floor colliders", () => {
     for (const floor of FLOORS) {
       const { y } = floor;
       const middle = (ROOM.back + ROOM.front) / 2;
-      // Free in the two aisles, blocked past every wall.
-      expect(blockedAt(8, y, -3), floor.id).toEqual([]);
-      expect(blockedAt(8, y, -15), floor.id).toEqual([]);
+      // Free in the two aisles, blocked past every wall. The atelier has its benches along both long
+      // walls (floors/atelier/plan.ts): its aisles are between them and the drawing table.
+      const aisles = floor.atelier ? [-5.2, -12.4] : [-3, -15];
+      for (const z of aisles) expect(blockedAt(8, y, z), floor.id).toEqual([]);
       expect(blockedAt(ROOM.west - 0.2, y, middle)).toContain(`${floor.id}-wall-west`);
       // The Lab's back is the rock of the passage to Project Genesis there (floors/lab/plan.ts, GENESIS): closed all the same.
       const back = blockedAt(0, y, ROOM.back - 0.2);
@@ -141,9 +143,10 @@ describe("floor colliders", () => {
 describe("what the floors show", () => {
   it("has a piece for every screen and a screen for every piece", () => {
     for (const floor of FLOORS) {
-      // The cinema's foyer hangs a poster for some of its films: the rest are chosen in the bar.
+      // The media floor hangs none: its films are on the archive's wall, a few at a time (floors/studio).
       // The Lab hangs none: its experiments are shown one at a time on its gallery's long panel.
-      const pieces = floor.cavern ? [] : isGallery(floor.id) ? worksOf(floor.id) : floor.id === "media" ? FOYER : [];
+      // The atelier shows its sketches in a notebook of them all, and a few of them on its benches.
+      const pieces = floor.cavern || floor.atelier ? [] : isGallery(floor.id) ? worksOf(floor.id) : [];
       expect(floor.exhibits.length, floor.id).toBe(pieces.length);
     }
   });
@@ -174,7 +177,8 @@ describe("what the floors show", () => {
         }
       });
       expect(floor.screen.centre + floor.screen.panelHeight / 2).toBeLessThan(floor.ceiling);
-      if (floor.bigScreen) {
+      // The studio hangs no screens of its own: its big one keeps each film's shape (tests/unit/cinema.test.ts).
+      if (floor.bigScreen && !floor.studio) {
         // The cinema's posters are upright, as its films are: nine wide to sixteen tall.
         expect(floor.screen.width / floor.screen.height, floor.id).toBeCloseTo(9 / 16, 6);
         continue;
@@ -232,7 +236,7 @@ describe("things within reach", () => {
     }
   });
 
-  it("offer a lift in every cabin of every stop, the desk and the four sentences on the ground", () => {
+  it("offer a lift in every cabin of every stop; and on the ground whoever receives, the miniature, the panel of the lifts and the sentences", () => {
     for (const place of PLACES) {
       expect(interactablesAt(place).filter((item) => item.kind === "lift")).toHaveLength(CABINS);
     }
@@ -240,23 +244,25 @@ describe("things within reach", () => {
       interactablesAt("ground")
         .map((item) => item.kind)
         .sort(),
-    ).toEqual(["lift", "lift", "memorial", "memorial", "memorial", "memorial", "reception"]);
-    // The memorial's own, and one for each sentence on the other walls.
-    expect(
-      interactablesAt("ground")
-        .filter((item) => item.kind === "memorial")
-        .map((item) => item.slug ?? "jobs")
-        .sort(),
-    ).toEqual(["huang", "jobs", "ng", "turing"]);
+    ).toEqual(["call", "lift", "lift", "memorial", "model", "reception"]);
     expect(interactablesAt("office").some((item) => item.kind === "contact")).toBe(true);
-    expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(FOYER.length);
-    for (const floor of ["projects", "sketches"] as const) {
-      expect(
-        interactablesAt(floor)
-          .filter((item) => item.kind === "exhibit")
-          .map((item) => item.slug),
-      ).toEqual(worksOf(floor).map((work) => work.slug));
-    }
+    // On the media floor a film is chosen in the archive or on the strip: no poster of one hangs there.
+    expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(0);
+    expect(
+      interactablesAt("projects")
+        .filter((item) => item.kind === "exhibit")
+        .map((item) => item.slug),
+    ).toEqual(worksOf("projects").map((work) => work.slug));
+    // The atelier: every sketch is in its notebook of every sketch (floors/atelier/plan.ts), and every one
+    // with a bench (all of them, today) on a sheet of it, opened from before it; no screen hangs there.
+    expect(interactablesAt("sketches").filter((item) => item.kind === "exhibit")).toHaveLength(0);
+    expect(
+      interactablesAt("sketches")
+        .filter((item) => item.kind === "draft")
+        .map((item) => item.slug)
+        .sort(),
+    ).toEqual(collection(worksOf("sketches")).sheets.map((sheet) => sheet.slug).sort());
+    expect(interactablesAt("sketches").some((item) => item.id === "sketchIndex:sketches")).toBe(true);
     // The Lab's six are one thing, its gallery, stood at from anywhere along its bench.
     expect(interactablesAt("lab").filter((item) => item.kind === "exhibit")).toHaveLength(0);
     expect(interactablesAt("lab").some((item) => item.id === "showcase:lab")).toBe(true);
@@ -264,8 +270,8 @@ describe("things within reach", () => {
 
   it("offer nothing out in the room, and hold on a little to what was within reach", () => {
     expect(withinReach("ground", 0, -5)).toBeNull();
-    expect(withinReach("projects", 8, -8.5)).toBeNull();
-    const first = interactablesAt("projects").find((item) => item.kind === "exhibit")!;
+    expect(withinReach("projects", 9.4, -8.5)).toBeNull();
+    const first = interactablesAt("projects").find((item) => item.slug === "kavita-institucional")!;
     const [x, , z] = first.position;
     // On the very edge: not offered to somebody arriving, kept for somebody leaving.
     expect(withinReach("projects", x + first.radius + 0.1, z)).toBeNull();
@@ -322,13 +328,13 @@ describe("the ride, as the stores tell it", () => {
     interaction().close();
     expect(interaction().panel).toBeNull();
 
-    // A poster: its own film.
-    const [first, second] = interactablesAt("media").filter((item) => item.kind === "clip");
-    interaction().use(second!);
+    // A film chosen somewhere in the room: that one.
+    const second = watching(CLIPS[1]!.slug);
+    interaction().use(second);
     expect(interaction().panel).toBe(second);
-    expect(interaction().film).toBe(second!.slug);
+    expect(interaction().film).toBe(second.slug);
     // The programme goes on, and round again at its ends; held, it is let go by a change of film.
-    const at = CLIPS.findIndex((clip) => clip.slug === second!.slug);
+    const at = CLIPS.findIndex((clip) => clip.slug === second.slug);
     interaction().setPaused(true);
     interaction().nextFilm(1);
     expect(interaction().film).toBe(CLIPS[at + 1]!.slug);
@@ -337,8 +343,6 @@ describe("the ride, as the stores tell it", () => {
     expect(interaction().film).toBe(CLIPS[CLIPS.length - 1]!.slug);
     interaction().nextFilm(1);
     expect(interaction().film).toBe(CLIPS[0]!.slug);
-    // The first poster is the Content Wall's first film.
-    expect(first!.slug).toBe(FOYER[0]!.slug);
     // Any film of the programme can be chosen by name; a name that is not one changes nothing.
     interaction().chooseFilm(CLIPS[CLIPS.length - 2]!.slug);
     expect(interaction().film).toBe(CLIPS[CLIPS.length - 2]!.slug);
@@ -403,64 +407,32 @@ describe("the words of the floors", () => {
     expect(DICTIONARIES.en.sentences.huang.quote).toMatch(/lose your job to someone who uses AI\.$/);
   });
 
-  it("writes them on walls of the lobby, where somebody can stand in front of them", () => {
-    const { podium, reception, lobbyMark, lifts, memorial } = HQ;
-    const H = podium.height;
-    const lobby = exteriorColliders();
-    for (const id of SENTENCES) {
-      const place = SENTENCE_PLACES[id];
-      const [x, y, z] = place.centre;
-      // Inside the room, clear of its floor and of its ceiling.
-      expect(y - place.height / 2, id).toBeGreaterThan(H + 1.9);
-      expect(y + place.height / 2, id).toBeLessThan(reception.ceiling - 0.5);
-      // One stands on the lobby's floor to read it, in nothing solid, and within reach of it.
-      const [sx, sy, sz] = place.stand;
-      expect(sy).toBe(H);
-      expect(zoneAt(sx, sz, sy), id).toBe("reception");
-      const { radius, height } = CHARACTER_CAPSULE;
-      expect(lobby.filter((collider) => overlapsBody(collider, sx, sy, sz, radius, height)).map((collider) => collider.id), id).toEqual([]);
-      expect(withinReach("ground", sx, sz)?.slug, id).toBe(id);
-      if (place.turn === 0) {
-        // On the back wall, beside the panel with the monogram and not behind it.
-        expect(z).toBeCloseTo(reception.backZ, 1);
-        expect(Math.abs(x) - place.width / 2, id).toBeGreaterThan(lobbyMark.halfWidth + 0.3);
-        expect(Math.abs(x) + place.width / 2, id).toBeLessThan(reception.halfWidth - 0.3);
-        expect(place.on).toBe("pale");
-      } else {
-        // On the band of dark stone over the lifts: above the doors and the strip over them,
-        // under the band's top, and no longer than the band.
-        expect(x).toBeCloseTo(lifts.wallX - 0.09, 1);
-        expect(y - place.height / 2).toBeGreaterThan(H + lifts.doorHeight + 0.8);
-        expect(y + place.height / 2).toBeLessThan(reception.liftCladTop - 0.1);
-        expect(place.width).toBeLessThan(lifts.cladNearZ - lifts.cladFarZ - 0.6);
-        expect(place.on).toBe("dark");
-      }
-    }
-    // The two dark masses face each other, each with its sentence: the band's is at the memorial's height.
-    expect(SENTENCE_PLACES.huang.centre[1] + SENTENCE_PLACES.huang.height / 2).toBeLessThan(memorial.top);
-    // Standing at the desk, in a cabin's doorway or in front of the memorial, it is those that are offered.
-    expect(withinReach("ground", 0, reception.desk.frontZ + 1.1)?.kind).toBe("reception");
-    expect(withinReach("ground", -reception.halfWidth + 4.86, -8.55)?.id).toBe("memorial");
-    for (const z of lifts.centersZ) expect(withinReach("ground", lifts.wallX - 2.2, z)).toBeNull();
+  it("keeps them by the waiting area, to be read one at a time by whoever wants to: no wall of the lobby carries one", () => {
+    // Said in this order, the memorial's own among them.
+    expect(REFLECTIONS).toEqual(["turing", "jobs", "ng", "huang"]);
+    expect(REFLECTIONS.filter((id) => id !== "jobs").every((id) => (SENTENCES as readonly string[]).includes(id))).toBe(true);
+    const slab = interactablesAt("ground").filter((item) => item.kind === "memorial");
+    expect(slab).toHaveLength(1);
+    // From the end of the slab, out of the way from the doors to the desk, to the miniature and to the lifts.
+    const [x, y, z] = slab[0]!.position;
+    expect(zoneAt(x, z, y)).toBe("reception");
+    expect(Math.abs(x)).toBeGreaterThan(9);
+    for (const at of HQ.lifts.centersZ) expect(withinReach("ground", HQ.lifts.wallX - 2.2, at)).toBeNull();
   });
 
   it("has the receptionist say her name, and the visitor's when they gave one, in the three languages", () => {
     for (const locale of LOCALES) {
-      const { reception, contact } = DICTIONARIES[locale];
-      for (const say of [reception.greeting, reception.hello]) {
-        expect(say("Stephany", "")).toContain("Stephany");
-        expect(say("Stephany", "")).not.toMatch(/undefined|,\s*[.!]|\s{2}/);
-        expect(say("Stephany", "Ana")).toContain("Ana");
-        expect(say("Stephany", "Ana")).toContain("Stephany");
-        // The name is an addition to the sentence, not another sentence.
-        expect(say("Stephany", "Ana").length).toBeGreaterThan(say("Stephany", "").length);
-      }
+      const { reception, lobby, contact } = DICTIONARIES[locale];
+      const say = lobby.open;
+      expect(say("Stephany", "")).toContain("Stephany");
+      expect(say("Stephany", "")).not.toMatch(/undefined|,\s*[.!]|\s{2}/);
+      expect(say("Stephany", "Ana")).toContain("Ana");
+      expect(say("Stephany", "Ana")).toContain("Stephany");
+      // The name is an addition to the sentence, not another sentence.
+      expect(say("Stephany", "Ana").length).toBeGreaterThan(say("Stephany", "").length);
       expect(contact.message("")).toContain("Rick");
-      // Her question and its two answers, and the headings over Rick's words for whoever is in a hurry.
-      for (const words of [reception.ask, reception.tour, reception.hurry, reception.hurryLead, reception.channels, ...Object.values(reception.topics)]) {
-        expect(words.trim().length).toBeGreaterThan(3);
-      }
-      expect(reception.hello("Stephany", "")).toContain(reception.ask);
+      // The headings over Rick's words, for whoever is in a hurry.
+      for (const words of [reception.channels, ...Object.values(reception.topics)]) expect(words.trim().length).toBeGreaterThan(3);
       expect(contact.message("")).not.toMatch(/undefined|\s{2}/);
       expect(contact.message("Ana")).toContain("Ana");
     }

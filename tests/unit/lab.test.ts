@@ -138,10 +138,10 @@ describe("the Lab as a cavern", () => {
     expect(core.stand.x).toBeCloseTo(CORE_STAND.x, 6);
     expect(Math.hypot(core.stand.x - PIT.x, core.stand.z - PIT.z) - PIT.rim).toBeGreaterThan(0.5);
     expect(blocked(core.stand.x, core.stand.z)).toEqual([]);
-    // At the stand the key makes a black hole with a line of Python (lab-hole.test.ts); the
+    // At the stand the key opens the Neural Core (neural.test.ts), and from it the exercise in Python (lab-hole.test.ts); the
     // technologies are a panel of the same place, opened by the people of the floor.
     const tech = things.find((thing) => thing.kind === "tech")!;
-    expect(withinReach("lab", core.stand.x, core.stand.z)?.id).toBe("hole:lab");
+    expect(withinReach("lab", core.stand.x, core.stand.z)?.id).toBe("neural:lab");
     expect(tech.position).toEqual([core.stand.x, lab.y, core.stand.z]);
     const view = coreView("lab")!;
     // The camera stays in the room, over the floor, and looks at the middle of the intelligence.

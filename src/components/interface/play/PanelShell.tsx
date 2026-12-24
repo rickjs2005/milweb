@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { useDictionary } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
 
@@ -19,9 +19,11 @@ interface PanelShellProps {
    * surface: the whole screen, with nothing of the shell's own drawn — what is inside lays itself
    * on a thing of the scene (the Lab's gallery on its long panel) and has its own way out. Or a
    * compact card on the right of a picture that has been framed for it (the Lab's Genesis chamber,
-   * on the left): on a phone, a sheet along the foot of the screen, the scene over it.
+   * on the left): on a phone, a sheet along the foot of the screen, the scene over it. Or a talk: a low
+   * panel over the foot of the picture, which stays free for whoever is spoken to and what they speak of;
+   * on a phone, the lower half of the screen, one answer under another.
    */
-  layout?: "sheet" | "card" | "bar" | "stage" | "experience" | "corner" | "surface" | "aside";
+  layout?: "sheet" | "card" | "bar" | "stage" | "experience" | "corner" | "surface" | "aside" | "talk";
   /** Escape asks this first: true when it was taken (a player going back to its gallery), and the panel stays open. */
   onEscape?: () => boolean;
   /** What the panel's own button does in place of closing it (a sheet that goes back to what it was opened from). */
@@ -41,8 +43,16 @@ interface PanelShellProps {
   scene?: boolean;
   /** How far the panel is lifted from the foot of the screen, in pixels: the height of a phone's keyboard over it. */
   raise?: number;
+  /**
+   * The scene beside the panel is the thing it controls: a press on it is told here (and followed while it is
+   * held), and ends nothing. Without it, a press on the scene closes the panel.
+   */
+  onScene?: (event: ReactPointerEvent<HTMLDivElement>) => void;
   children: ReactNode;
 }
+
+/** How tall the strip at the top of the screen is that the menu is in (pixels). */
+const HEAD = 76;
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** What Tab stops at: the same, and a panel's fields. (The first focus is never a field by itself: on a phone that would open the keyboard unasked.) */
@@ -54,7 +64,7 @@ const STOPS = `${FOCUSABLE}, input:not([disabled]), textarea:not([disabled]), se
  * button and on a click outside it, keeps Tab inside itself and gives the focus back to the
  * page when it goes.
  */
-export function PanelShell({ label, title, testId, layout = "sheet", scene = false, onEscape, onClose, plain = false, bare = false, raise = 0, children }: PanelShellProps) {
+export function PanelShell({ label, title, testId, layout = "sheet", scene = false, onEscape, onClose, plain = false, bare = false, raise = 0, onScene, children }: PanelShellProps) {
   const close = useInteraction((state) => state.close);
   const words = useDictionary().interact;
   const box = useRef<HTMLDivElement>(null);
@@ -113,13 +123,21 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
   const surface = layout === "surface";
   // A card beside what the camera has framed for it; a click on the scene ends it, as a sheet's does.
   const aside = layout === "aside";
+  // Over the foot of a picture of two people talking; a click on the scene ends it, as a sheet's does.
+  const talk = layout === "talk";
   return (
     <div
-      className={`pointer-events-auto absolute inset-0 z-30 flex ${scene || experience || surface ? "" : "bg-ink/55"} ${sheet ? "justify-end" : aside ? "items-end sm:items-center sm:justify-end" : bar || stage || experience || corner || surface ? "items-end" : "items-center justify-center p-4"}`}
+      className={`pointer-events-auto absolute inset-0 z-30 flex ${scene || experience || surface ? "" : "bg-ink/55"} ${sheet ? "justify-end" : talk ? "items-end justify-center" : aside ? "items-end sm:items-center sm:justify-end" : bar || stage || experience || corner || surface ? "items-end" : "items-center justify-center p-4"}`}
       style={raise > 0 ? { paddingBottom: raise } : undefined}
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget && !bar && !corner && !surface) close();
+        if (event.target !== event.currentTarget) return;
+        // Up where the name of the place and the menu are, a press is for them: the panel gives way, as any does.
+        if (onScene && event.clientY > HEAD) onScene(event);
+        else if (onScene) close();
+        else if (!bar && !corner && !surface) close();
       }}
+      onPointerMove={onScene && ((event) => event.target === event.currentTarget && onScene(event))}
+      onPointerUp={onScene && ((event) => event.target === event.currentTarget && onScene(event))}
       data-testid="panel-backdrop"
     >
       <div
@@ -130,8 +148,10 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
         className={
           sheet
             ? "flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-coal/97 px-6 py-7 sm:px-8 sm:py-9"
+            : talk
+              ? "relative flex max-h-[60%] w-full flex-col overflow-y-auto [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin] border-t border-line-strong bg-coal/96 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 sm:mb-7 sm:max-h-[calc(100%-8rem)] sm:w-[min(58rem,calc(100%-4rem))] sm:border sm:px-7 sm:pb-4 sm:pt-4 [@media(max-height:500px)]:mb-0 [@media(max-height:500px)]:max-h-[64%]"
             : aside
-              ? "relative flex max-h-[52%] w-full flex-col overflow-y-auto border-t border-line-strong bg-coal/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:mr-10 sm:max-h-[calc(100%-6rem)] sm:w-[400px] sm:border sm:px-7 sm:py-7"
+              ? "relative flex max-h-[52%] w-full flex-col overflow-y-auto [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin] border-t border-line-strong bg-coal/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:mr-10 sm:max-h-[calc(100%-6rem)] sm:w-[400px] sm:border sm:px-7 sm:py-7"
             : surface
               ? "relative h-full w-full"
             : experience
@@ -171,7 +191,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
               <p className="hq-label text-signal">{label}</p>
               <h2
                 id={titleId}
-                className={`font-display font-semibold leading-tight tracking-tight text-paper ${bar || stage ? "mt-2 text-xl sm:text-2xl" : "mt-4 text-2xl sm:text-3xl"}`}
+                className={`font-display font-semibold leading-tight tracking-tight text-paper ${bar || stage ? "mt-2 text-xl sm:text-2xl" : talk ? "mt-1 text-lg sm:text-xl" : "mt-4 text-2xl sm:text-3xl"}`}
               >
                 {title}
               </h2>
@@ -187,7 +207,7 @@ export function PanelShell({ label, title, testId, layout = "sheet", scene = fal
             </button>
           </header>
         )}
-        <div className={surface ? "absolute inset-0" : experience ? "flex min-h-0 flex-1 flex-col" : stage ? "mt-3 flex min-h-0 flex-1 flex-col" : corner ? "flex-1" : bar ? "mt-3 flex-1" : aside ? "mt-4 flex-1" : "mt-6 flex-1"}>{children}</div>
+        <div className={surface ? "absolute inset-0" : experience ? "flex min-h-0 flex-1 flex-col" : stage ? "mt-3 flex min-h-0 flex-1 flex-col" : corner ? "flex-1" : talk ? (bare ? "flex-1" : "mt-3 flex-1") : bar ? "mt-3 flex-1" : aside ? "mt-4 flex-1" : "mt-6 flex-1"}>{children}</div>
       </div>
     </div>
   );

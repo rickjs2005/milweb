@@ -9,6 +9,8 @@ import { FORMING } from "@/game/world/floors/lab/plan";
 import { CABINS, levelNumber, type PlaceId } from "@/game/world/places";
 import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
+import { useLobby } from "@/store/lobby";
+import { useNeural } from "@/store/neural";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 import { audio } from "./AudioEngine";
@@ -150,6 +152,20 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   useEffect(() => {
     if (opened > 0) audio.ui("confirm");
   }, [opened]);
+  // A floor decided on in the lobby, and a lift called for it: each a decision, and each heard once.
+  const decided = useLobby((state) => state.chosen.count);
+  useEffect(() => {
+    if (decided > 0) audio.ui("confirm");
+  }, [decided]);
+  const called = useLobby((state) => state.call?.count ?? 0);
+  useEffect(() => {
+    if (called > 0) audio.ui("choice");
+  }, [called]);
+  // The Lab's core asked for another of its forms: the small sound of a choice, once for each.
+  const formed = useNeural((state) => state.chosen);
+  useEffect(() => {
+    if (formed > 0) audio.ui("choice");
+  }, [formed]);
   // A black hole made at the Lab's pit: a short confirmation as the line runs and the arms'
   // fingers open, the coils' hum rising while the points leave the ring, a moment of nothing as
   // they close on the sight, and a low, short swell as its disc forms (the swell alone, at once,

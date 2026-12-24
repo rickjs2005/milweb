@@ -1,4 +1,4 @@
-import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Archivo, Caveat, JetBrains_Mono } from "next/font/google";
 
 /**
  * Same two families as milweb.com.br: variable Archivo (the width axis carries the
@@ -18,4 +18,13 @@ export const mono = JetBrains_Mono({
   display: "swap",
 });
 
-export const FONT_CLASS = `${display.variable} ${mono.variable}`;
+/** The hand that asks the question in a sketch's notebook (the sketch room), and nothing else: it is fetched when one is opened. */
+export const hand = Caveat({
+  subsets: ["latin"],
+  variable: "--font-caveat",
+  weight: ["600"],
+  display: "swap",
+  preload: false,
+});
+
+export const FONT_CLASS = `${display.variable} ${mono.variable} ${hand.variable}`;

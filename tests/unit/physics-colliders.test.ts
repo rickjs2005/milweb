@@ -27,15 +27,18 @@ describe("the lobby's furniture", () => {
     for (const planter of decor.planters) expect(hits(planter.x, H, planter.z)).toContain(planter.id);
   });
 
-  it("keeps the place behind the desk for the receptionist: nobody walks through her", () => {
+  it("keeps the working side of the desk to whoever works there, and the receptionist on the visitors' side of it", () => {
     const { desk, backZ } = HQ.reception;
+    const behind = desk.backZ - 0.8;
     for (const x of [-2, 0, 2]) {
-      expect(hits(x, H, GREETER_SPOT[2])).toContain("desk-post");
+      expect(hits(x, H, behind)).toContain("desk-post");
       expect(hits(x, H, (desk.backZ + backZ) / 2)).toContain("desk-post");
     }
-    // Beside the desk the floor is open as far as the back wall, where two sentences are read.
-    expect(hits(desk.halfWidth + 0.6, H, GREETER_SPOT[2])).toEqual([]);
-    expect(hits(-desk.halfWidth - 0.6, H, GREETER_SPOT[2])).toEqual([]);
+    // Beside the desk the floor is open as far as the back wall.
+    expect(hits(desk.halfWidth + 0.6, H, behind)).toEqual([]);
+    expect(hits(-desk.halfWidth - 0.6, H, behind)).toEqual([]);
+    // Where she stands is open floor: she has a body of her own there (staff/link.ts), that goes with her.
+    expect(hits(GREETER_SPOT[0], H, GREETER_SPOT[2])).toEqual([]);
     expect(byId("desk-post").kind).toBe("bounds");
   });
 
@@ -53,25 +56,29 @@ describe("the lobby's furniture", () => {
     const { reception, lifts, memorial } = HQ;
     const solids = [...decor.sofas, decor.table, decor.bench];
     for (const item of solids) {
-      // Nothing between the doors and the desk: the floor's two lines mark that way.
-      expect(Math.min(Math.abs(item.x0), Math.abs(item.x1))).toBeGreaterThan(reception.floorLines.x + 0.9);
+      // Nothing between the doors and the desk: as wide a way as the plaza's two lines mark.
+      expect(Math.min(Math.abs(item.x0), Math.abs(item.x1))).toBeGreaterThan(HQ.axisLights.x + 0.9);
       expect(Math.max(Math.abs(item.x0), Math.abs(item.x1))).toBeLessThan(reception.halfWidth - 0.9);
       expect(item.z1).toBeLessThan(-0.9);
     }
     for (const planter of decor.planters) {
-      expect(Math.abs(planter.x) - planter.size / 2).toBeGreaterThan(reception.floorLines.x + 0.3);
+      expect(Math.abs(planter.x) - planter.size / 2).toBeGreaterThan(HQ.axisLights.x + 0.3);
       // A tree's crown is about a third of its height to each side: it stays off the glass and the walls.
       const crown = planter.tree * 0.36;
       expect(planter.z + crown, planter.id).toBeLessThan(0);
       expect(Math.abs(planter.x) + crown, planter.id).toBeLessThan(reception.halfWidth);
     }
-    // The way to each lift, and the place one reads the memorial from, are open floor.
+    // The way to each lift, and the place one stands at before the miniature, are open floor.
     for (const z of lifts.centersZ) {
       expect(hits(lifts.wallX - 2.2, H, z)).toEqual([]);
       expect(hits(lifts.wallX - 0.6, H, z)).toEqual([]);
     }
-    expect(hits(-reception.halfWidth + memorial.thickness + 4.5, H, (memorial.nearZ + memorial.farZ) / 2)).toEqual([]);
+    expect(hits(reception.model.stand.x, H, reception.model.stand.z)).toEqual([]);
     expect(hits(0, H, reception.desk.frontZ + 1.1)).toEqual([]);
+    // The miniature is walked round, and so is the bench by the back wall.
+    const { model } = reception;
+    expect(hits((model.x0 + model.x1) / 2, H, (model.z0 + model.z1) / 2)).toContain("model");
+    expect(hits((memorial.bench.x0 + memorial.bench.x1) / 2, H, (memorial.bench.z0 + memorial.bench.z1) / 2)).toContain("memorial-bench");
   });
 });
 

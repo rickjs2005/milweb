@@ -7,7 +7,8 @@ import { guideWays, specialistWays } from "@/game/interaction/guideWays";
 import { interactablesAt } from "@/game/interaction/interactables";
 import { routineOf } from "@/game/staff/routines";
 import { CLEAR_OF_PIT, galleryLens, gallerySurface, galleryView, INSTALLATION, project, SHARE, type Rect } from "@/game/world/floors/lab/galleryView";
-import { BENCH_FRONT, BENCH_SLOPE, conduit, copperRun, coreVolume, GALLERY, GALLERY_SIDE, HOLE_CHANNEL, HOLE_PIECE, labBoxes, madeAtPit, PIT, RAIL, STATION, stationStand, thumbCorners, thumbX, walkable, WORKSHOP } from "@/game/world/floors/lab/plan";
+import { posesOf, reach } from "@/game/world/floors/lab/armPoses";
+import { ARMS, ARRIVAL, BENCH_FRONT, BENCH_SLOPE, conduit, copperRun, CORE_ROUND, coreVolume, GALLERY, GALLERY_SIDE, HOLE, HOLE_CHANNEL, HOLE_PIECE, labBoxes, madeAtPit, PIT, RAIL, STATION, stationStand, thumbCorners, thumbX, walkable, WORKSHOP } from "@/game/world/floors/lab/plan";
 import { HQ } from "@/game/world/layout";
 import { cabinSpot, floorById, LIFT_HEADING, ROOM } from "@/game/world/places";
 import { DICTIONARIES } from "@/i18n";
@@ -317,20 +318,28 @@ describe("one experiment chosen on the floor", () => {
 describe("the camera composed on the machine", () => {
   const volume = coreVolume();
 
-  it("takes the machine whole: its ring and its two arms with their bases, under the hall's roof", () => {
+  // Until 24 Dec 2026 it was the ring and the arms to their bases. With the Neural Core over the pit it is
+  // the core that is to be large, whole, and both arms to their elbows (the brief of the core, part 3).
+  it("takes the core whole, and the two arms to their elbows, under the hall's roof", () => {
     expect(volume.x).toBe(PIT.x);
-    expect(volume.radius).toBeGreaterThan(PIT.rim);
-    expect(volume.radius).toBeLessThan(PIT.rim + 2.2);
-    expect(volume.top).toBeGreaterThan(3.8);
+    for (const which of ["placer", "checker"] as const) {
+      // To either side of the core, which is what the picture's width is for.
+      const [, , z] = reach(ARMS[which].angle, posesOf(which).wait).elbow;
+      expect(Math.abs(z - PIT.z), which).toBeLessThanOrEqual(volume.radius);
+      expect(Math.abs(z - PIT.z), which).toBeGreaterThan(volume.radius - 0.4);
+    }
+    expect(volume.radius).toBeGreaterThan(CORE_ROUND);
+    expect(volume.radius).toBeLessThan(PIT.rim + 0.2);
+    expect(volume.top).toBeGreaterThan(HOLE.y + CORE_ROUND * 0.9);
     expect(volume.top).toBeLessThan(lab.ceiling);
   });
 
-  it("is the pit to its railing on a phone held upright: the two bases have no room in that picture", () => {
+  it("is the core by itself on a phone held upright: the arms go out of the sides of that picture", () => {
     const upright = coreVolume(390 / 844);
-    expect(upright.radius).toBeGreaterThan(PIT.rim);
-    expect(upright.radius).toBeLessThan(PIT.rim + 0.6);
+    expect(upright.radius).toBeGreaterThan(CORE_ROUND);
+    expect(upright.radius).toBeLessThan(PIT.rim);
     expect(upright.top).toBe(volume.top);
-    // A tablet upright, a square window, a desktop: the whole machine.
+    // A tablet upright, a square window, a desktop: the elbows too.
     for (const aspect of [3 / 4, 1, 16 / 9, 1908 / 872]) expect(coreVolume(aspect).radius).toBe(volume.radius);
   });
 
@@ -354,9 +363,9 @@ describe("the camera composed on the machine", () => {
         const tanHalf = Math.tan((verticalFov(46, aspect) * Math.PI) / 360);
         // galleryView's projection takes a yaw from looking at -z: the follow camera's is from +z.
         const see = (point: [number, number, number]) => project(point, eye, Math.PI - yaw, pitch, tanHalf, aspect);
-        // The top of the intelligence, at its nearest and at its middle: in the picture, with room over it.
+        // The core's crown, at its nearest: in the picture, with room over it.
         const towards = Math.atan2(volume.x - eye[0], volume.z - eye[2]);
-        const near = Math.hypot(volume.x - eye[0], volume.z - eye[2]) - volume.radius * 0.72;
+        const near = Math.hypot(volume.x - eye[0], volume.z - eye[2]) - volume.crown;
         const top = see([eye[0] + Math.sin(towards) * near, volume.top, eye[2] + Math.cos(towards) * near]);
         expect(top.v, `cabin ${cabin}`).toBeLessThanOrEqual(1 - MARGINS.top + 0.005);
         // Its two sides.
@@ -393,21 +402,28 @@ describe("the camera composed on the machine", () => {
           const back = made.distance * Math.cos(made.pitch);
           return { x: x + Math.sin(made.yaw) * back, z: z + Math.cos(made.yaw) * back };
         };
-        if (aspect < 1) {
-          // A phone held upright: the hall is not deep enough for a picture that narrow to take
-          // the intelligence whole. The nearest to it is taken from the hall all the same.
-          expect(at, `${name}, cabin ${cabin}`).toBeUndefined();
-          const eye = cameraOf(7);
-          expect(inHall(eye.x, eye.z), name).toBe(true);
-        } else {
-          expect(at, `${name}, cabin ${cabin}`).toBeDefined();
-          const eye = cameraOf(at!);
-          expect(inHall(eye.x, eye.z), name).toBe(true);
-        }
+        // (So it is on a phone held upright, which the two arms' bases were too wide for.)
+        expect(at, `${name}, cabin ${cabin}`).toBeDefined();
+        const eye = cameraOf(at!);
+        expect(inHall(eye.x, eye.z), name).toBe(true);
         // Asked for where there is no room for it, the nearest to it is still given, and not called whole.
         const forced = compose(volume, { feet: { x: 13, z }, yaw: LIFT_HEADING + Math.PI, distance: 5.4, aspect, fov: 46, pivot: FOLLOW_CAMERA.pivotHeight, centre: true, keep: inHall });
         expect(forced.whole).toBe(false);
         expect(Number.isFinite(forced.yaw + forced.pitch + forced.distance + forced.lift)).toBe(true);
+      }
+    }
+  });
+
+  it("has the core whole in the very first picture, where the lifts let the visitor out: the camera a little nearer them than it follows", () => {
+    const inHall = (x: number, z: number) => x < HQ.lifts.wallX - 0.5 && x > ROOM.west + 0.5 && z < ROOM.front - 0.5 && z > ROOM.back + 0.5;
+    for (const [name, width, height] of SCREENS) {
+      const aspect = width / height;
+      for (const cabin of [0, 1]) {
+        const feet = { x: ARRIVAL.x, z: cabinSpot("lab", cabin)[2] };
+        const ask = { feet, yaw: LIFT_HEADING + Math.PI, aspect, fov: 46, pivot: FOLLOW_CAMERA.pivotHeight, centre: false, keep: inHall };
+        // From where it follows, the wall of the lifts is in the way of it.
+        expect(compose(coreVolume(aspect), { ...ask, distance: FOLLOW_CAMERA.defaultDistance }).whole, `${name}, cabin ${cabin}`).toBe(false);
+        expect(compose(coreVolume(aspect), { ...ask, distance: Math.min(FOLLOW_CAMERA.defaultDistance, ARRIVAL.nearest) }).whole, `${name}, cabin ${cabin}`).toBe(true);
       }
     }
   });

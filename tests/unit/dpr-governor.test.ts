@@ -56,6 +56,38 @@ describe("DprGovernor", () => {
     expect(raised[0]).toBeLessThanOrEqual(1.5);
   });
 
+  it("takes back a raise that costs the rate, and does not try again for a while, longer each time", () => {
+    const governor = governorFor({ min: 0.75, max: 1.5, deviceDpr: 1.5 });
+    feed(governor, SLOW, 3);
+    const steady = governor.dpr;
+    const [raised] = feed(governor, FAST, 3);
+    expect(raised).toBeCloseTo(steady + 0.1, 9);
+    // One window in the band at the higher ratio is enough to know.
+    expect(feed(governor, BAND, 1)).toEqual([steady]);
+    expect(feed(governor, FAST, 19)).toEqual([]);
+    // Tried again after a rest, and taken back again: the next rest is twice as long.
+    const [again] = feed(governor, FAST, 1);
+    expect(again).toBeCloseTo(steady + 0.1, 9);
+    expect(feed(governor, BAND, 1)).toEqual([steady]);
+    expect(feed(governor, FAST, 39)).toEqual([]);
+    expect(feed(governor, FAST, 1)).toHaveLength(1);
+    // Far too slow, it goes further down than where it was, as ever.
+    expect(feed(governor, SLOW, 1)[0]).toBeLessThan(steady);
+  });
+
+  it("keeps a raise that costs nothing, and tries at once on another floor", () => {
+    const governor = governorFor({ min: 0.75, max: 1.5, deviceDpr: 1.5 });
+    feed(governor, SLOW, 3);
+    const steady = governor.dpr;
+    // (Held, it goes on up, three good windows at a time.)
+    expect(feed(governor, FAST, 6)).toHaveLength(2);
+    expect(governor.dpr).toBeCloseTo(steady + 0.2, 9);
+    feed(governor, BAND, 1);
+    expect(feed(governor, FAST, 10)).toEqual([]);
+    governor.relax();
+    expect(feed(governor, FAST, 1)).toHaveLength(1);
+  });
+
   it("does nothing inside the hysteresis band", () => {
     const governor = governorFor({ min: 0.75, max: 1.5, deviceDpr: 1.5 });
     feed(governor, SLOW, 1);

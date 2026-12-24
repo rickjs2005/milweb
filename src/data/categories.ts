@@ -7,7 +7,7 @@ import { CLIPS, FILM_SECTIONS, type Clip, type FilmSection } from "./portfolio";
  * was made for, and where it was posted (only where a record says so: `Clip.posted`).
  *
  * A category's films are the room's own, in the programme's order: nothing is listed twice and
- * no file is copied. Its panel on the wall shows a few of them, chosen to show its range.
+ * no file is copied. The archive on the wall shows a few of them at a time (WALL_PICKS).
  */
 export type CategoryId = FilmSection;
 
@@ -18,21 +18,21 @@ export interface Category {
   readonly films: readonly Clip[];
   /** How long its films run together, in whole minutes. */
   readonly minutes: number;
-  /** The films its panel on the wall shows, in the order its layout takes them. */
+  /** The films the archive on the wall shows of it, left to right. */
   readonly wall: readonly Clip[];
 }
 
 /**
- * The films each panel shows on the wall, in its layout's order: three fanned out for the edits,
- * one wide over four upright for the presentations, one large and four small for the commercials,
- * three phones for the content, four frames of a strip for the making-of.
+ * The few films the archive on the wall shows of each category while a visitor stands at it, left to
+ * right: chosen to show its range, and to fit the row whole, each in the shape it was made in. The rest
+ * are a key away (every category's gallery, and the sheet of all of them at the archive's end).
  */
 export const WALL_PICKS: Readonly<Record<CategoryId, readonly string[]>> = {
-  edits: ["barba-negra", "quem-e-o-xerex", "cosmos"],
-  apresentacoes: ["terral-filme", "vingadores-rolagem", "fala-comigo", "isso-nao-e-um-jogo", "showreel"],
-  comercial: ["kavita-mineiro", "kavita-comercial", "sede-01-terreo", "site-mineiro", "hq-agencia-mineiro"],
-  social: ["gojinho-voz", "binance-ataque", "cerebro-llm"],
-  bastidores: ["sede-como-foi-feita-a", "sede-como-foi-feita-b", "arvore-de-natal", "sede-youtube"],
+  edits: ["barba-negra", "quem-e-o-xerex", "cosmos", "blackhole", "timescale", "star-shopping-code", "ai-evolution", "reel"],
+  apresentacoes: ["terral-filme", "spiderman-bnd-60s", "showreel", "real-madrid-60s", "atelier-vertex-filme"],
+  comercial: ["kavita-comercial", "kavita-mineiro", "iphone-vinheta", "sede-01-terreo", "site-mineiro", "milweb-lojas", "hq-agencia-mineiro"],
+  social: ["novela-nvidia", "gojinho-voz", "resumo-logica", "binance-ataque", "cerebro-llm", "ultron-tech"],
+  bastidores: ["sede-youtube", "sede-como-foi-feita-a", "sede-como-foi-feita-b", "arvore-de-natal"],
 };
 
 function category(id: CategoryId, index: number): Category {

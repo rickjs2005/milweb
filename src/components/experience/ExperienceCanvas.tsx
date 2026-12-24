@@ -16,6 +16,7 @@ import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { useExperience } from "@/store/experience";
 import { useIntro } from "@/store/intro";
 import { useSettings } from "@/store/settings";
+import { useWorld } from "@/store/world";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
 
 const UNKNOWN_DEVICE: DeviceSignals = { gpu: "unknown", coarsePointer: false };
@@ -43,6 +44,9 @@ function QualityGovernor({ profile, demoted, onDprChange, onStruggle }: Governor
     [profile, demoted],
   );
   const reported = useRef(false);
+  // Another floor is another picture: what the last one could not hold is worth trying again.
+  const place = useWorld((state) => state.place);
+  useEffect(() => governor.relax(), [governor, place]);
 
   useEffect(() => {
     reported.current = false;

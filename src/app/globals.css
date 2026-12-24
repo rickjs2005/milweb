@@ -151,6 +151,453 @@
     color: var(--color-signal);
   }
 
+  /*
+   * The notebook of a sketch (play/AtelierPanels.tsx, DraftPanel; Rick's reference of 21 Dec 2026):
+   * a book open on a desk of dark wood under a lamp. The desk and the paper are two small pictures
+   * (public/atelier); the ink of the illustrations is multiplied over the paper, so each page is its
+   * own group. The bar with the ways back, before and after is outside what scrolls.
+   */
+  .nb {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    color: #f6ecd8;
+    background:
+      radial-gradient(ellipse 62% 70% at 6% 4%, rgb(255 178 92 / 0.34), transparent 68%),
+      radial-gradient(ellipse 90% 90% at 50% 46%, transparent 52%, rgb(8 5 3 / 0.62)),
+      url("/atelier/mesa.webp") center / cover #2a1910;
+  }
+  .nb-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: calc(0.5rem + env(safe-area-inset-top)) clamp(0.75rem, 4.5vw, 5rem) 0.25rem;
+  }
+  .nb-turn {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .nb-way {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.6rem;
+    font-size: 0.9375rem;
+    color: #f6ecd8;
+    text-shadow: 0 1px 2px rgb(10 6 3 / 0.7);
+    transition: color 0.2s linear;
+  }
+  .nb-way:hover {
+    color: #ffb27a;
+  }
+  .nb :focus-visible {
+    outline: 2px solid #ff7a3c;
+    outline-offset: 2px;
+  }
+  .nb-desk {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(246 236 216 / 0.3) transparent;
+    display: flex;
+    padding: 0.6rem clamp(0.75rem, 4.5vw, 5rem) calc(1.35rem + env(safe-area-inset-bottom));
+    animation: nb-open 0.28s ease-out;
+  }
+  @keyframes nb-open {
+    from {
+      opacity: 0;
+    }
+  }
+  .nb-book {
+    position: relative;
+    width: 100%;
+    max-width: 78rem;
+    margin: auto;
+    border-radius: 0.75rem;
+    /* The edges of the pages under these, and the cover under them. */
+    box-shadow:
+      0 2px 0 0 #d9c8a4,
+      0 4px 0 0 #a8926b,
+      0 6px 0 0 #dccca9,
+      0 8px 0 0 #9c855e,
+      0 0 0 9px #3a2215,
+      0 9px 0 10px #24140b,
+      0 34px 60px 12px rgb(0 0 0 / 0.6);
+  }
+  .nb-page {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    padding: 1.4rem 1.25rem 1.25rem;
+    color: #211b16;
+    background: url("/atelier/papel.webp") #f5ecd8;
+    background-blend-mode: multiply;
+  }
+  .nb-left {
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+  .nb-right {
+    border-radius: 0 0 0.75rem 0.75rem;
+    border-top: 1px solid rgb(120 92 58 / 0.35);
+  }
+  .nb-number,
+  .nb-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 1.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .nb-number {
+    color: #b8410e;
+  }
+  .nb-head {
+    justify-content: space-between;
+    color: #2c251f;
+  }
+  .nb-head span:nth-child(2) {
+    font-size: 0.6875rem;
+    color: #6a5a48;
+  }
+  .nb-title {
+    margin-top: 0.5rem;
+    font-size: clamp(1.75rem, 3.1vw, 2.75rem);
+    font-weight: 750;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .nb-subtitle {
+    display: block;
+    font-size: 0.8em;
+    font-weight: 450;
+  }
+  .nb-art {
+    position: relative;
+    width: min(100%, 22rem);
+    margin: 0.4rem auto 0;
+    aspect-ratio: 1;
+  }
+  .nb-drawing {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  .nb-question {
+    margin-top: 0.5rem;
+    max-width: 24ch;
+    font-family: var(--font-caveat), "Segoe Print", cursive;
+    font-size: clamp(1.7rem, 2.35vw, 2.1rem);
+    font-weight: 600;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .nb-result {
+    container-type: inline-size;
+    position: relative;
+    width: 100%;
+    margin: 0.75rem auto 0;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 0.2rem;
+    background: #14110f;
+    box-shadow: 0 1px 3px rgb(50 32 14 / 0.5);
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .nb-result[data-film="1"] {
+    aspect-ratio: 16 / 9;
+  }
+  .nb-result > video,
+  .nb-result > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .nb-none {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    text-align: center;
+    color: #cbbfa8;
+  }
+  .nb-vellum {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    border-left: 1px solid #e9dfc8;
+    background: rgb(244 236 219 / 0.86);
+    box-shadow: -10px 0 22px rgb(0 0 0 / 0.28);
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    cursor: grab;
+  }
+  .nb-vellum .nb-drawing {
+    left: 0;
+    width: auto;
+    aspect-ratio: 1;
+    opacity: 0.36;
+  }
+  .nb-vellum p {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 19%;
+    padding: 1.6rem 0.5rem 0.6rem 0.7rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: #3d3125;
+    background: linear-gradient(transparent, #f4ecdb 1.4rem);
+  }
+  /* On a narrow film the strip of paper has no room for its words. */
+  @container (max-width: 26rem) {
+    .nb-vellum p {
+      display: none;
+    }
+  }
+  .nb-do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.9rem;
+  }
+  /* A strip of orange tape, torn at its ends; the tape is drawn behind the button so that its focus ring is whole. */
+  .nb-tape {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-height: 3rem;
+    padding: 0 2rem;
+    font-size: 1.0625rem;
+    font-weight: 550;
+    color: #fff8ee;
+  }
+  .nb-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(174deg, #cf4a12, #b83c0b 55%, #c24410);
+    clip-path: polygon(0 4%, 100% 0, 98.6% 17%, 99.7% 33%, 98.4% 52%, 99.8% 70%, 98.8% 100%, 1.4% 97%, 0.3% 80%, 1.6% 62%, 0.2% 45%, 1.5% 24%);
+    transform: rotate(-0.7deg);
+    transition: filter 0.2s linear;
+  }
+  .nb-tape:hover::before {
+    filter: brightness(0.88);
+  }
+  .nb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    color: #96360b;
+    text-decoration: underline;
+    text-decoration-color: rgb(150 54 11 / 0.35);
+    text-underline-offset: 0.3em;
+  }
+  .nb-link:hover {
+    text-decoration-color: currentColor;
+  }
+  .nb-moments {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.9rem, 2.6vw, 2.4rem);
+    margin-top: 0.9rem;
+  }
+  .nb-moments li {
+    position: relative;
+  }
+  .nb-moments li + li::before {
+    content: "→";
+    position: absolute;
+    right: calc(100% + clamp(0.9rem, 2.6vw, 2.4rem) / 2);
+    top: 50%;
+    translate: 50% calc(-50% - 0.7rem);
+    color: #b8410e;
+  }
+  .nb-moments button {
+    display: block;
+    width: 100%;
+  }
+  .nb-moments img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background: #14110f;
+    outline: 1px solid rgb(44 37 31 / 0.65);
+    outline-offset: 2px;
+    transition: outline-color 0.2s linear;
+  }
+  .nb-moments button:hover img {
+    outline-color: #d24a12;
+  }
+  .nb-moments button > span {
+    display: block;
+    margin-top: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    text-align: left;
+    color: #6a5a48;
+  }
+  .nb-foot {
+    margin-top: auto;
+    padding-top: 0.6rem;
+  }
+  .nb-note {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: #4a3d2f;
+  }
+  .nb-foot .nb-note {
+    border-left: 2px solid #c8460f;
+    padding-left: 0.75rem;
+  }
+  .nb-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 1.5rem;
+  }
+  .nb-ribbon,
+  .nb-clip {
+    display: none;
+  }
+
+  /* The cover of the notebook of every sketch: the macaw on its paper, over the list. */
+  .nb-cover {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.35rem 1rem 0.35rem 0.5rem;
+    border-radius: 0.2rem;
+    color: #2c251f;
+    background: url("/atelier/papel.webp") #f5ecd8;
+    background-blend-mode: multiply;
+    isolation: isolate;
+  }
+  .nb-cover-art {
+    flex: none;
+    width: 6.5rem;
+    aspect-ratio: 1;
+    background: url("/atelier/folhas-b.webp") 100% 100% / 300% 200% no-repeat;
+    mix-blend-mode: multiply;
+  }
+
+  @media (min-width: 860px) {
+    .nb-book {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      min-height: min(100%, 46rem);
+    }
+    .nb-page {
+      padding: 1.9rem 2.6rem 1.2rem;
+    }
+    .nb-left {
+      border-radius: 0.75rem 0 0 0.75rem;
+      padding-left: clamp(1.75rem, 4.2vw, 4rem);
+    }
+    .nb-right {
+      border-radius: 0 0.75rem 0.75rem 0;
+      border-top: 0;
+    }
+    /* The pages fall into the gutter. */
+    .nb-page::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      background: linear-gradient(to left, rgb(74 44 18 / 0.42), rgb(120 84 46 / 0.13) 3.5%, transparent 11%);
+    }
+    .nb-right::after {
+      background: linear-gradient(to right, rgb(74 44 18 / 0.42), rgb(120 84 46 / 0.13) 3.5%, transparent 11%);
+    }
+    /* The page's height decides the illustration's, never the other way round. */
+    .nb-art {
+      flex: 1;
+      width: 100%;
+      min-height: 15rem;
+      aspect-ratio: auto;
+    }
+    /* On a low screen the film gives way before the book has to be scrolled. */
+    .nb-result {
+      width: min(100%, max(20rem, (100svh - 25rem) * 1.7778));
+      flex: none;
+    }
+    .nb-ribbon {
+      display: block;
+      position: absolute;
+      left: calc(50% - 0.35rem);
+      top: -0.65rem;
+      bottom: -1.15rem;
+      width: 0.7rem;
+      z-index: 1;
+      background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.14) 0 1px, transparent 1px 3px), linear-gradient(90deg, #8d3208, #c9520f 45%, #9b3809);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.5rem), 0 100%);
+      pointer-events: none;
+    }
+    .nb-clip {
+      display: block;
+      position: absolute;
+      width: 2.9rem;
+      height: 3.5rem;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 74'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='.35'%3E%3Cstop stop-color='%23765226'/%3E%3Cstop offset='.38' stop-color='%23d8aa5c'/%3E%3Cstop offset='.52' stop-color='%23f3d798'/%3E%3Cstop offset='1' stop-color='%23855e2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 38C8 22 14 4 30 4s22 18 8 34' fill='none' stroke='%23c79a50' stroke-width='3.4'/%3E%3Cpath d='M14 34h32l12 36H2z' fill='url(%23g)' stroke='%235d3f1b'/%3E%3Cpath d='M3 66h54' stroke='%23f7e2b0' stroke-opacity='.5'/%3E%3C/svg%3E") center / contain no-repeat;
+      filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+      pointer-events: none;
+    }
+    .nb-clip-right {
+      right: -1.75rem;
+      top: 13%;
+      rotate: 82deg;
+    }
+    .nb-clip-left {
+      left: -1.75rem;
+      bottom: 12%;
+      rotate: -80deg;
+    }
+  }
+  @media (max-width: 859px) {
+    .nb-question {
+      max-width: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nb-desk {
+      animation: none;
+    }
+    .nb-vellum {
+      transition: none;
+    }
+  }
+
   /* The exercise at the Lab's pit (play/HolePanel.tsx): a terminal's keys and its one field, in copper on graphite. */
   .hole-key {
     display: inline-flex;
@@ -1595,5 +2042,722 @@
 
   .gx[data-mode="panel"] {
     transition: none;
+  }
+}
+
+/*
+ * The Neural Core, looked into (play/NeuralPanel.tsx). The scene is what is shown: this is laid round
+ * it — a target on each light, one line under it, and a card at its side for what is asked about. On
+ * a narrow screen the line stands over a sheet along the foot of it. Outside the layers, as the
+ * gallery's: these have to win over the utilities' resets.
+ */
+.nc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--color-paper);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.nc[data-held="1"] {
+  cursor: grabbing;
+}
+
+.nc:focus {
+  outline: none;
+}
+
+.nc button {
+  cursor: pointer;
+}
+
+.nc :focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 3px;
+}
+
+.nc-exit {
+  position: absolute;
+  top: calc(1.35rem + env(safe-area-inset-top));
+  right: calc(1.75rem + env(safe-area-inset-right));
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  color: var(--color-paper);
+}
+
+.nc-exit kbd {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+
+.nc-exit:hover {
+  color: var(--color-signal);
+}
+
+/* A light's own target: as large as a finger, nothing of it drawn until it is come to. */
+.nc-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s linear;
+  will-change: transform;
+}
+
+.nc-mark[data-shown="1"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.nc-mark::before,
+.nc-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0.8rem;
+  border: 1px solid var(--color-signal);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.25s var(--ease-monument),
+    transform 0.35s var(--ease-monument);
+}
+
+.nc-mark:hover::before,
+.nc-mark:focus-visible::before,
+.nc-mark[aria-pressed="true"]::before {
+  opacity: 0.95;
+  transform: none;
+}
+
+.nc-mark[aria-pressed="true"]::after {
+  inset: 0.2rem;
+  opacity: 0.6;
+  transform: none;
+}
+
+.nc-mark:focus-visible {
+  outline: none;
+}
+
+.nc-mark:focus-visible::after {
+  inset: 0.1rem;
+  border: 2px solid var(--color-paper);
+  opacity: 1;
+  transform: none;
+}
+
+.nc-mark-name {
+  position: absolute;
+  left: 2.9rem;
+  top: 50%;
+  padding: 0.25rem 0.6rem;
+  background: rgb(16 15 14 / 0.82);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: opacity 0.2s linear;
+}
+
+.nc-mark-name b {
+  margin-right: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-signal);
+}
+
+.nc-mark:hover .nc-mark-name,
+.nc-mark:focus-visible .nc-mark-name {
+  opacity: 1;
+}
+
+/* What is picked is named by its card. */
+.nc-mark[aria-pressed="true"] .nc-mark-name {
+  opacity: 0;
+}
+
+@media (pointer: coarse) {
+  .nc-mark-name {
+    display: none;
+  }
+}
+
+.nc-foot {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 1100;
+  /* The form in the very middle, whatever is written to either side of it: its arrows are where they are in the exercise too. */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem 1.75rem;
+  padding: 3.5rem 2.5rem calc(1.5rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgb(16 15 14 / 0.78), rgb(16 15 14 / 0.4) 55%, transparent);
+  pointer-events: none;
+  cursor: default;
+}
+
+.nc-foot > * {
+  pointer-events: auto;
+}
+
+.nc-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--color-ash);
+}
+
+.nc-line {
+  grid-area: 2 / 2;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-paper);
+}
+
+.nc-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-paper);
+}
+
+.nc-arrow:hover {
+  color: var(--color-signal);
+}
+
+.nc-line :focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: -4px;
+}
+
+.nc-name {
+  min-width: 16rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.nc-tools,
+.nc-more {
+  grid-area: 2 / 1;
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.25rem 1.75rem;
+}
+
+.nc-more {
+  grid-area: 2 / 3;
+  justify-self: start;
+  gap: 0.25rem 0.75rem;
+}
+
+.nc-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--color-ash);
+  transition: color 0.2s linear;
+}
+
+.nc-tool:hover,
+.nc-tool[aria-expanded="true"] {
+  color: var(--color-paper);
+}
+
+.nc-tool[aria-expanded="true"] {
+  box-shadow: inset 0 -1px 0 var(--color-signal);
+}
+
+.nc-turn {
+  min-width: 2.75rem;
+}
+
+.nc-python {
+  padding: 0 1.1rem;
+  border: 1px solid var(--color-signal-deep);
+  color: var(--color-paper);
+}
+
+.nc-python:hover {
+  border-color: var(--color-signal);
+  background: rgb(255 79 0 / 0.14);
+}
+
+/* What is asked about, at the picture's right: the core keeps the middle of it. */
+.nc-card {
+  /* Hung by its head: what is added to it goes under what is there, and nothing moves from under the pointer. */
+  --nc-head: max(6rem, calc(50vh - 15rem));
+  --nc-head: max(6rem, calc(50dvh - 15rem));
+  position: fixed;
+  top: var(--nc-head);
+  right: 2.5rem;
+  box-sizing: border-box;
+  width: 22.5rem;
+  max-height: calc(100vh - var(--nc-head) - 6.5rem);
+  max-height: calc(100dvh - var(--nc-head) - 6.5rem);
+  overflow-y: auto;
+  padding: 1.5rem 1.6rem 1.4rem;
+  border-top: 2px solid var(--color-signal);
+  background: rgb(16 15 14 / 0.93);
+  text-align: left;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+  animation: hq-rise 0.35s var(--ease-monument);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-card {
+    animation: none;
+  }
+
+  .nc-mark,
+  .nc-mark::before,
+  .nc-mark::after {
+    transition: none;
+  }
+}
+
+.nc-over,
+.nc-small {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-signal);
+}
+
+.nc-small {
+  margin-top: 1rem;
+  font-size: 0.6875rem;
+  color: var(--color-smoke);
+}
+
+.nc-title {
+  margin-top: 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.nc-subtitle {
+  margin-top: 0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  color: var(--color-ash);
+}
+
+.nc-text {
+  margin-top: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #d9d3c9;
+}
+
+.nc-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.4rem;
+  margin-top: 1.15rem;
+}
+
+.nc-ways .nc-text {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.nc-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--color-signal);
+  background: var(--color-signal);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  transition: background-color 0.2s linear;
+}
+
+.nc-main:hover {
+  background: #ff7433;
+}
+
+.nc-quiet {
+  min-height: 2.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  color: var(--color-paper);
+}
+
+.nc-quiet:hover {
+  color: var(--color-signal);
+}
+
+.nc-list {
+  margin-top: 0.6rem;
+}
+
+.nc-list > li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.nc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--color-paper);
+}
+
+.nc-row b {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-signal);
+}
+
+.nc-row small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
+  color: var(--color-ash);
+}
+
+.nc-row i {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-style: normal;
+  color: var(--color-smoke);
+}
+
+.nc-row:hover,
+.nc-row[aria-pressed="true"] {
+  color: var(--color-signal);
+}
+
+.nc-card :focus-visible {
+  outline-offset: -2px;
+}
+
+.nc-credit {
+  margin-top: 0.9rem;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--color-smoke);
+}
+
+.nc-credit a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--color-ash);
+}
+
+.nc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.nc-chip {
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--color-line-strong);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: #d9d3c9;
+}
+
+.nc-chip:hover {
+  border-color: var(--color-signal);
+  color: var(--color-paper);
+}
+
+@media (pointer: coarse) {
+  .nc-chip {
+    min-height: 2.75rem;
+  }
+}
+
+/* A narrow screen: the line over a sheet along its foot, one thing in the sheet at a time. */
+@media (max-width: 859px) and (min-height: 500px) {
+  .nc-exit {
+    top: calc(0.9rem + env(safe-area-inset-top));
+    right: calc(0.75rem + env(safe-area-inset-right));
+    justify-content: center;
+  }
+
+  .nc-exit kbd {
+    display: none;
+  }
+
+  .nc-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: 62vh;
+    max-height: 62dvh;
+    padding: 0;
+    background: none;
+  }
+
+  .nc-line {
+    justify-content: center;
+    flex: none;
+    padding: 1.5rem 0 0.35rem;
+    background: linear-gradient(to top, rgb(16 15 14 / 0.88), rgb(16 15 14 / 0.5) 55%, transparent);
+    pointer-events: none;
+  }
+
+  .nc-line > button {
+    pointer-events: auto;
+  }
+
+  .nc-name {
+    min-width: 10.5rem;
+  }
+
+  .nc-hint {
+    order: -1;
+    margin-bottom: -1rem;
+    padding: 0 2rem;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.95);
+  }
+
+  .nc-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-self: auto;
+    gap: 0.6rem;
+    padding: 0.9rem 1.25rem 0.6rem;
+    border-top: 2px solid var(--color-signal);
+    background: rgb(16 15 14 / 0.95);
+  }
+
+  .nc-more {
+    justify-self: auto;
+    padding: 0 1.25rem calc(1rem + env(safe-area-inset-bottom));
+    background: rgb(16 15 14 / 0.95);
+  }
+
+  .nc-tool {
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-paper);
+  }
+
+  .nc-tool[aria-expanded="true"] {
+    border-color: var(--color-signal);
+    box-shadow: none;
+  }
+
+  .nc-python {
+    flex: 1;
+    border-color: var(--color-signal);
+    background: var(--color-signal);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .nc-turn {
+    position: absolute;
+    right: 1rem;
+    bottom: calc(100% + 0.35rem);
+    border: 0;
+  }
+
+  .nc-card {
+    position: static;
+    width: auto;
+    max-height: none;
+    min-height: 0;
+    order: 3;
+    padding: 1.1rem 1.25rem calc(1.1rem + env(safe-area-inset-bottom));
+    background: rgb(16 15 14 / 0.95);
+    animation: none;
+  }
+
+  /* A sheet with something in it takes the place of the three ways: one more step back is always there. */
+  .nc-foot:has(.nc-card:not(.nc-card-short)) :is(.nc-tools, .nc-more) {
+    display: none;
+  }
+
+  /* A short list of things stands over them, in a strip of its own. */
+  .nc-card-short {
+    order: 1;
+    padding-bottom: 0.4rem;
+  }
+
+  .nc-foot:has(.nc-card-short) .nc-tools {
+    order: 2;
+    border-top: 0;
+    padding-top: 0.6rem;
+  }
+
+  .nc-foot:has(.nc-card-short) .nc-more {
+    order: 3;
+  }
+
+  .nc-card-short .nc-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -1.25rem;
+    padding: 0 1.25rem 0.5rem;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .nc-card-short .nc-chip {
+    white-space: nowrap;
+  }
+
+  .nc-storeys {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.25rem;
+  }
+
+  .nc-storeys > li + li {
+    border-top: 0;
+  }
+
+  .nc-storeys i {
+    display: none;
+  }
+
+  .nc-title {
+    font-size: 2rem;
+  }
+
+  .nc-ways {
+    margin-top: 1rem;
+  }
+}
+
+/* A phone on its side: the line at the foot, the card down the right, the core in what is left. */
+@media (max-height: 499px) {
+  .nc-exit {
+    top: calc(0.5rem + env(safe-area-inset-top));
+    right: calc(0.75rem + env(safe-area-inset-right));
+  }
+
+  .nc-exit kbd,
+  .nc-hint {
+    display: none;
+  }
+
+  .nc-foot {
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.25rem 0.9rem;
+    padding: 1.5rem 1rem calc(0.35rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+  }
+
+  .nc-name {
+    min-width: 6.5rem;
+    font-size: 1.0625rem;
+  }
+
+  .nc-tools {
+    gap: 0 0.9rem;
+  }
+
+  .nc-card {
+    top: 3.5rem;
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: auto;
+    position: fixed;
+    width: min(20rem, 42vw);
+    max-height: calc(100vh - 7rem);
+    max-height: calc(100dvh - 7rem);
+    padding: 0.9rem 1rem;
+  }
+
+  .nc-title {
+    font-size: 1.375rem;
+  }
+}
+
+/* The exercise gone to from the core: the line of its forms under it, in the middle of the foot; over the terminal on a phone. */
+.hole-forms {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  z-index: 5;
+  transform: translateX(-50%);
+  color: var(--color-paper);
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9);
+}
+
+@media (max-width: 1023px) {
+  .hole-forms {
+    left: auto;
+    right: 1.5rem;
+    transform: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .hole-forms {
+    left: 0;
+    right: 0;
+    bottom: var(--hole-tall, 18rem);
+    transform: none;
+  }
+
+  .hole-forms .nc-line {
+    width: 100%;
+  }
+
+  /* Two answers side by side on a phone: the quieter one in as few lines as the other. */
+  .hole-keys .hole-key {
+    padding: 0 0.6rem;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
 }

@@ -66,6 +66,8 @@ export interface CameraLocal {
   readonly lift: number;
   readonly cap: number;
   readonly pitch: number;
+  /** How much less room than straight behind the visitor the camera may have to one side (metres) before it stays behind: 0.35, when not said. */
+  readonly slack?: number;
 }
 
 /**
@@ -112,6 +114,8 @@ export class FollowCamera {
   lift = 0;
   /** The floor's touch where the visitor stands, or null (see CameraLocal); and how far it has eased in. */
   local: CameraLocal | null = null;
+  /** The slack of the last touch: it holds while that one eases out. */
+  private slack = 0.35;
   private readonly eased = { side: 0, lift: 0, cap: 0, pitch: 0, weight: 0 };
 
   private readonly pivot = new Vector3();
@@ -182,6 +186,7 @@ export class FollowCamera {
     }
     eased.weight += ((local ? 1 : 0) - eased.weight) * ease;
     if (local) {
+      this.slack = local.slack ?? 0.35;
       eased.side += (local.side - eased.side) * ease;
       eased.lift += (local.lift - eased.lift) * ease;
       eased.cap += (local.cap - eased.cap) * ease;
@@ -211,7 +216,7 @@ export class FollowCamera {
       // column or a wall the side would put it against something — there it stays behind.
       if (side !== 0) {
         const behind = obstruction(this.pivot, this.direction, wanted + collisionMargin);
-        if (clear < behind - 0.35) {
+        if (clear < behind - (local?.slack ?? this.slack)) {
           this.origin.copy(this.pivot);
           clear = behind;
         }

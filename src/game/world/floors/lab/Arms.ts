@@ -2,8 +2,9 @@ import { CircleGeometry, DoubleSide, Group, Matrix4, Mesh, Sphere, Vector3, type
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { QualityTier } from "@/game/quality/profiles";
 import { buildArm, PART, PARTS } from "./armModel";
-import { ARM_BUILT as ARM, ARM_SIZE, GUIDE, between, eased, posesOf, type Joints, type Poses } from "./armPoses";
+import { ARM_BUILT as ARM, ARM_SIZE, GUIDE, attending, between, eased, posesOf, type Joints, type Poses } from "./armPoses";
 import { at, box, chamfered, Kit, rod, Strung } from "./hardware";
+import { REST_SHAPE, SHAPES, type ShapeId } from "./neural/plan";
 import { ARMS, armBase, FORMING, PIT } from "./plan";
 import { contactShadowMaterial, hardwareMaterial, TONE, type HallUniforms } from "./shading";
 
@@ -15,8 +16,9 @@ import { contactShadowMaterial, hardwareMaterial, TONE, type HallUniforms } from
  *
  * As the visitor walks out of the lift, once a visit: the right-hand one seats a small piece in
  * the guide of a coil and opens its fingers once it is down; the left-hand one comes down and
- * settles on the sight. Then both wait, their fingertips either side of the sight, the beam
- * between them. A black hole run at the command post: the fingers open, the wrists rise, and
+ * settles on the sight. Then both wait, their fingertips either side of what hangs there — the
+ * Neural Core (lab/neural), whose shape they go with: a short move of both when it becomes another
+ * (armPoses.ts, ATTEND), and their wrists after the hand that turns it. A black hole run at the command post: the fingers open, the wrists rise, and
  * both fold back over their own bases, outside the railing — and come back when it is left.
  * Run in the middle of the calibration, the piece stays in the fingers that hold it and is
  * seated afterwards: nothing is dropped, nothing jumps.
@@ -105,8 +107,8 @@ class Arm {
     copy(this.joints, pose);
   }
 
-  /** One frame: goes on with its moves, then puts its parts in place. `sway` is how much of its waiting it shows (0 to 1). */
-  step(delta: number, time: number, sway: number): void {
+  /** One frame: goes on with its moves, then puts its parts in place. `sway` is how much of its waiting it shows (0 to 1), `after` how far its wrist goes after what it waits on. */
+  step(delta: number, time: number, sway: number, after = 0): void {
     let left = delta;
     while (this.index < this.queue.length && left > 0) {
       const move = this.queue[this.index]!;
@@ -130,6 +132,8 @@ class Arm {
       this.shown.elbow += Math.sin(t * 0.83 + 1.3) * 0.006 * sway;
       this.shown.wrist += Math.sin(t * 0.47 + 0.4) * 0.012 * sway;
       this.shown.grip += (0.5 + 0.5 * Math.sin(t * 0.29)) * 0.08 * sway;
+      this.shown.wrist += after;
+      this.shown.yaw += after * 0.12;
     }
     this.place(this.shown);
   }
@@ -176,6 +180,11 @@ export class Assembly {
   private state: "before" | "calibrating" | "waiting" | "away" = "before";
   private sway = 0;
   private onSight = 0;
+  /** What they wait on; and where each waits on each of the shapes it can be. */
+  private shape: ShapeId = REST_SHAPE;
+  private readonly waits: Readonly<Record<ShapeId, readonly [Joints, Joints]>>;
+  /** How far the wrists are after the hand that turns the core (radians), eased. */
+  private follow = 0;
 
   constructor(
     private readonly shared: HallUniforms,
@@ -187,6 +196,8 @@ export class Assembly {
     for (let i = 0; i < PARTS * 2; i += 1) this.parts.push(new Matrix4());
     this.placer = new Arm("placer", this.parts, 0, 0);
     this.checker = new Arm("checker", this.parts, PARTS, 2.7);
+
+    this.waits = Object.fromEntries(SHAPES.map((shape) => [shape, [attending("placer", shape), attending("checker", shape)]])) as unknown as Record<ShapeId, readonly [Joints, Joints]>;
 
     // Both arms, one geometry: the big pieces of each, then the small things of each.
     const kit = new Kit();
@@ -264,7 +275,7 @@ export class Assembly {
     this.state = "calibrating";
     calibratedThisVisit = true;
     this.placer.go(this.seating(0.5));
-    const sight = this.checker.poses.wait;
+    const sight = this.waits[this.shape][1];
     this.checker.go([
       { to: this.checker.poses.high, seconds: 0.6 },
       { to: { ...sight, yaw: sight.yaw + 0.05, wrist: sight.wrist - 0.08 }, seconds: 2.1 },
@@ -282,10 +293,25 @@ export class Assembly {
     this.placer.step(0, 0, 0);
     this.piece.matrix.multiplyMatrices(this.placer.hand, HELD);
     this.held = false;
-    this.placer.set(this.placer.poses.wait);
-    this.checker.set(this.checker.poses.wait);
+    this.placer.set(this.waits[this.shape][0]);
+    this.checker.set(this.waits[this.shape][1]);
     this.sway = this.calm ? 0 : 1;
     this.onSight = 1;
+  }
+
+  /**
+   * What hangs between them is becoming another shape: both let it, a little, and go to where that one
+   * is waited on. While they calibrate, or are away from the pit, it is only remembered.
+   */
+  attend(shape: ShapeId): void {
+    if (shape === this.shape) return;
+    this.shape = shape;
+    if (this.state !== "waiting") return;
+    [this.placer, this.checker].forEach((arm, which) => {
+      const to = this.waits[shape][which]!;
+      if (this.calm) arm.set(to);
+      else arm.go([{ to: { ...arm.joints, wrist: arm.joints.wrist + 0.16, grip: 1 }, seconds: 0.4 }, { to, seconds: 1.35 }]);
+    });
   }
 
   /** A black hole is run at the post: the fingers open, the wrists rise, both fold back over their bases. */
@@ -316,12 +342,16 @@ export class Assembly {
       return;
     }
     this.state = "calibrating";
-    this.placer.go(this.held ? this.seating(0) : [{ to: this.placer.poses.wait, seconds: 2.4 }]);
-    this.checker.go([{ to: this.checker.poses.wait, seconds: 2.4 }]);
+    // A moment after the core has begun to come back: they come in once it is what it was.
+    const [right, left] = this.waits[this.shape];
+    this.placer.go(this.held ? this.seating(0) : [{ to: { ...this.placer.joints }, seconds: 0.5 }, { to: right, seconds: 2.2 }]);
+    this.checker.go([{ to: { ...this.checker.joints }, seconds: 0.5 }, { to: left, seconds: 2.2 }]);
   }
 
-  /** One frame. */
-  update(delta: number): void {
+  /** One frame. `turning` is how fast the core is being turned by hand (radians a second): the wrists go a little after it. */
+  update(delta: number, turning = 0): void {
+    const target = this.calm ? 0 : Math.min(0.13, Math.max(-0.13, turning * 0.05));
+    this.follow += (target - this.follow) * Math.min(1, delta * 5);
     this.step(delta, this.shared.uTime.value);
   }
 
@@ -338,7 +368,8 @@ export class Assembly {
 
   /** The placer's part of the calibration: over the guide, down onto it, the fingers open, up, and to the sight. */
   private seating(wait: number): Move[] {
-    const { hover, seat, wait: sight } = this.placer.poses;
+    const { hover, seat } = this.placer.poses;
+    const sight = this.waits[this.shape][0];
     return [
       { to: hover, seconds: wait > 0 ? wait : 1.7 },
       {
@@ -361,8 +392,8 @@ export class Assembly {
     const towards = (now: number, target: number, seconds: number) => (this.calm ? target : now + Math.sign(target - now) * Math.min(Math.abs(target - now), delta / seconds));
     this.sway = this.calm ? 0 : towards(this.sway, waiting ? 1 : 0, 0.8);
     this.onSight = towards(this.onSight, waiting ? 1 : 0, waiting ? 0.7 : 0.25);
-    this.placer.step(delta, time, this.sway);
-    this.checker.step(delta, time, this.sway);
+    this.placer.step(delta, time, this.sway, this.follow * this.sway);
+    this.checker.step(delta, time, this.sway, -this.follow * this.sway);
     if (this.held) this.piece.matrix.multiplyMatrices(this.placer.hand, HELD);
   }
 

@@ -46,6 +46,8 @@ next-env.d.ts
 
 # asset pipeline scratch (blend files, raw bakes, downloaded fonts)
 /tools/world/.cache
+# the brain's meshes, fetched from their author's address (tools/neural/brain.mjs)
+/tools/neural/.cache
 
 # local review captures (the scripts that take them are versioned)
 /.audit/*

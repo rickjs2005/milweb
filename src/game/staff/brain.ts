@@ -82,6 +82,9 @@ export const MINDING = {
   attend: 2,
   /** ... and keeps it until they are this far again. */
   release: 3.1,
+  /** The same two for somebody at a desk, in a chair that turns: spoken to over the back of it, from a step further. */
+  attendSeated: 2.6,
+  releaseSeated: 3.5,
   /** Nearer than this is attention whether they stopped or not. */
   close: 1.2,
   /** A walker waits for a visitor this near in front of them. */
@@ -99,7 +102,11 @@ export const MINDING = {
 /** Paces (metres a second; turning: 1 / seconds) and times (seconds). */
 export const PACE = {
   walk: 1.1,
+  /** ... and getting out of somebody's way. */
+  brisk: 1.7,
   turn: 6,
+  /** ... and in a chair that turns. */
+  swivel: 3.2,
   /** Sitting down, or getting up. */
   sit: 1.1,
   /** Squared up to a place within this, they begin what is done there (radians). */
@@ -110,6 +117,8 @@ export const PACE = {
   still: 0.6,
   /** How long a waiting walker waits before choosing elsewhere to go. */
   patience: 3.5,
+  /** ... and before getting out of a narrow place the visitor wants through. */
+  standoff: 0.45,
 } as const;
 
 /** The director's first minutes on the floor: by the lifts, receiving, until the visitor has gone in. */
@@ -162,6 +171,8 @@ export interface BrainSetup {
   readonly shares: ReadonlyMap<string, readonly PlanPoint[]>;
   /** Whether their skeleton can sit: places with a seat are for those who can. */
   readonly canSit: boolean;
+  /** Where to step to when they come up against the visitor in a narrow place (routines.ts, FloorRoutine.refuges). */
+  readonly refuges?: readonly PlanPoint[];
   readonly seed: number;
   /** Whether they have greeted this visitor already, on an earlier visit to the floor. */
   readonly greeted: boolean;
@@ -229,8 +240,14 @@ export class StaffBrain {
   private exitFrom: StaffSpot | null = null;
   /** Until when the wave of a hello is being made. */
   private greetingUntil = 0;
+  /** Until when somebody who said hello from where they work stays turned to whoever it was to. */
+  private turnedUntil = 0;
+  /** Something, or somebody, they have been asked to turn to where they are (`heed`), and until when. */
+  private heeding: { point: Gaze | null; until: number } | null = null;
   /** Where they go when done here, chosen before getting up. */
   private upcoming: StaffSpot | null = null;
+  /** Sent by what the visitor has asked for, and not by the routine: a quicker step, and no making way for that very visitor. */
+  private asked = false;
 
   constructor(private readonly setup: BrainSetup) {
     this.id = setup.id;
@@ -413,6 +430,57 @@ export class StaffBrain {
     this.span = Math.max(this.span, 60);
   }
 
+  /**
+   * Sent to one of the floor's places, whatever the routine says, to stay there `seconds`: they walk
+   * there (never put there). `asked`, by what the visitor has just asked for: they come at a quicker step, and
+   * keep the place with the visitor beside them. @returns false when they are there already, or there is no way
+   */
+  send(id: string, seconds: number, asked = false): boolean {
+    const spot = this.setup.spots.find((item) => item.id === id);
+    if (!spot) return false;
+    if (this.plan.kind === "spot" && this.plan.spot === spot) {
+      this.left = Math.max(this.left, seconds);
+      this.asked = asked;
+      return false;
+    }
+    // Asked over, they go round the visitor who asked, and never through them; where there is no way round, the way there is.
+    const round = asked && this.seen ? [{ x: this.seen.x, z: this.seen.z }] : [];
+    if (!(round.length > 0 && this.start({ kind: "spot", spot }, 0, round)) && !this.start({ kind: "spot", spot })) return false;
+    this.asked = asked;
+    this.receiving = false;
+    this.left = seconds;
+    return true;
+  }
+
+  /** Whether they are at one of the floor's places, and settled there. */
+  isAt(id: string): boolean {
+    return this.plan.kind === "spot" && this.plan.spot.id === id && this.phase === "doing";
+  }
+
+  /** Turns to a point where they are, and keeps to it for a while: a colleague across the room, a screen — or, with null, the visitor. */
+  heed(point: Gaze | null, seconds: number): void {
+    this.heeding = { point, until: this.clock + seconds };
+  }
+
+  /** Back to what they were at. */
+  unheed(): void {
+    this.heeding = null;
+  }
+
+  /** The hello, now, from where they are; or, without `wave`, none is due any more (somebody who would rather be alone). */
+  hello(wave: boolean): void {
+    this.greetedVisitor = true;
+    if (!wave) return;
+    this.gestureQueue = "greet";
+    this.greetingUntil = this.clock + 2;
+    this.onGreet();
+  }
+
+  /** Reaches out a hand now: to the thing they are at, or towards what they speak of. */
+  act(): void {
+    this.gestureQueue = "interact";
+  }
+
   /** Lets go of a colleague's meeting or an errand: back to the routine. */
   release(): void {
     if (this.plan.kind === "meet" || this.plan.kind === "assist" || this.plan.kind === "present") this.finish();
@@ -437,20 +505,27 @@ export class StaffBrain {
     }
     this.talked = talking;
     // A visitor come for what somebody's place stands beside wants the thing, not them: they make way.
-    const making = visitor !== null && !talking && this.plan.kind === "spot" && this.phase !== "going" && this.inTheWay(this.plan.spot, visitor, true);
+    const making = visitor !== null && !talking && !this.asked && this.plan.kind === "spot" && this.phase !== "going" && this.inTheWay(this.plan.spot, visitor, true);
     // On the way out of the visitor's way, or on the way to them, the walk is finished first.
-    const errand = this.phase === "going" && (this.plan.kind === "aside" || this.plan.kind === "assist" || this.plan.kind === "present");
+    const errand = this.phase === "going" && (this.asked || this.plan.kind === "aside" || this.plan.kind === "assist" || this.plan.kind === "present");
     // A visitor who stops by somebody, or comes very near, is attended to; one walking past is not.
-    if (!visitor || senses.busy || making || errand) this.attending = false;
-    else if (this.attending) this.attending = distance < MINDING.release;
-    else this.attending = distance < MINDING.close || (distance < MINDING.attend && this.stillFor > PACE.stopped);
+    // Nor does somebody on their way through a narrow place stop in it to look at whoever wants through: they are spoken to by the key.
+    const passing = this.phase === "going" && this.plan.kind === "spot" && this.setup.refuges !== undefined;
+    if (!visitor || senses.busy || making || errand || passing) this.attending = false;
+    else {
+      const seated = this.swivel !== null;
+      if (this.attending) this.attending = distance < (seated ? MINDING.releaseSeated : MINDING.release);
+      else this.attending = distance < MINDING.close || (distance < (seated ? MINDING.attendSeated : MINDING.attend) && this.stillFor > PACE.stopped);
+    }
     // The hello: the director's, a step out of the lifts; anybody's, to a visitor who stops by them.
     if (visitor && !this.greetedVisitor && !senses.busy && !talking) {
-      const due = this.receiving ? distance < 4.6 && this.facingVisitor(visitor) : this.attending;
+      const hails = this.plan.kind === "spot" && this.phase === "doing" ? (this.plan.spot.hails ?? 0) : 0;
+      const due = this.receiving ? distance < 4.6 && this.facingVisitor(visitor) : this.attending || (distance < hails && this.clock > 1.2);
       if (due) {
         this.greetedVisitor = true;
         this.gestureQueue = "greet";
         this.greetingUntil = this.clock + 2;
+        this.turnedUntil = this.clock + 5.5;
         this.glanceUntil = this.clock + 3;
         this.nextGlance = this.glanceUntil + this.between([6, 11]);
         this.onGreet();
@@ -463,8 +538,23 @@ export class StaffBrain {
       return;
     }
 
+    // Asked to turn to something: whatever they are at waits, where they stand or sit.
+    if (this.heeding) {
+      const { point, until } = this.heeding;
+      const on = point ?? (visitor ? this.eyesOf(visitor) : null);
+      if (this.clock >= until || !on) this.heeding = null;
+      else if (this.sitting === 0 || this.swivel) {
+        this.pace = 0;
+        const from = this.swivel ?? this.where;
+        this.turn(dt, Math.atan2(on.x - from.x, on.z - from.z));
+        this.gaze = on;
+        this.current = "presenting";
+        return;
+      }
+    }
+
     // 2a. A place in a picture the visitor is looking at from across the floor is left, and not gone to.
-    if (this.clearOf && this.plan.kind === "spot" && this.clock >= this.clearCheck && this.clearOf(this.plan.spot.x, this.plan.spot.z)) {
+    if (this.clearOf && !this.asked && this.plan.kind === "spot" && this.clock >= this.clearCheck && this.clearOf(this.plan.spot.x, this.plan.spot.z)) {
       if (this.sitting > 0) {
         this.rise(dt);
         this.current = "working";
@@ -504,7 +594,9 @@ export class StaffBrain {
     this.pace = 0;
     const toward = Math.atan2(visitor.x - this.x, visitor.z - this.z);
     // Asked to talk, somebody seated gets up; somebody only looked at turns their head from the seat.
-    if (talking && this.sitting > 0) this.rise(dt);
+    // In a chair that turns, they turn to the visitor either way, and stay in it.
+    if (this.swivel && this.sitting === 1) this.turn(dt, toward);
+    else if (talking && this.sitting > 0) this.rise(dt);
     else if (this.sitting === 0) this.turn(dt, talking ? toward : this.facing + shortestAngle(this.facing, toward) * (this.attendingFully ? 1 : SHOULDERS));
     if (talking && this.clock >= this.nextGesture) {
       this.gestureQueue = "interact";
@@ -620,7 +712,7 @@ export class StaffBrain {
       const near = Math.hypot(guest.x - this.x, guest.z - this.z) < 2.6;
       if (near) {
         this.current = "talking";
-        if (this.sitting === 0) this.turn(dt, Math.atan2(guest.x - this.x, guest.z - this.z));
+        if (this.sitting === 0 || this.swivel) this.turn(dt, Math.atan2(guest.x - this.x, guest.z - this.z));
         this.gaze = guest.headGaze();
         if (this.clock >= this.nextGesture) {
           this.gestureQueue = "interact";
@@ -629,14 +721,22 @@ export class StaffBrain {
         return;
       }
     }
-    this.turn(dt, headingTo(spot, spot.faces));
+    // Somebody just said hello to from here is looked at for a moment: from a chair that turns, all of
+    // them turned; on their feet, the shoulders round as far as lets the head do the rest.
+    const greeted = (this.swivel || spot.hails) && this.seen && this.clock < this.turnedUntil ? this.seen : null;
+    const work = this.swivel ? this.seatedFacing(spot) : headingTo(spot, spot.faces);
+    if (greeted) {
+      const toward = Math.atan2(greeted.x - this.x, greeted.z - this.z);
+      this.turn(dt, this.swivel ? toward : work + shortestAngle(work, toward) * 0.62);
+    } else this.turn(dt, work);
     // A colleague on their way over is waited for: the time here runs on once they have come and gone.
     if (!guest) this.left -= dt;
     if (spot.gestures && this.clock >= this.nextGesture) {
       this.gestureQueue = "interact";
       this.nextGesture = this.clock + this.between(spot.gestures);
     }
-    this.gaze = this.glancing(spot.looks);
+    // Where the work is in two places (a monitor and the screen it is shown on), the eyes go from one to the other.
+    this.gaze = greeted ? this.eyesOf(greeted) : this.glancing(spot.also && this.clock % 9 > 5.6 ? spot.also : spot.looks);
     if (this.left <= 0) {
       // The next place is chosen before getting up: with nowhere to go, they carry on here.
       this.upcoming = this.choose();
@@ -745,6 +845,7 @@ export class StaffBrain {
 
   /** Sets out on a plan: a route to it, from wherever they are. @returns false when there is no way */
   private start(plan: Plan, seconds = 0, around: readonly PlanPoint[] = []): boolean {
+    this.asked = false;
     const target = plan.kind === "spot" ? approachOf(plan.spot) : plan.kind === "pause" ? null : plan.at;
     let route: PlanPoint[] = [];
     if (target) {
@@ -819,6 +920,22 @@ export class StaffBrain {
     this.start({ kind: "pause" }, this.between([2, 4]));
   }
 
+  /** Out of a narrow place the visitor wants through: to the nearest refuge that is not past them. @returns false on a floor without any */
+  private hurrying = false;
+  private giveWay(visitor: PlanPoint): boolean {
+    const here = { x: this.x, z: this.z };
+    const now = Math.hypot(visitor.x - here.x, visitor.z - here.z);
+    const open = (this.setup.refuges ?? [])
+      .filter((at) => Math.hypot(at.x - here.x, at.z - here.z) > 0.3 && Math.hypot(at.x - visitor.x, at.z - visitor.z) > 1.3)
+      .filter((at) => {
+        const way = this.setup.navigation.route(here, at);
+        return way !== null && routeDistance([here, ...way], visitor) > now - 0.12;
+      })
+      .sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z));
+    this.hurrying = open.some((at) => this.start({ kind: "aside", at, from: [] }, 6));
+    return this.hurrying;
+  }
+
   private homeIfFree(): StaffSpot | null {
     const home = this.setup.home;
     return this.usable(home) ? home : this.choose();
@@ -890,12 +1007,14 @@ export class StaffBrain {
       this.pace = 0;
       this.waited += dt;
       this.gaze = { x: blocker.x, y: 1.5, z: blocker.z };
+      // In a doorway with the visitor it is not for them to wait: they get out of it, and go on after.
+      if (blocker === this.seen && this.waited > PACE.standoff && plan.kind !== "aside" && this.giveWay(blocker)) return false;
       if (this.waited > PACE.patience) this.finish();
       return false;
     }
     this.waited = 0;
     this.gaze = null;
-    if (this.step(dt, target, PACE.walk)) this.route.shift();
+    if (this.step(dt, target, this.asked || (this.hurrying && this.plan.kind === "aside") ? PACE.brisk : PACE.walk)) this.route.shift();
     return this.route.length === 0;
   }
 
@@ -910,7 +1029,7 @@ export class StaffBrain {
       return far < front && (dx * ahead.x + dz * ahead.z) / Math.max(far, 1e-6) > 0.45;
     };
     // Going out of their way, or to them, only a visitor right in front stops the walk.
-    const errand = this.plan.kind === "aside" || this.plan.kind === "assist" || this.plan.kind === "present";
+    const errand = this.asked || this.plan.kind === "aside" || this.plan.kind === "assist" || this.plan.kind === "present";
     if (this.seen && check(this.seen, errand ? 0.9 : MINDING.yieldAhead, errand ? 0.6 : MINDING.yieldAround)) return this.seen;
     // A specialist makes way for the director; the director waits only for somebody right in front.
     // On an errand, so does the specialist: a colleague standing at the railing a step off the
@@ -964,8 +1083,27 @@ export class StaffBrain {
   /** Turns the body towards a heading, one frame. @returns true when squared up to it */
   private turn(dt: number, heading: number): boolean {
     const off = shortestAngle(this.facing, heading);
-    this.facing += off * (1 - Math.exp(-PACE.turn * dt));
+    // A chair is turned by whoever is in it, slower than a body on its feet.
+    this.facing += off * (1 - Math.exp(-(this.swivel ? PACE.swivel : PACE.turn) * dt));
+    const chair = this.swivel;
+    if (chair) {
+      const spot = this.plan.kind === "spot" ? this.plan.spot : null;
+      const back = Math.hypot((spot?.x ?? this.x) - chair.x, (spot?.z ?? this.z) - chair.z);
+      this.x = chair.x + Math.sin(this.facing) * back;
+      this.z = chair.z + Math.cos(this.facing) * back;
+    }
     return Math.abs(shortestAngle(this.facing, heading)) < PACE.square;
+  }
+
+  /** The chair they are down in, if it is one that turns. */
+  private get swivel(): PlanPoint | null {
+    return this.sitting === 1 && this.plan.kind === "spot" && this.phase === "doing" ? (this.plan.spot.swivel ?? null) : null;
+  }
+
+  /** Which way they face at work in a chair that turns: from the chair, not from where the turn has taken their feet. */
+  private seatedFacing(spot: StaffSpot): number {
+    const from = spot.swivel ?? spot;
+    return Math.atan2(spot.faces.x - from.x, spot.faces.z - from.z);
   }
 
   /** A time between two (seconds), drawn. */

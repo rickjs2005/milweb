@@ -1,16 +1,18 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackSide, Color, LinearSRGBColorSpace, ShaderMaterial, Vector3, type Mesh } from "three";
 import { CITY_HAZE } from "@/game/world/city/district";
+import { createMoonMap } from "@/game/world/night/moonFace";
+import { nightUniforms, SKY } from "@/game/world/night/night";
+import { SKY_FRAGMENT, SKY_VERTEX } from "@/game/world/night/sky";
 
 /**
- * Scene-linear radiances. The night is near-black, never blue, and everywhere darker than
- * concrete lit by the sky alone — so the building stands out of it as the lighter mass.
+ * What the fog dissolves the plaza into, scene-linear. It is not the sky's own colour down there
+ * (see night.ts): it is tuned with the stone, and every surface of the building is graded with it.
  */
-const ZENITH: [number, number, number] = [0.0012, 0.0013, 0.0017];
-const HORIZON: [number, number, number] = [0.0058, 0.0058, 0.0066];
+const FOG: [number, number, number] = [0.0058, 0.0058, 0.0066];
 /** Faint haze low behind the building: a hint of city beyond the plaza. */
 const GLOW: [number, number, number] = [0.006, 0.005, 0.004];
 
@@ -19,54 +21,24 @@ export const SKY_RADIUS = 420;
 /** Above every other render order in the scene (the highest is 21, the aquarium's glass). */
 const SKY_LAST = 1000;
 
-const color = (rgb: [number, number, number]) => new Color().setRGB(...rgb, LinearSRGBColorSpace);
+const color = (rgb: readonly [number, number, number]) => new Color().setRGB(...rgb, LinearSRGBColorSpace);
 
-const VERTEX = /* glsl */ `
-varying vec3 vDirection;
-void main() {
-	vDirection = position;
-	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-	// On the far plane, behind everything: drawn after the opaque scene, it is only worked out
-	// where nothing stands in front of it (the depth test throws the rest away before shading).
-	gl_Position.z = gl_Position.w;
-}
-`;
-
-const FRAGMENT = /* glsl */ `
-#include <common>
-#include <dithering_pars_fragment>
-uniform vec3 uZenith;
-uniform vec3 uHorizon;
-uniform vec3 uGlow;
-uniform vec3 uGlowDirection;
-uniform vec3 uCity;
-varying vec3 vDirection;
-void main() {
-	vec3 direction = normalize( vDirection );
-	float height = clamp( direction.y, 0.0, 1.0 );
-	vec3 sky = mix( uHorizon, uZenith, pow( height, 0.42 ) );
-	float towards = clamp( dot( normalize( vec3( direction.x, 0.0, direction.z ) + 1e-5 ), uGlowDirection ) * 0.5 + 0.5, 0.0, 1.0 );
-	sky += uGlow * pow( 1.0 - height, 6.0 ) * towards * towards;
-	// The city's own light in the air, low all the way round: where the district ends, it is this.
-	sky = mix( sky, uCity, pow( 1.0 - height, 10.0 ) );
-	gl_FragColor = vec4( sky, 1.0 );
-	#include <tonemapping_fragment>
-	#include <colorspace_fragment>
-	#include <dithering_fragment>
-}
-`;
-
-/** Sky dome and fog. The fog is the horizon's colour, so the ground dissolves into the sky. */
+/** Sky dome and fog. The Moon, the clouds and the falling stars are the dome's own (night/sky.ts). */
 export function Atmosphere() {
+  const [moon] = useState(createMoonMap);
+  useEffect(() => () => moon.dispose(), [moon]);
   const material = useMemo(
     () =>
       new ShaderMaterial({
         name: "sky",
-        vertexShader: VERTEX,
-        fragmentShader: FRAGMENT,
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
         uniforms: {
-          uZenith: { value: color(ZENITH) },
-          uHorizon: { value: color(HORIZON) },
+          ...nightUniforms,
+          tMoon: { value: moon },
+          uZenith: { value: color(SKY.zenith) },
+          uMiddle: { value: color(SKY.middle) },
+          uHorizon: { value: color(SKY.horizon) },
           uGlow: { value: color(GLOW) },
           uGlowDirection: { value: new Vector3(0, 0, -1) },
           uCity: { value: color([...CITY_HAZE]) },
@@ -77,9 +49,9 @@ export function Atmosphere() {
         // A dark gradient this large bands on an 8-bit display without it.
         dithering: true,
       }),
-    [],
+    [moon],
   );
-  const fogColor = useMemo(() => color(HORIZON), []);
+  const fogColor = useMemo(() => color(FOG), []);
   const dome = useRef<Mesh>(null);
 
   // The sky goes with the camera: on a floor, sixty metres up and more, it would otherwise be

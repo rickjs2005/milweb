@@ -1,9 +1,10 @@
 "use client";
 
+import { FILM_SECTIONS, worksOf } from "@/data/portfolio";
 import { TECH } from "@/data/tech";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
+import type { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
 import { CAST_MODELS, characterById, GUIDES, isGuideFloor, SPECIALISTS } from "@/data/characters";
 import { AssetLoadError, createByteProgress } from "@/game/assets/download";
 import { audio } from "@/game/audio/AudioEngine";
@@ -28,20 +29,26 @@ import { ExteriorRuntime } from "./exterior/runtime";
 import { Facade } from "./facade/Facade";
 import { FloorManager } from "./floors/FloorManager";
 import type { FloorWords } from "./floors/FloorRuntime";
+import { useCrew } from "@/store/crew";
 import { useInteraction } from "@/store/interaction";
 import { LiftDoors } from "./lifts/LiftDoors";
+import { NightWatch } from "./night/NightWatch";
 import { LiftSigns, type LiftStop } from "./lifts/LiftSigns";
 import { Greeter } from "./lobby/Greeter";
 import { createMemorial, disposeMemorial } from "./lobby/Memorial";
-import { createSentences, disposeSentences } from "./lobby/sentences";
-import { CATEGORY_WALL, FLOORS, type CategoryId, type FloorId } from "./places";
+import { Fittings, type FittingWords } from "./lobby/fittings";
+import { FloorWay } from "./lobby/floorWay";
+import { LOBBY_LAYER } from "./lobby/layer";
+import { LabWave } from "./lobby/labWave";
+import { Miniature } from "./lobby/Miniature";
+import { FLOORS, type CategoryId, type FloorId } from "./places";
 import { PlaceStage } from "./PlaceStage";
-import { fontsReady, siteFonts } from "./text";
+import { fontsReady, siteFonts, type Fonts } from "./text";
 import { WorldDirector } from "./WorldDirector";
 
-/** A word for each category of film, in the Central Audiovisual's order. */
+/** A word for each category of film, in the archive's order. */
 const mapCategories = (word: (id: CategoryId) => string): Record<CategoryId, string> =>
-  Object.fromEntries(CATEGORY_WALL.categories.map((id) => [id, word(id)])) as Record<CategoryId, string>;
+  Object.fromEntries(FILM_SECTIONS.map((id) => [id, word(id)])) as Record<CategoryId, string>;
 
 // The physics engine and everything that needs it: fetched alongside the assets, mounted
 // once they are in.
@@ -58,8 +65,12 @@ interface Stage {
   floors: FloorManager;
   greeter: Greeter;
   memorial: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  /** The three other sentences on the lobby's walls. */
-  sentences: Group;
+  /** The lobby's miniature of the building; null when it could not be made: its pedestal, its strip and its directory are there without it. */
+  miniature: Miniature | null;
+  fittings: Fittings;
+  way: FloorWay;
+  /** The wave of points over the miniature when the Lab is decided on; null without a miniature. */
+  wave: LabWave | null;
 }
 
 interface WorldRootProps {
@@ -70,7 +81,7 @@ interface WorldRootProps {
 
 /** What each floor's walls say, from the dictionary of a language. */
 function floorWords(locale: Locale): Record<FloorId, FloorWords> {
-  const { floors, lift, walls, office, contact, technologies, film, lab, stations, studio, guides, showcase, genesis } = DICTIONARIES[locale];
+  const { floors, lift, walls, office, technologies, lab, stations, studio, guides, showcase, genesis, atelier, stage } = DICTIONARIES[locale];
   const core = technologies.total(TECH.pieces.length, TECH.techs.length);
   return Object.fromEntries(
     FLOORS.map((floor) => {
@@ -79,7 +90,6 @@ function floorWords(locale: Locale): Record<FloorId, FloorWords> {
         level: lift.level(String(floor.level).padStart(2, "0")),
         ...walls,
         ...office,
-        delivers: contact.delivers,
         guide: isGuideFloor(floor.id)
           ? {
               kind: guides.kind,
@@ -90,26 +100,13 @@ function floorWords(locale: Locale): Record<FloorId, FloorWords> {
         showcase,
         lab,
         genesis: { number: genesis.number, name: genesis.name, status: genesis.status, sign: genesis.sign, caution: genesis.caution, granted: genesis.granted, plan: genesis.plan },
+        atelier: { inscription: atelier.inscription, open: atelier.book.open, benches: atelier.benches, every: atelier.every(String(worksOf("sketches").length)) },
         stations,
+        show: { archive: stage.archive, works: stage.works, hint: stage.hint, collections: stage.collections, natures: stage.natures, devices: stage.devices, bench: stage.bench.title, first: stage.duet.first },
         studio: {
-          suite: studio.suite,
-          panels: {
-            names: mapCategories((id) => studio.categories[id].name),
-            lines: mapCategories((id) => studio.categories[id].line),
-            count: studio.count,
-          },
+          monitor: studio.monitor,
+          archive: { ...studio.archive, names: mapCategories((id) => studio.categories[id].name), count: studio.count },
           skill: { flow: studio.flow, tools: studio.tools },
-        },
-        film: {
-          onNow: film.onNow,
-          frame: film.frame,
-          count: film.count,
-          silent: film.silent,
-          sections: film.sections,
-          skill: film.skill,
-          room: film.room,
-          timeline: film.timeline,
-          cuts: film.cuts,
         },
       };
       return [floor.id, words];
@@ -126,6 +123,22 @@ function liftStops(locale: Locale): LiftStop[] {
   ];
 }
 
+/** The lobby's miniature is there to be recognised, and nothing waits for it: a device that cannot make it opens the building without. */
+function makeMiniature(fonts: Fonts, plain: boolean): Miniature | null {
+  try {
+    return new Miniature(fonts, plain);
+  } catch (error) {
+    console.warn("[hq] the lobby's miniature could not be made:", error);
+    return null;
+  }
+}
+
+/** What the lobby's fittings say, from the dictionary of a language. */
+function fittingWords(locale: Locale): FittingWords {
+  const { signs, directory } = DICTIONARIES[locale].lobby;
+  return { lifts: signs.lifts, idle: signs.idle, floors: signs.floors(FLOORS.length), preview: directory.preview, destination: directory.destination, choose: signs.choose, cabins: signs.cabins };
+}
+
 /** Everything inside the canvas: loads the building and the character, then stages them. */
 function WorldScene({ profile, locale }: WorldRootProps) {
   const [stage, setStage] = useState<Stage | null>(null);
@@ -136,6 +149,13 @@ function WorldScene({ profile, locale }: WorldRootProps) {
   const probeSize = profile.probe.size;
   // Decided once per mount: a later quality change keeps the atlas that is already loaded.
   const [lightmapSize] = useState<LightmapSize>(() => lightmapFor(profile.tier));
+  // So is how much of the lobby's miniature is drawn: on a small device, without its thin things.
+  const [plain] = useState(() => profile.tier === "low");
+  const lens = useThree((state) => state.camera);
+  useEffect(() => {
+    lens.layers.enable(LOBBY_LAYER);
+    return () => lens.layers.disable(LOBBY_LAYER);
+  }, [lens]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -188,12 +208,23 @@ function WorldScene({ profile, locale }: WorldRootProps) {
             routeFilm: (video) => audio.routeFilm(video),
             // The programme goes on: the film that ends hands the screen to the next.
             onFilmEnd: () => useInteraction.getState().nextFilm(1),
+            // Held at its start, and said so in its bar: nothing pretends to be playing.
+            onFilmRefused: () => {
+              useCrew.getState().setBlocked(true);
+              useInteraction.getState().setPaused(true);
+            },
             mirror,
           }),
           greeter: new Greeter(models),
-          memorial: createMemorial(DICTIONARIES[locale].memorial, fonts),
-          sentences: createSentences(DICTIONARIES[locale].sentences, fonts),
+          memorial: createMemorial(DICTIONARIES[locale].lobby.signs, fonts),
+          miniature: makeMiniature(fonts, plain),
+          wave: null,
+          fittings: new Fittings(fittingWords(locale), Object.fromEntries(liftStops(locale).slice(1).map((stop, index) => [FLOORS[index]!.id, stop])), fonts),
+          way: new FloorWay(),
         };
+        if (built.miniature) built.wave = new LabWave(plain);
+        // The lobby's small things are not drawn again in the plaza's mirror: nobody sees them there.
+        for (const root of [built.greeter.root, built.memorial, built.miniature?.root, built.fittings.root, built.way.root, built.wave?.root]) root?.traverse((object) => object.layers.set(LOBBY_LAYER));
         setStage(built);
       })
       .catch((error: unknown) => {
@@ -215,7 +246,10 @@ function WorldScene({ profile, locale }: WorldRootProps) {
       built?.lifts.dispose();
       built?.signs.dispose();
       if (built) disposeMemorial(built.memorial);
-      if (built) disposeSentences(built.sentences);
+      built?.miniature?.dispose();
+      built?.fittings.dispose();
+      built?.way.dispose();
+      built?.wave?.dispose();
       built?.exterior.dispose();
       built?.mirror.dispose();
       exteriorAssets?.dispose();
@@ -223,7 +257,7 @@ function WorldScene({ profile, locale }: WorldRootProps) {
     };
     // The probe size is read once, like the lightmap's: a floor already in memory keeps its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lightmapSize, locale]);
+  }, [lightmapSize, locale, plain]);
 
   // The floors that shine draw their mirror image at the quality's scale, after the camera has
   // moved for the frame (this runs at the default priority; the camera's is before it).
@@ -256,6 +290,7 @@ function WorldScene({ profile, locale }: WorldRootProps) {
       <group ref={attachSky}>
         <Atmosphere />
         <City />
+        <NightWatch tier={profile.tier} />
       </group>
       {/* What is only on the ground. On a floor none of it can be seen, so none of it is drawn. */}
       <group ref={attachGround}>
@@ -263,7 +298,10 @@ function WorldScene({ profile, locale }: WorldRootProps) {
         {stage && <ExteriorEnvironment runtime={stage.exterior} profile={profile} onReady={pictureReady} />}
         {stage && <primitive object={stage.greeter.root} />}
         {stage && <primitive object={stage.memorial} />}
-        {stage && <primitive object={stage.sentences} />}
+        {stage?.miniature && <primitive object={stage.miniature.root} />}
+        {stage && <primitive object={stage.fittings.root} />}
+        {stage && <primitive object={stage.way.root} />}
+        {stage?.wave && <primitive object={stage.wave.root} />}
       </group>
       <CharacterLights />
       <CameraRig />

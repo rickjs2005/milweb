@@ -8,6 +8,8 @@ import { coverFor, holeCover } from "@/game/world/floors/lab/holeView";
 import { FORMING } from "@/game/world/floors/lab/plan";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
+import { useNeural } from "@/store/neural";
+import { FormLine, useFormKeys } from "./NeuralPanel";
 import { PanelShell } from "./PanelShell";
 
 /** The file the exercise is, and the experiment of the gallery that is a black hole too: the same in every language, as the code is. */
@@ -37,6 +39,10 @@ const serverStatus = (): PythonStatus => "idle";
  * the same; what Python returns is what is written here and what the scene is given. Nothing
  * typed is ever run, and nothing is sent to a server.
  *
+ * It is come to from the core over the pit (NeuralPanel.tsx), whose cloud is what falls into the hole
+ * when Python answers — and only then —, or straight, from the gallery or by whoever of the floor is
+ * asked. From the result one goes back to the core, which comes out of the hole as what it was.
+ *
  * Enter and the button are the same form. Enter held down is one Enter. Enter before Python has
  * loaded waits for it, one request at a time. Leaving drops whatever was waiting: an answer that
  * comes after is nobody's (the store refuses it too).
@@ -49,6 +55,11 @@ export function HolePanel() {
   const requestVisit = useInteraction((state) => state.requestVisit);
   const hole = useInteraction((state) => state.hole);
   const status = useSyncExternalStore(python.subscribe, () => python.status, serverStatus);
+  // Gone to from the Neural Core, it is one of the core's six forms: its line of forms is under it, and closing it goes back there.
+  const behind = useNeural((state) => state.behind);
+  const fromHole = useNeural((state) => state.fromHole);
+  const toCore = () => fromHole();
+  useFormKeys(behind);
 
   // A field that takes the keyboard by itself is right with a mouse; with a finger it would open the keyboard unasked.
   const [fine] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches);
@@ -109,7 +120,9 @@ export function HolePanel() {
       setLift(raised);
       // It stands on the keyboard: what is covered is the two of them. A line more or less of text
       // does not aim the camera again (holeView.ts): it is the same from one hole to the next.
-      holeCover.foot = coverFor(holeCover.foot, window.innerWidth < NARROW ? Math.min(1, (raised + box.getBoundingClientRect().height) / tall) : 0);
+      const high = box.getBoundingClientRect().height;
+      box.style.setProperty("--hole-tall", `${Math.round(high)}px`);
+      holeCover.foot = coverFor(holeCover.foot, window.innerWidth < NARROW ? Math.min(1, (raised + high) / tall) : 0);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -254,8 +267,13 @@ export function HolePanel() {
   );
 
   return (
-    <PanelShell label={words.label} title={words.title} testId="hole-panel" layout="corner" scene plain bare raise={lift}>
-      <div ref={body} className="hole-panel text-paper" data-view={showing} data-python={status} data-waiting={waiting ? "1" : "0"} data-testid="hole-body">
+    <PanelShell label={words.label} title={words.title} testId="hole-panel" layout="corner" scene plain bare raise={lift} {...(behind ? { onClose: toCore, onEscape: () => (toCore(), true) } : {})}>
+      {behind && lift === 0 && (
+        <div className="hole-forms">
+          <FormLine />
+        </div>
+      )}
+      <div ref={body} className="hole-panel text-paper" data-view={showing} data-python={status} data-waiting={waiting ? "1" : "0"} data-behind={behind} data-testid="hole-body">
         <p ref={head} className="hole-file outline-none" tabIndex={-1} title={words.engine} data-testid="hole-file" {...(fine ? {} : { "data-autofocus": true })}>
           <svg aria-hidden="true" viewBox="0 0 16 20" width="13" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0 text-signal">
             <path d="M1 1h9l5 5v13H1z M10 1v5h5 M4.5 11h7 M4.5 14.5h7" />
@@ -273,8 +291,8 @@ export function HolePanel() {
               <button ref={again} type="button" className="hole-run" onClick={retry} data-testid="hole-retry" {...(fine ? { "data-autofocus": true } : {})}>
                 {words.retry}
               </button>
-              <button type="button" className="hole-key" onClick={close} data-testid="hole-back">
-                {words.back}
+              <button type="button" className="hole-key" onClick={behind ? toCore : close} data-testid="hole-back">
+                {behind ? words.toCore : words.back}
               </button>
             </div>
             <button type="button" className="hq-link mt-3 block min-h-11 text-left font-sans text-xs underline underline-offset-4" onClick={toGallery} data-testid="hole-gallery">
@@ -369,8 +387,8 @@ export function HolePanel() {
               <button ref={change} type="button" className="hole-run" onClick={edit} data-testid="hole-change">
                 {words.change}
               </button>
-              <button type="button" className="hole-key" onClick={close} data-testid="hole-back">
-                {words.back}
+              <button type="button" className="hole-key" onClick={toCore} data-testid="hole-back">
+                {words.toCore}
               </button>
             </div>
           </>

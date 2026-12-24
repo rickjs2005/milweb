@@ -1,3 +1,4 @@
+import type { BenchId } from "@/data/atelier";
 import {
   Color,
   Group,
@@ -7,6 +8,7 @@ import {
   Vector2,
   type Vector3,
   type Camera,
+  type InstancedMesh,
   type Material,
   type Object3D,
   type Scene,
@@ -14,9 +16,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { COMMITS, STACK } from "@/data/office";
-import { CATEGORIES } from "@/data/categories";
-import { clipBySlug, CLIPS, FILMS, FOYER, isGallery, OFFICE, worksOf, type Clip, type FilmSection, type Work } from "@/data/portfolio";
-import { sealsOf } from "@/data/seals";
+import { CLIPS, isGallery, worksOf, type Work } from "@/data/portfolio";
 import { SITE } from "@/data/site";
 import type { CharacterModel } from "@/game/characters/assets";
 import type { ExteriorAssets } from "@/game/world/exterior/assets";
@@ -64,22 +64,29 @@ import {
 } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadPicture } from "./assets";
-import { approach, BigScreen, CINEMA, FilmBoards, filmClock, PosterReel, runtime, ScreenSpill, type FilmRoute } from "./Cinema";
+import { approach, BigScreen, CINEMA, ScreenSpill, type FilmRoute } from "./Cinema";
 import manifest from "./manifest.json";
 import { ScreenShow } from "./ScreenShow";
 import { SketchMarks } from "./SketchMarks";
-import { CategoryPanels, EditBay, skillBoard, type CategoryWords, type SkillWords } from "./MediaStudio";
-import { MediaWall } from "./MediaWall";
-import { FeaturedStation } from "./Featured";
+import { NO_SCENE, Studio, type SceneAsk, type StudioWords } from "./studio/Studio";
+import type { Shot } from "@/store/crew";
+import { walkLink } from "./studio/link";
+import { Exhibition, type ExhibitionAsk, type ExhibitionWords } from "./projects/Exhibition";
 import { applyMood, GalleryStations, MOODS, paleWalls } from "./Gallery";
 import { Stations, type StationWords } from "./Research";
 import { coreFocus, nearness, TechCore } from "./TechCore";
 import type { HoleState } from "./lab/Hole";
 import { keepOnlyTheLifts, LabCavern } from "./lab/LabCavern";
+import { Atelier } from "./atelier/Atelier";
+import { loadMacawModel } from "./atelier/SculptedMacaw";
 import { GENESIS, HOLE_CHANNEL, madeAtPit } from "./lab/plan";
 import type { DoorEvent } from "./lab/genesisDoor";
 import type { GenesisWords } from "./lab/Genesis";
 import { FIGURE_URL, parseFigure, type FigureData } from "./lab/genesisFigure";
+import { loadBrain, type BrainData } from "./lab/neural/brainFile";
+import { foldedBrain } from "./lab/neural/foldedBrain";
+import type { CoreAsk } from "./lab/neural/NeuralCore";
+import { POINTS } from "./lab/neural/plan";
 import { HQ } from "@/game/world/layout";
 import { BenchScreens, RackLights } from "./Workshop";
 import { TECH, techGraph, type TechGraph } from "@/data/tech";
@@ -92,22 +99,16 @@ export interface FloorWords {
   readonly level: string;
   /** Under a study nobody ordered: says so. */
   readonly concept: string;
-  /** Over the plate of the Projects floor's featured project. */
-  readonly featured: string;
   /** The plates over the people of a guide floor: what they are (agents of AI), and each one's post; null elsewhere. */
   readonly guide: { readonly kind: string; readonly roles: Readonly<Partial<Record<StaffId, string>>> } | null;
   /** Under work that was ordered and delivered. */
   readonly client: string;
-  /** On the big screen while nothing plays. */
-  readonly idle: string;
   /** Rick's sentence, on the steel of the office's alcove. */
   readonly statement: string;
   /** What is written on the office's wall of commits. */
   readonly commits: CommitWords;
   /** The name over each bay of the gallery of projects. */
   readonly bays: Readonly<Record<BayId, string>>;
-  /** Over what is delivered, on the wall of the bay where a quote is asked for. */
-  readonly delivers: string;
   /** What a sheet of the sketch room is called: "Sketch", before its number. */
   readonly sketch: string;
   /** What a piece of the Lab is called: "Experiment", before its number. */
@@ -120,22 +121,14 @@ export interface FloorWords {
   readonly lab: { readonly core: string };
   /** What Project Genesis's plate and the sign over its door say (dictionary: `genesis`). */
   readonly genesis: GenesisWords;
+  /** What the sketch room as an atelier writes in itself (dictionary: `atelier`). */
+  readonly atelier: { readonly inscription: string; readonly open: string; readonly benches: Readonly<Record<BenchId, string>>; readonly every: string };
   /** The stations' names and what each does (the Lab's, the Media Studio's; dictionary: `stations`). */
   readonly stations: Readonly<Record<StationId, StationWords>>;
-  /** The Media Studio: its main station's name, the channels' cards, the skill's board (dictionary: `studio`). */
-  readonly studio: { readonly suite: string; readonly panels: CategoryWords; readonly skill: SkillWords };
-  /** The boards of the media floor's cinema (dictionary: `film`). */
-  readonly film: {
-    readonly onNow: string;
-    readonly frame: string;
-    readonly count: (films: number) => string;
-    readonly silent: string;
-    readonly sections: Readonly<Record<FilmSection, string>>;
-    readonly skill: string;
-    readonly room: { readonly title: string; readonly highlight: string; readonly sub: string };
-    readonly timeline: string;
-    readonly cuts: (count: number) => string;
-  };
+  /** The media floor's studio: its monitor, its archive, the skill's board (dictionary: `studio`). */
+  readonly studio: StudioWords;
+  /** The exhibition of the Projects floor: its plate, its archive's board, its bench (dictionary: `stage`). */
+  readonly show: ExhibitionWords;
 }
 
 export type { FilmRoute } from "./Cinema";
@@ -152,14 +145,36 @@ async function loadFigure(): Promise<FigureData | null> {
   }
 }
 
+/** The Neural Core's brain, sampled from a real one; if its file could not be had, one drawn from numbers: the core is there either way, and the projects and the exercise with it. */
+async function brainOf(tier: QualityTier): Promise<BrainData> {
+  try {
+    return await loadBrain(POINTS[tier]);
+  } catch (error) {
+    console.warn("[hq] the core's brain could not be had, and one is drawn in its place:", error);
+    return foldedBrain(POINTS[tier]);
+  }
+}
+
+/** What the visitor does on the media floor: the film the strip carries, whether they go through it, which way they look seated at the desk, and what the conversation asks of the room. */
+export interface StudioAsk {
+  readonly slug: string;
+  readonly exploring: boolean;
+  readonly seat: number | null;
+  readonly scene: SceneAsk;
+}
+
 export interface FloorOptions {
   readonly locale: Locale;
   readonly words: FloorWords;
   readonly fonts: Fonts;
+  /** The quality the visitor's machine runs at, for what is fetched more or less of by it (the Neural Core's points). */
+  readonly tier?: QualityTier;
   /** Where a film's sound goes. Left out, the film plays through the page as any video does. */
   readonly routeFilm?: FilmRoute;
   /** A film on the big screen has played to its end: whoever keeps the programme puts the next on. */
   readonly onFilmEnd?: () => void;
+  /** The browser would not play a film at all, with its sound or without. */
+  readonly onFilmRefused?: () => void;
 }
 
 /** How far a screen stands off its panel, so the two never fight for the same depth. */
@@ -251,23 +266,6 @@ function captionTexture(strip: { width: number; height: number }, number: string
     // A long name under a narrow (upright) screen comes down further rather than run off the strip.
     fit(ctx, title, width - indent - tagWidth - (tag ? px(56) : 0), px(96), px(30), (size) => heading(size, fonts));
     ctx.fillText(title, indent, baseline + px(4));
-  });
-}
-
-/**
- * A line over an upright poster, on the panel's upper margin: what its narrow caption has no room
- * for beside the name (a fan's concept says so). Set as the caption's tag is, in the signal colour.
- */
-function noteTexture(strip: { width: number; height: number }, note: string, fonts: Fonts) {
-  const width = Math.round(strip.width * CAPTION_PIXELS);
-  const height = Math.round(strip.height * CAPTION_PIXELS);
-  const k = strip.height / 0.36;
-  const px = (size: number) => Math.round(size * k);
-  return paintedTexture(width, height, (ctx) => {
-    ctx.fillStyle = INK.signal;
-    ctx.font = label(px(34), fonts);
-    track(ctx, px(6));
-    ctx.fillText(note, 0, Math.round(height * 0.62));
   });
 }
 
@@ -391,123 +389,6 @@ function bayTexture(patch: { width: number; height: number }, range: string, nam
   });
 }
 
-/** Where things are on the fin of the bay where a quote is asked for, in metres. */
-const PITCH = {
-  pixelsPerMetre: 256,
-  margin: 0.18,
-  /** Whose words they are: small capitals, their baseline this far under the top. */
-  person: { size: 0.085, drop: 0.3 },
-  /** The sentence: from this far under the top, as large as lets it stand in its lines. */
-  sentence: { top: 0.52, largest: 0.5, smallest: 0.14, leading: 1.1, lines: 4 },
-  /** The guarantees: two to a row at the foot of the steel, a row this tall, a square before each. */
-  seals: { size: 0.085, row: 0.24, mark: 0.07, gap: 0.14, over: 0.3 },
-} as const;
-
-/**
- * The fin that faces the lifts, in the bay where a quote is asked for: the light site's
- * headline, on steel, and at its foot the guarantees the light site lists where somebody decides.
- */
-function pitchTexture(patch: { width: number; height: number }, sentence: string, person: string, seals: readonly string[], fonts: Fonts) {
-  const P = PITCH;
-  const px = (metres: number) => Math.round(metres * P.pixelsPerMetre);
-  const width = px(patch.width);
-  const height = px(patch.height);
-  return paintedTexture(width, height, (ctx) => {
-    const margin = px(P.margin);
-    ctx.fillStyle = INK.signal;
-    ctx.font = label(px(P.person.size), fonts);
-    track(ctx, 7);
-    ctx.fillText(person.toUpperCase(), margin, px(P.person.drop));
-
-    // The guarantees first, from the foot up: the sentence takes what is left over them.
-    const rows = Math.ceil(seals.length / 2);
-    const foot = height - margin;
-    ctx.font = label(px(P.seals.size), fonts);
-    track(ctx, 5);
-    seals.forEach((seal, index) => {
-      const x = margin + (index % 2) * Math.round((width - 2 * margin) / 2);
-      const baseline = foot - (rows - 1 - Math.floor(index / 2)) * px(P.seals.row);
-      ctx.fillStyle = INK.signal;
-      ctx.fillRect(x, baseline - px(P.seals.mark), px(P.seals.mark), px(P.seals.mark));
-      ctx.fillStyle = INK.ash;
-      ctx.fillText(seal.toUpperCase(), x + px(P.seals.mark + P.seals.gap), baseline);
-    });
-
-    ctx.fillStyle = INK.paper;
-    track(ctx, -2);
-    const room = foot - (seals.length > 0 ? rows * px(P.seals.row) + px(P.seals.over) : 0) - px(P.sentence.top);
-    let size = px(P.sentence.largest);
-    let lines: string[] = [];
-    for (; size >= px(P.sentence.smallest); size -= 2) {
-      ctx.font = heading(size, fonts);
-      lines = wrap(ctx, sentence, width - 2 * margin);
-      if (lines.length <= P.sentence.lines && lines.length * size * P.sentence.leading <= room) break;
-    }
-    lines.forEach((text, index) => ctx.fillText(text, margin, px(P.sentence.top) + Math.round(size * (0.84 + index * P.sentence.leading))));
-  });
-}
-
-/** Where things are on the wall of what is delivered, in metres. */
-const DELIVERS = {
-  pixelsPerMetre: 256,
-  /** Three to a row on a wide wall, two on one narrower than this. */
-  wide: 7.5,
-  gutter: 0.42,
-  /** What the list is: small capitals, their baseline this far under the top. */
-  heading: { size: 0.105, drop: 0.17 },
-  /** The first row starts this far under the top; a row is this tall. */
-  top: 0.42,
-  title: { largest: 0.2, smallest: 0.12 },
-  text: { size: 0.128, leading: 1.34 },
-} as const;
-
-/**
- * The wall behind the counter: what the light site says Rick delivers, each as what the client
- * gets out of it and, under that, what it is. Three to a row, read standing at the counter.
- */
-function deliversTexture(
-  patch: { width: number; height: number },
-  title: string,
-  items: readonly { title: string; text: string }[],
-  fonts: Fonts,
-  onPale: boolean,
-) {
-  const D = DELIVERS;
-  const px = (metres: number) => Math.round(metres * D.pixelsPerMetre);
-  const width = px(patch.width);
-  const height = px(patch.height);
-  return paintedTexture(width, height, (ctx) => {
-    ctx.fillStyle = INK.signal;
-    ctx.font = label(px(D.heading.size), fonts);
-    track(ctx, 7);
-    ctx.fillText(title.toUpperCase(), 0, px(D.heading.drop));
-
-    const gutter = px(D.gutter);
-    const columns = patch.width >= D.wide ? 3 : 2;
-    const rows = Math.max(1, Math.ceil(items.length / columns));
-    const column = Math.floor((width - gutter * (columns - 1)) / columns);
-    const step = Math.round(px(D.text.size) * D.text.leading);
-    // The rows share what is under the heading; a row holds its title and as many lines as fit.
-    const tall = Math.floor((height - px(D.top)) / rows);
-    const lines = Math.max(1, Math.floor((tall - px(D.title.largest) - px(0.12)) / step));
-    items.forEach((item, index) => {
-      const x = (index % columns) * (column + gutter);
-      const y = px(D.top) + Math.floor(index / columns) * tall;
-      ctx.fillStyle = onPale ? INK.ink : INK.paper;
-      track(ctx, -1);
-      fit(ctx, item.title, column, px(D.title.largest), px(D.title.smallest), (size) => body(size, fonts, 700));
-      ctx.fillText(item.title, x, y + px(D.title.largest));
-      // Small, and read across a counter: the wall's darkest ink, not its grey.
-      ctx.fillStyle = onPale ? INK.ink : INK.ash;
-      ctx.font = body(px(D.text.size), fonts);
-      track(ctx, 0);
-      wrap(ctx, item.text, column, lines).forEach((line, row) => {
-        ctx.fillText(line, x, y + px(D.title.largest) + Math.round(step * (row + 1.2)));
-      });
-    });
-  });
-}
-
 /** Nothing made at the Lab's pit, and nobody at the exercise. */
 const NOTHING_MADE: HoleState = { active: false, radius: null, runs: 0 };
 /** What the scene says of the black hole when there is no Lab on stage. */
@@ -526,17 +407,16 @@ export class FloorRuntime {
 
   private readonly materials: ExteriorMaterials;
   private readonly owned: (() => void)[] = [];
-  /** The cinema of the media floor: its screen, the boards beside it, its light on the floor, the posters of its foyer. */
+  /** The big screen of the media floor, its light on the floor, and the studio before it: the strip, the desk, the archive. */
   private screenWall: BigScreen | null = null;
-  private boards: FilmBoards | null = null;
   private spill: ScreenSpill | null = null;
-  private reel: PosterReel | null = null;
-  /** The Projects floor's featured project: its plate, its glow, its film on its screen. */
-  private featured: FeaturedStation | null = null;
+  private studio: Studio | null = null;
+  /** Whether the lights go down for the film that plays (somebody watches it; at the desk they stay up). */
+  private dims = true;
+  /** The Projects floor's stage, bench and archive board: null on a floor without them. */
+  private exhibition: Exhibition | null = null;
   /** A darkened floor's stations, lit as works in a gallery (the Projects floor). */
   private stationsLit: GalleryStations | null = null;
-  /** The media floor's video wall, over the Content Wall's posters. */
-  private mediaWall: MediaWall | null = null;
   /** How much of its own light the room has (1 as baked): it goes down while a film plays. */
   private light = 1;
   /** Whoever receives on this floor (the office): null on a floor nobody keeps. */
@@ -568,19 +448,17 @@ export class FloorRuntime {
   private stations: Stations | null = null;
   /** The Lab as a cavern: the hall in the rock, the intelligence over its pit, the arms (null elsewhere). */
   private lab: LabCavern | null = null;
+  /** The sketch room as an atelier: the macaw, the benches, the books (null elsewhere). */
+  private atelier: Atelier | null = null;
   /** What the cavern's intelligence lights because somebody asked, as the core says it ("piece:…", "tech:…", ""). */
   private labFocus = "";
   /** The black hole the visitor has made at the pit, and whether they are at the exercise: said every frame (see `make`). */
   private made: HoleState = NOTHING_MADE;
   private labGraph: TechGraph | null = null;
-  /** The Media Studio's Central Audiovisual: a panel for each category of film. */
-  private categories: CategoryPanels | null = null;
   /** Where the Lab's core is on the plan, for how near the visitor is to it. */
   private coreAt: { x: number; z: number } | null = null;
-  /** The Media Studio's editing desk, following the main screen: null elsewhere. */
-  private editBay: EditBay | null = null;
-  /** The films on the walls (the Media Studio's Content Wall), in their spots' order: what the main screen goes through at rest. */
-  private onWalls: readonly (Work | Clip)[] = [];
+  /** The pieces on the walls, in their spots' order. */
+  private onWalls: readonly Work[] = [];
   private elapsed = 0;
   /** The floor's own stone: taken out of the picture while its mirror image is drawn. */
   private readonly stone: Mesh[];
@@ -597,13 +475,19 @@ export class FloorRuntime {
   ) {
     this.id = spec.id;
     this.root.name = `Floor:${spec.id}`;
-    this.materials = createExteriorMaterials(assets.lightmap, { mirrors: spec.mirror ? [FLOOR_SURFACE] : [] });
+    this.materials = createExteriorMaterials(assets.lightmap, {
+      mirrors: spec.mirror ? [FLOOR_SURFACE] : [],
+      // The studio's floor shines softly — light, not a picture of the room — and its set stands behind smoked glass.
+      ...(spec.studio ? { finish: { terrace: { roughness: 0.4, reflections: 0.62 } }, smoke: 0.3 } : {}),
+      // So does the exhibition's: volume and light on it, and nothing one could read.
+      ...(spec.show ? { finish: { concrete: { roughness: 0.42, reflections: 0.55 }, terrace: { roughness: 0.42, reflections: 0.55 } } } : {}),
+    });
     // A floor with a mood of its own (the Projects floor: a dark gallery with lines of orange light).
     const mood = MOODS[spec.id];
     if (mood) applyMood(this.materials, mood);
     this.stone = bind(assets.scene, this.materials);
-    // The Lab's cavern keeps of the baked box only the lifts: their wall of stone and the cabins.
-    if (spec.cavern) {
+    // The Lab's cavern keeps of the baked box only the lifts: their wall of stone and the cabins; so does the atelier.
+    if (spec.cavern || spec.atelier) {
       const { lifts, podium } = HQ;
       keepOnlyTheLifts(assets.scene, spec.y, lifts.wallX, lifts.cladNearZ, lifts.cladFarZ, lifts.cladTop - podium.height);
     }
@@ -635,7 +519,7 @@ export class FloorRuntime {
     return floor;
   }
 
-  private async furnish({ locale, words, fonts, routeFilm, onFilmEnd }: FloorOptions): Promise<void> {
+  private async furnish({ locale, words, fonts, tier = "medium", routeFilm, onFilmEnd, onFilmRefused }: FloorOptions): Promise<void> {
     const { spec } = this;
     const SCREEN = spec.screen;
     const number = String(spec.level).padStart(2, "0");
@@ -651,8 +535,7 @@ export class FloorRuntime {
       this.keep(mural, () => disposeWallText(mural));
     }
 
-    // The cinema's foyer hangs a poster for some of its films; the rest are chosen in the bar.
-    const pieces: readonly (Work | Clip)[] = isGallery(spec.id) ? worksOf(spec.id) : spec.id === "media" ? FOYER : [];
+    const pieces: readonly Work[] = isGallery(spec.id) ? worksOf(spec.id) : [];
     this.onWalls = pieces;
     const pictures = await Promise.all(
       spec.exhibits.map((_, index) => {
@@ -668,21 +551,6 @@ export class FloorRuntime {
     // The sketch room is a drawing board, not a gallery: its walls are marked round each screen.
     const marks = spec.id === "sketches" ? new SketchMarks(SCREEN, fonts, calm) : null;
     this.marks = marks;
-    // The cinema's foyer: a poster stood at plays its film, with its sound.
-    const reel = spec.bigScreen ? new PosterReel(calm, routeFilm) : null;
-    this.reel = reel;
-    // Over its posters, the whole width of the back wall: the video wall, its screens running.
-    if (spec.bigScreen && FILMS.wall) {
-      const { atlas, columns, rows, frames, order } = FILMS.wall;
-      const picture = await loadPicture(atlas).catch(() => null);
-      if (picture) {
-        const wall = new MediaWall({ west: ROOM.west, east: ROOM.east, z: ROOM.back, level: spec.y }, { picture, columns, rows, frames, films: order.length }, calm);
-        this.root.add(wall.root);
-        this.mediaWall = wall;
-        this.owned.push(() => wall.dispose());
-      }
-    }
-
     spec.exhibits.forEach((spot, index) => {
       const piece = pieces[index];
       if (!piece) return;
@@ -704,42 +572,10 @@ export class FloorRuntime {
         screen.geometry.dispose();
       });
       // A piece of work has more screens than the one on the wall: whoever stops here sees them.
-      // The featured project, in front of the lifts: its plate, and its own film on its screen
-      // for whoever stops there, in place of the round of its other pictures.
-      const featured = spec.id === "projects" && index === 0 && "featured" in piece && piece.featured ? piece : null;
-      if (featured) {
-        const film = clipBySlug(featured.films[0] ?? "")?.video ?? null;
-        const station = new FeaturedStation(
-          featured.slug,
-          spot,
-          S,
-          spec.y,
-          screen,
-          picture,
-          film,
-          SCREEN_LEVEL,
-          {
-            over: words.featured,
-            title: featured.title,
-            tagline: featured.tagline[locale],
-            seals: sealsOf(featured, locale, { client: words.client, concept: words.concept }),
-            metric: featured.metric?.[locale] ?? null,
-            kind: featured.kind,
-            stack: featured.stack,
-          },
-          fonts,
-          calm,
-        );
-        this.root.add(station.root);
-        this.featured = station;
-        this.owned.push(() => station.dispose());
-      } else if ("gallery" in piece) show.add(piece.slug, screen, picture, piece.gallery.map((shot) => shot.image), SCREEN_LEVEL);
-      // A film's poster plays the film itself to whoever stops at it.
-      if ("video" in piece) reel?.add(piece.slug, screen, picture, piece.video);
+      show.add(piece.slug, screen, picture, piece.gallery.map((shot) => shot.image), SCREEN_LEVEL);
 
-      // A film's number is its place in the programme, not on the wall.
-      const ordinal = String(("video" in piece ? CLIPS.indexOf(piece) : index) + 1).padStart(2, "0");
-      if (marks && "gallery" in piece) {
+      const ordinal = String(index + 1).padStart(2, "0");
+      if (marks) {
         this.root.add(
           marks.add(piece.slug, spot, spec.y, {
             sheet: `${words.sketch} ${ordinal}`,
@@ -748,41 +584,39 @@ export class FloorRuntime {
           }),
         );
       }
-      const texture =
-        "tagline" in piece
-          ? captionTexture(
-              strip,
-              ordinal,
-              piece.title,
-              // What it is: a fan's or an independent concept says so, work for a client says so;
-              // anything else needs no tag.
-              (piece.unofficial ? words.concept : piece.client ? words.client : "").toUpperCase(),
-              fonts,
-            )
-          : // A film: how long it is, as a cinema's programme says.
-            captionTexture(strip, ordinal, piece.title[locale], runtime(piece.duration), fonts);
+      const texture = captionTexture(
+        strip,
+        ordinal,
+        piece.title,
+        // What it is: a fan's or an independent concept says so, work for a client says so;
+        // anything else needs no tag.
+        (piece.unofficial ? words.concept : piece.client ? words.client : "").toUpperCase(),
+        fonts,
+      );
       const caption = wallText(texture, strip.width, strip.height);
       stand(caption, spot, spec.y + S.centre - S.height / 2 - strip.drop, S.proud + STAND_OFF);
       this.keep(caption, () => disposeWallText(caption));
-      // A fan's concept about somebody else's film says so over its poster: the caption under an
-      // upright one is too narrow to carry it beside the name.
-      if ("video" in piece && piece.unofficial) {
-        const note = wallText(noteTexture(strip, words.concept.toUpperCase(), fonts), strip.width, strip.height);
-        stand(note, spot, spec.y + S.centre + S.height / 2 + strip.drop, S.proud + STAND_OFF);
-        this.keep(note, () => disposeWallText(note));
-      }
     });
 
-    // A darkened floor (the Projects floor): each station lit as a work in a gallery, the
-    // featured one with its own glow.
+    // A darkened floor (the Projects floor): each station lit as a work in a gallery.
     if (MOODS[spec.id] && spec.exhibits.length > 0) {
-      const lit = new GalleryStations(spec.exhibits, SCREEN, spec.y, this.featured ? 0 : -1);
+      const lit = new GalleryStations(spec.exhibits, SCREEN, spec.y);
       this.root.add(lit.root);
       this.stationsLit = lit;
       this.owned.push(() => lit.dispose());
     }
 
     if (marks) this.textures.push(...marks.textures);
+
+    // The Projects floor as an exhibition: its stage opposite the lifts, its bench, its archive's board.
+    if (spec.show) {
+      const covers = new Map(pieces.flatMap((piece, index) => (pictures[index] ? [[piece.slug, pictures[index]!] as const] : [])));
+      const exhibition = new Exhibition(spec.show, spec.y, pieces, covers, fonts, locale, words.show, loadPicture, calm);
+      this.root.add(exhibition.root);
+      this.textures.push(...exhibition.textures);
+      this.unmirrored.push(...exhibition.unmirrored);
+      this.exhibition = exhibition;
+    }
 
     // The Lab's core: what every piece in the building was made with, in light, over its plinth.
     if (spec.core && !spec.cavern) {
@@ -799,12 +633,22 @@ export class FloorRuntime {
       // Its gallery shows the Lab's pieces as they are in the catalogue: nothing is said of one that the catalogue
       // does not say. It comes up on the first; whoever directs the floor sets the one the visitor left it at.
       const gallery = galleryPieces(worksOf("lab"), words.showcase, words.experiment, locale);
-      // Project Genesis's figure: a small file of points, fetched with the floor (before anybody comes round its wall).
-      const figure = await loadFigure();
-      const lab = new LabCavern(spec.y, fonts, number, calm, { pieces: gallery, first: gallery[0]?.slug ?? "" }, { words: words.genesis, figure });
+      // Project Genesis's figure and the Neural Core's brain: two small files of points, fetched with the floor.
+      const [figure, brain] = await Promise.all([loadFigure(), brainOf(tier)]);
+      const lab = new LabCavern(spec.y, fonts, number, calm, { pieces: gallery, first: gallery[0]?.slug ?? "" }, { words: words.genesis, figure }, brain, tier);
       this.root.add(lab.root);
       this.textures.push(...lab.textures);
       this.lab = lab;
+    }
+
+    // The sketch room as an atelier: the room of double height, the macaw over its table, its benches.
+    if (spec.atelier) {
+      // The macaw's model (CC BY 4.0): fetched with the floor; without it the room draws its own bird.
+      const macaw = await loadMacawModel();
+      const atelier = new Atelier(spec.y, fonts, { name: words.atelier.inscription, open: words.atelier.open, benches: words.atelier.benches, every: words.atelier.every }, calm, macaw);
+      this.root.add(atelier.root);
+      this.textures.push(...atelier.textures);
+      this.atelier = atelier;
     }
 
     // The room's trees, in the planters the bake left for them: what is green in a room of stone.
@@ -817,55 +661,16 @@ export class FloorRuntime {
     }
 
     // A screen on the furniture shows work going on, not a white lamp: the picture covers the
-    // whole face, a hair in front of the lamp the bake lit the desk with. The stations (the
-    // Research Lab's, the Media Studio's) light up for whoever comes to one, and their monitors
-    // show the kind of work done there. And the machines in the racks blink.
+    // whole face, a hair in front of the lamp the bake lit the desk with. The stations (a
+    // Research Lab's) light up for whoever comes to one, and their monitors show the kind of
+    // work done there. And the machines in the racks blink.
     if (spec.stations.length > 0) {
       const stations = new Stations(spec.stations, spec.furniture.screens, spec.y, spec.ceiling, words.stations, fonts, calm);
       this.root.add(stations.root);
       this.textures.push(...stations.textures);
       this.stations = stations;
-      // The Media Studio's south wall: the Central Audiovisual's panels, and the skill's board.
-      const creator = spec.stations.find((station) => station.id === "creator");
-      if (creator) {
-        const wanted = new Map(CATEGORIES.flatMap((category) => category.wall.map((film) => [film.slug, film.image] as const)));
-        // A poster the foyer already hangs is not fetched and decoded a second time: the panels
-        // only crop copies of it, and the foyer's screen is the one that lets it go.
-        const hung = new Map<string, Texture>();
-        pieces.forEach((piece, index) => {
-          const picture = pictures[index];
-          if (piece?.image && picture) hung.set(piece.image, picture);
-        });
-        const loaded = await Promise.all(
-          [...wanted].map(async ([slug, url]) => [slug, url ? (hung.get(url) ?? (await loadPicture(url).catch(() => null))) : null] as const),
-        );
-        const posters = new Map(loaded.filter((entry): entry is readonly [string, Texture] => entry[1] !== null));
-        const borrowed = new Set(hung.values());
-        const own = [...posters.values()].filter((texture) => !borrowed.has(texture));
-        const panels = new CategoryPanels(creator, spec.y, CATEGORIES, posters, words.studio.panels, fonts);
-        this.root.add(panels.root);
-        this.textures.push(...panels.textures, ...own);
-        this.categories = panels;
-        this.owned.push(() => {
-          panels.dispose();
-          for (const texture of own) texture.dispose();
-        });
-      }
-      const technology = spec.stations.find((station) => station.id === "technology");
-      if (technology) {
-        const board = skillBoard(technology, spec.y, FILMS.skill, words.studio.skill, locale, fonts);
-        this.keep(board, () => disposeWallText(board));
-      }
     }
-    // The Media Studio's editing desk: its three monitors follow the main screen.
-    const desk = spec.furniture.screens.filter((screen) => screen.id.startsWith("desk-editing-"));
-    if (desk.length === 3) {
-      const bay = new EditBay(desk, spec.y, fonts, { timeline: words.film.timeline, silent: words.film.silent, cuts: words.film.cuts }, locale);
-      this.root.add(bay.root);
-      this.textures.push(...bay.textures);
-      this.editBay = bay;
-    }
-    if (spec.stations.length === 0 && spec.furniture.screens.length > 0) {
+    if (spec.stations.length === 0 && !spec.studio && spec.furniture.screens.length > 0) {
       const benches = new BenchScreens(spec.furniture.screens, spec.y, calm);
       for (const mesh of benches.meshes) this.root.add(mesh);
       this.textures.push(...benches.textures);
@@ -909,6 +714,8 @@ export class FloorRuntime {
         const seat = spots.find((spot) => spot.sits && (spot.who[definition.id] ?? 0) > 0)?.sits ?? null;
         const role = words.guide.roles[definition.id] ?? "";
         const figure = new StaffFigure(model, definition, rank, spec.y, { kind: words.guide.kind, name: definition.name, role }, fonts, seat);
+        // In the atelier the plates over Theo and Maya are kept small far off: they would cover the sheets; in the studio, the archive.
+        figure.setCompact(spec.atelier || spec.studio !== null || spec.show !== null, spec.show !== null);
         this.root.add(figure.root);
         figures.set(definition.id, figure);
       }
@@ -922,68 +729,47 @@ export class FloorRuntime {
       };
     }
 
-    if (spec.bigScreen) this.cinema(spec.bigScreen, pieces, pictures, locale, words, fonts, calm, routeFilm, onFilmEnd);
+    if (spec.bigScreen && spec.studio) await this.openStudio(spec.bigScreen, locale, words, fonts, calm, routeFilm, onFilmEnd, onFilmRefused);
   }
 
   /**
-   * The cinema of the media floor (see Cinema.ts): its screen, upright, on the wall opposite the
-   * lifts, going through the posters at rest; the boards on either side of it; the screen's
-   * light on the floor in front of it. `pieces` and `pictures` are the films and their posters,
-   * as the foyer hangs them: the screen shows the same pictures, and lets none of them go.
+   * The media floor's studio (studio/Studio.ts) and its big screen (Cinema.ts), on the wall opposite
+   * the lifts: a black field the whole of it, the picture on that in its own shape, and its light on
+   * the floor before it.
    */
-  private cinema(
+  private async openStudio(
     field: NonNullable<FloorSpec["bigScreen"]>,
-    pieces: readonly (Work | Clip)[],
-    pictures: readonly (Texture | null)[],
     locale: Locale,
     words: FloorWords,
     fonts: Fonts,
     calm: boolean,
     routeFilm: FilmRoute | undefined,
     onFilmEnd: (() => void) | undefined,
-  ): void {
+    onFilmRefused: (() => void) | undefined,
+  ): Promise<void> {
     const { spec } = this;
-    const { height } = field;
-    const posters = pieces.map((piece, index) => ("video" in piece ? (pictures[index] ?? null) : null));
-    const wides = pieces.map((piece) => "video" in piece && piece.wide);
-    const wall = new BigScreen(field, posters, words.idle, fonts, routeFilm, () => onFilmEnd?.(), calm, wides);
-    const out = 0.18 + STAND_OFF;
-    stand(wall.mesh, { x: ROOM.west, z: field.z, face: "+x" }, spec.y + field.centre, out);
-    stand(wall.band, { x: ROOM.west, z: field.z, face: "+x" }, spec.y + field.centre - height / 2 + wall.band.geometry.parameters.height / 2, out + 0.004);
-    this.root.add(wall.mesh, wall.band);
-    this.textures.push(wall.band.material.map!);
+    const wall = new BigScreen(field, routeFilm, () => onFilmEnd?.(), () => onFilmRefused?.());
     this.screenWall = wall;
-
-    if (spec.boards) {
-      const boards = new FilmBoards(spec.boards, CLIPS, {
-        // The board beside the main screen names the station it is part of.
-        room: words.studio.suite,
-        onNow: words.film.onNow,
-        frame: words.film.frame,
-        count: words.film.count(CLIPS.length),
-        silent: words.film.silent,
-        concept: words.concept,
-        sections: words.film.sections,
-        skill: words.film.skill,
-        about: words.film.room,
-        timeline: words.film.timeline,
-        cuts: words.film.cuts,
-        idle: words.idle,
-        films: FILMS,
-        locale,
-      }, fonts);
-      const y = spec.y + spec.boards.centre;
-      stand(boards.near, { x: ROOM.west, z: spec.boards.near, face: "+x" }, y, 0.02);
-      stand(boards.far, { x: ROOM.west, z: spec.boards.far, face: "+x" }, y, 0.02);
-      this.root.add(boards.near, boards.far);
-      this.textures.push(...boards.textures);
-      this.boards = boards;
-    }
-
-    // The screen's light on the floor: from its foot to short of the first row.
-    const spill = new ScreenSpill(ROOM.west + out, field.z, spec.y, 6.2, height * 2.2);
+    const out = 0.18 + STAND_OFF;
+    const spot = { x: ROOM.west, z: field.z, face: "+x" } as const;
+    const back = new Mesh(new PlaneGeometry(field.width, field.height), new MeshBasicMaterial({ color: 0x030303, toneMapped: false }));
+    back.name = "BigScreen:field";
+    stand(back, spot, spec.y + field.centre, out);
+    stand(wall.mesh, spot, spec.y + field.centre, out + 0.006);
+    this.root.add(back, wall.mesh);
+    this.owned.push(() => {
+      back.geometry.dispose();
+      back.material.dispose();
+    });
+    const spill = new ScreenSpill(ROOM.west + out, field.z, spec.y, 7.5, field.height * 2.6);
     this.root.add(spill.mesh);
     this.spill = spill;
+    this.unmirrored.push(spill.mesh);
+    const studio = await Studio.create(wall, fonts, locale, words.studio, loadPicture, calm);
+    this.studio = studio;
+    this.root.add(studio.root);
+    this.textures.push(...studio.textures);
+    this.unmirrored.push(...studio.unmirrored);
   }
 
   /**
@@ -1045,11 +831,9 @@ export class FloorRuntime {
   }
 
   /**
-   * What a gallery of bays has beyond its screens (the Projects floor): over each bay's wall, the
-   * numbers of the pieces that hang in it and what they have in common; and, in the bay where a
-   * quote is asked for, the light site's headline on the fin that faces the lifts — with the
-   * guarantees it lists where somebody decides — and, on the wall behind the counter, what it
-   * says Rick delivers. All of it is the light site's, or a name.
+   * What a gallery of bays has beyond its screens (the Projects floor): over each bay's wall, what
+   * the pieces that hang in it have in common. The light site's offer, which was on the walls of
+   * the bay by the lifts until 22 Dec 2026, is asked for ("Seu projeto") or read in the text version.
    */
   private gallery(locale: Locale, words: FloorWords, fonts: Fonts): void {
     const { spec } = this;
@@ -1062,15 +846,32 @@ export class FloorRuntime {
     };
     const two = (value: number) => String(value).padStart(2, "0");
     for (const bay of spec.bays) {
-      const range = bay.pieces > 0 ? `${two(bay.first + 1)}–${two(bay.first + bay.pieces)}` : "";
-      put(bay.label, bayTexture(bay.label, range, words.bays[bay.id], fonts, pale), `Bay:${bay.id}`, 0.02);
+      // On the exhibition's floor the archive is found by its board and its search, not by numbers.
+      const range = bay.pieces > 0 && !spec.show ? `${two(bay.first + 1)}–${two(bay.first + bay.pieces)}` : "";
+      put(bay.label, bayTexture(bay.label, range, bay.id === "quote" && spec.show ? words.show.bench : words.bays[bay.id], fonts, pale), `Bay:${bay.id}`, 0.02);
     }
-    if (!spec.pitch) return;
-    const headline = OFFICE.headline?.[locale];
-    const seals = OFFICE.trust.map((seal) => seal[locale]);
-    if (headline) put(spec.pitch.statement, pitchTexture(spec.pitch.statement, headline, SITE.person, seals, fonts), "Pitch", PICTURE_OFF);
-    const items = OFFICE.deliverables.map((item) => ({ title: item.title[locale], text: item.description[locale] }));
-    put(spec.pitch.delivers, deliversTexture(spec.pitch.delivers, words.delivers, items, fonts, pale), "Delivers", 0.02);
+  }
+
+  /** One frame of the exhibition: what the visitor does on its stage and its bench (store/show.ts). Nothing on any other floor. */
+  exhibit(delta: number, ask: ExhibitionAsk): void {
+    this.exhibition?.update(delta, ask);
+  }
+
+  /** What of the exhibition only a renderer can make, if anything is waiting. */
+  develop(gl: WebGLRenderer): void {
+    this.exhibition?.develop(gl);
+  }
+
+  get duetLost(): readonly string[] {
+    return this.exhibition?.duetLost ?? [];
+  }
+  duetReady(device: "desktop" | "phone"): boolean {
+    return this.exhibition?.duetReady(device) ?? false;
+  }
+
+  /** What the stage has up, or null: tests and tools read it. */
+  get exhibited(): Exhibition["report"] | null {
+    return this.exhibition?.report ?? null;
   }
 
   /** The tokens of Rick's networks on this floor, or null. */
@@ -1096,17 +897,13 @@ export class FloorRuntime {
     opened = false,
     chosen: number | null = null,
     tech: string | null = null,
-    poster: string | null = null,
     watching = false,
+    walk: StudioAsk | null = null,
   ): boolean {
     this.show?.update(delta, looking, opened ? chosen : null);
-    // The featured project lights up, and plays its film, for whoever stands at it or has it open.
-    const featured = this.featured;
-    if (featured) featured.update(delta, looking !== null && looking === featured.slug);
     // On a darkened floor, the station stood at lights up.
     this.stationsLit?.update(delta, looking === null ? -1 : this.onWalls.findIndex((piece) => piece.slug === looking));
-    this.runCinema(delta, poster);
-    this.followScreen();
+    this.runStudio(delta, visitor, walk);
     this.marks?.update(delta, looking, opened);
     // The Lab's core answers whoever comes near it.
     const near = visitor && this.coreAt ? nearness(Math.hypot(visitor.x - this.coreAt.x, visitor.z - this.coreAt.z)) : 0;
@@ -1136,10 +933,10 @@ export class FloorRuntime {
       const agents = (this.people?.crew.brains ?? []).map((brain) => ({ x: brain.where.x, z: brain.where.z, bound: brain.presentingAt !== null && brain.presentingAt.z < GENESIS.z1 }));
       this.lab.update(delta, visitor, made.active ? [HOLE_CHANNEL] : focused, made, agents);
     }
+    this.atelier?.update(delta);
     this.elapsed += delta;
     this.benches?.update(delta);
     this.stations?.update(delta, visitor);
-    this.categories?.update(delta, visitor);
     this.rackLights?.update(this.elapsed);
     this.holo?.update(delta);
     this.commitWall?.update(delta, visitor !== null);
@@ -1152,47 +949,35 @@ export class FloorRuntime {
   }
 
   /**
-   * One frame of the cinema: the lights go down while a film plays and come up when it ends —
-   * all but the small lights at the ends of the rows —, the screen's light falls on the floor in
-   * the colour of what is on, the boards count the frames, and a poster stood at plays its film.
+   * One frame of the studio: the lights go down while somebody watches a film and come up when it
+   * ends, the screen's light falls on the floor in the colour of what is on, and the strip, the
+   * desk's monitor and the screen are kept at one moment (studio/Studio.ts). `walk` is what the
+   * visitor does there: the film the strip carries, whether they go through it with their feet, and
+   * which way they look seated at the desk.
    */
-  private runCinema(delta: number, poster: string | null): void {
+  private runStudio(delta: number, visitor: { x: number; z: number } | null, walk: StudioAsk | null): void {
     const wall = this.screenWall;
     if (!wall) return;
-    const playing = wall.playing !== null;
-    const light = approach(this.light, playing ? CINEMA.dark : 1, delta, CINEMA.up, CINEMA.down);
+    const dark = wall.playing !== null && this.dims;
+    const light = approach(this.light, dark ? CINEMA.dark : 1, delta, CINEMA.up, CINEMA.down);
     if (light !== this.light) {
       this.light = light;
       this.materials.setPower(light, ["light_ground"]);
     }
-    const dark = (1 - light) / (1 - CINEMA.dark);
+    const down = (1 - light) / (1 - CINEMA.dark);
+    const room = CINEMA.pictures + (1 - CINEMA.pictures) * (1 - down);
+    // The strip and the desk first: they say which moment the screen shows.
+    const director = this.people?.crew.director ?? null;
+    this.studio?.update(delta, { at: visitor, slug: walk?.slug ?? walkLink.slug, exploring: walk?.exploring ?? false, andre: director && director.seat > 0.4 ? director.heading : null, guest: walk?.seat ?? null, scene: walk?.scene ?? NO_SCENE }, room);
     wall.update(delta);
-    this.boards?.update(delta, wall.playing, filmClock.time);
-    this.spill?.update(wall.tint, dark);
-    const posters = light === 1 ? 1 : CINEMA.posters + (1 - CINEMA.posters) * (1 - dark);
-    this.reel?.update(delta, poster, posters);
-    this.mediaWall?.update(delta, posters);
+    this.spill?.update(wall.tint, CINEMA.spill.rest + (CINEMA.spill.dark - CINEMA.spill.rest) * down);
   }
 
-  /**
-   * The Media Studio's editing desk follows the main screen: the film on it, or at rest the film
-   * whose poster is up, its timeline run through while the poster is.
-   */
-  private followScreen(): void {
-    const bay = this.editBay;
-    const wall = this.screenWall;
-    if (!bay || !wall) return;
-    const shown = wall.showing;
-    const resting = this.onWalls[shown.poster];
-    const clip = shown.clip ?? (resting && "video" in resting ? resting : null);
-    bay.update({ clip, time: shown.clip ? shown.time : shown.along * (clip?.duration ?? 0), picture: shown.picture });
-  }
-
-  /** What the cinema is doing (the media floor): the film on its screen, whether its lights are down, the poster playing its film. Tests and tools read it. */
-  get cinemaState(): { film: string | null; lights: "up" | "down" | "going"; poster: string | null } {
+  /** What the big screen is doing (the media floor): the film on it, whether the lights are down for it. Tests and tools read it. */
+  get cinemaState(): { film: string | null; lights: "up" | "down" | "going" } {
     const film = this.screenWall?.playing ?? null;
     const lights = this.light === 1 ? "up" : this.light === CINEMA.dark ? "down" : "going";
-    return { film, lights, poster: this.reel?.playing ?? this.featured?.playing ?? null };
+    return { film, lights };
   }
 
   /** Whoever receives on this floor, or null. */
@@ -1215,16 +1000,27 @@ export class FloorRuntime {
    * the visitor's feet are, or null; `talkingWith`, who the visitor has a panel open with; `busy`,
    * whether they have something else open; `eye`, where the camera is.
    */
-  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null): void {
+  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null, from: { x: number; z: number } | null = null): void {
     // The Lab's Genesis room is drawn only from inside it: it is told where the camera is.
     this.lab?.seen(eye);
     const people = this.people;
     if (!people) return;
-    people.crew.update(delta, visitor, talkingWith, busy);
+    people.crew.update(delta, visitor, talkingWith, busy, from);
     // While a black hole is made at the Lab's pit the picture is the pit's: no names across it; nor
     // in the Genesis room, where one over somebody beside the plate would cover the plate.
-    const unnamed = this.made.active || (this.lab?.inGenesis ?? false);
+    // Nor in the studio with something open: its cameras stand beside whoever works there.
+    const unnamed = this.made.active || (this.lab?.looked ?? false) || (this.lab?.inGenesis ?? false) || ((this.studio !== null || this.exhibition !== null) && busy);
     for (const { figure, brain } of people.figures) figure.update(delta, brain, eye, unnamed);
+  }
+
+  /** Hides what the room's reflection probe needs not see while it is photographed. @returns what shows it again */
+  hideForProbe(): () => void {
+    return this.atelier?.hideForProbe() ?? (() => {});
+  }
+
+  /** The sketch room as an atelier, when it is this floor (null elsewhere): WorldDirector tells it what the visitor has open. */
+  get atelierScene(): Atelier | null {
+    return this.atelier;
   }
 
   /** The station of the Research Lab the visitor is at, or "": tests and tools read it. */
@@ -1240,6 +1036,16 @@ export class FloorRuntime {
   /** The black hole the visitor has made at the Lab's pit, for the frame to come; nothing on any other floor. */
   make(state: HoleState): void {
     this.made = state;
+  }
+
+  /** What the visitor asks of the Lab's Neural Core, for the frame to come; nothing on any other floor. */
+  think(ask: CoreAsk): void {
+    this.lab?.think(ask);
+  }
+
+  /** The Neural Core as the scene has it (see LabCavern.coreReport), or "". */
+  get neural(): string {
+    return this.lab?.coreReport ?? "";
   }
 
   /** The black hole as the scene has it (see LabCavern.holeReport); nothing of it on any other floor. */
@@ -1315,14 +1121,40 @@ export class FloorRuntime {
   setTier(tier: QualityTier): void {
     this.aquarium?.setTier(tier);
     this.lab?.setTier(tier);
+    this.atelier?.setTier(tier);
   }
 
-  /** Plays a film on the big screen (the media floor), or stops it with null. */
-  setFilm(slug: string | null): void {
-    if (!this.screenWall) return;
+  /**
+   * Plays a film on the big screen (the media floor), or stops it with null. It starts at the moment
+   * the strip is at when it is the strip's film and somebody has been through it (`from`); from its
+   * start otherwise. Stopped, the screen keeps the moment it was left at.
+   */
+  setFilm(slug: string | null, from = 0): void {
+    const wall = this.screenWall;
+    if (!wall) return;
     const clip = slug ? CLIPS.find((candidate) => candidate.slug === slug) : undefined;
-    if (clip) this.screenWall.play(clip);
-    else this.screenWall.stop();
+    if (clip) wall.play(clip, from);
+    else wall.stop(this.studio?.leaving(wall.playing) ?? null);
+  }
+
+  /** Whether the lights go down while a film plays (at the editing desk they do not). */
+  setDims(dims: boolean): void {
+    this.dims = dims;
+  }
+
+  /** The set as its camera frames it, both ways, for the big screen (studio/Studio.ts). @returns whether the device took them */
+  takeScene(gl: WebGLRenderer, scene: Scene, crown: number): boolean {
+    return this.studio?.takeScene(gl, scene, crown) ?? false;
+  }
+
+  /** The framing just chosen, on the camera's own little screen. */
+  previewScene(gl: WebGLRenderer, scene: Scene, shot: Shot, crown: number): void {
+    this.studio?.previewScene(gl, scene, shot, crown);
+  }
+
+  /** The room is up and lit, with nobody in it: what is to be photographed of it is, once (the set, for its camera's little screen). */
+  photograph(gl: WebGLRenderer, scene: Scene): void {
+    this.studio?.shoot(gl, scene);
   }
 
   /** Holds the film on the big screen where it is, or lets it go on. */
@@ -1333,10 +1165,14 @@ export class FloorRuntime {
   /** Whether a film may be heard as well as seen. */
   setSound(on: boolean): void {
     this.screenWall?.setSilent(!on);
-    this.reel?.setSilent(!on);
   }
 
   dispose(): void {
+    // Where each of the things drawn many at a time stands is the mesh's own, and does not go with its
+    // geometry: a visit to the Lab left seven of these lists on the card.
+    this.root.traverse((object) => {
+      if ((object as InstancedMesh).isInstancedMesh) (object as InstancedMesh).dispose();
+    });
     // Before the screens go: each is put back on its own picture, and the others are let go.
     this.show?.dispose();
     this.show = null;
@@ -1346,26 +1182,23 @@ export class FloorRuntime {
     this.atlas = null;
     this.lab?.dispose();
     this.lab = null;
+    this.atelier?.dispose();
+    this.atelier = null;
     this.benches?.dispose();
     this.benches = null;
     this.rackLights?.dispose();
     this.rackLights = null;
     this.stations?.dispose();
     this.stations = null;
-    this.categories = null;
-    this.editBay?.dispose();
-    this.editBay = null;
     this.onWalls = [];
     this.coreAt = null;
-    this.reel?.dispose();
-    this.reel = null;
-    this.featured = null;
+    this.exhibition?.dispose();
+    this.exhibition = null;
     this.stationsLit = null;
-    this.mediaWall = null;
+    this.studio?.dispose();
+    this.studio = null;
     this.screenWall?.dispose();
     this.screenWall = null;
-    this.boards?.dispose();
-    this.boards = null;
     this.spill?.dispose();
     this.spill = null;
     this.keeper?.dispose();

@@ -24,6 +24,7 @@ import type { CharacterDefinition } from "@/data/characters";
 import type { CharacterModel } from "./assets";
 import { CharacterAnimator } from "./CharacterAnimator";
 import { FIGURE_MATERIAL, type GestureClip, type LocomotionClip } from "./contract";
+import { openHand } from "./hand";
 import { seatedPose, type SeatFit } from "./seat";
 
 /**
@@ -68,6 +69,9 @@ function contactShadowTexture(): DataTexture {
  * animator, and the soft shadow that pins it to the ground. Whoever owns it moves `root`
  * (feet at the origin) and calls `update` once per frame.
  */
+/** How far forward (+z) the whole figure comes between two heights, clothes and all, near its middle line. */
+export type FigureFront = (from: number, to: number) => number;
+
 export class CharacterAvatar {
   /** Feet at the origin, unrotated. */
   readonly root = new Group();
@@ -79,9 +83,12 @@ export class CharacterAvatar {
   /** The two bones a look turns, with the pose each rests in; missing in a file without them. */
   private readonly neck: { bone: Object3D; rest: Quaternion } | null;
   private readonly head: { bone: Object3D; rest: Quaternion } | null;
+  private readonly figureHeight: number;
   private readonly look = { yaw: 0, pitch: 0, wantedYaw: 0, wantedPitch: 0 };
   /** What it wears or holds (`wear`): freed with it. */
   private readonly worn: Object3D[] = [];
+  /** The materials of what it wears: they fade with it. */
+  private readonly wornMaterials: Material[] = [];
   /** The model itself and its standing clip: what a seated pose is worked out from. */
   private readonly figure: Object3D;
   private readonly standing: AnimationClip | null;
@@ -142,6 +149,7 @@ export class CharacterAvatar {
 
     // The file is in its own units; the roster says how tall this person stands.
     const scale = definition.height / model.asset.height;
+    this.figureHeight = definition.height;
     this.body.scale.setScalar(scale);
     this.animator = new CharacterAnimator(instance, model.clips, model.asset, scale);
     const footprint = Math.max(0.9, model.asset.radius * scale * 2.6);
@@ -222,9 +230,55 @@ export class CharacterAvatar {
     return true;
   }
 
+  /**
+   * Teaches the figure to hold out an open hand, to its left and to its right (hand.ts): from then on
+   * `gesture("indicateLeft")` and the other are its own, like those its file carries.
+   * @returns false when its skeleton is not one the pose can be worked out for
+   */
+  learnToIndicate(): boolean {
+    if (!this.standing) return false;
+    this.root.updateWorldMatrix(true, true);
+    const [left, right] = [openHand(this.figure, this.standing, 1), openHand(this.figure, this.standing, -1)];
+    if (!left || !right) return false;
+    this.animator.teachGesture("indicateLeft", left);
+    this.animator.teachGesture("indicateRight", right);
+    return true;
+  }
+
   /** How far down the figure is: 0 standing, 1 seated. Nothing happens for one that cannot sit. */
   setSeat(seat: number): void {
     this.animator.setSeat(seat);
+  }
+
+  /** How far over its head's bone the top of the head is, hair and all (metres): measured once, from the figure's own skin. */
+  private crownOver: number | null = null;
+
+  /** How high the top of the head is in the world, in the pose of this frame: standing or seated, tall or short. */
+  crown(): number {
+    const bone = this.head?.bone;
+    this.root.updateWorldMatrix(true, true);
+    if (!bone) return this.root.getWorldPosition(new Vector3()).y + this.figureHeight;
+    const joint = bone.getWorldPosition(new Vector3()).y;
+    if (this.crownOver === null) {
+      let top = joint;
+      const at = new Vector3();
+      this.figure.traverse((object) => {
+        const skinned = object as SkinnedMesh;
+        if (!skinned.isSkinnedMesh) return;
+        const index = skinned.skeleton.bones.indexOf(bone as (typeof skinned.skeleton.bones)[number]);
+        const joints = skinned.geometry.getAttribute("skinIndex");
+        const weights = skinned.geometry.getAttribute("skinWeight");
+        for (let i = 0; index >= 0 && i < joints.count; i += 1) {
+          let weight = 0;
+          for (let k = 0; k < 4; k += 1) if (joints.getComponent(i, k) === index) weight += weights.getComponent(i, k);
+          if (weight < 0.5) continue;
+          skinned.getVertexPosition(i, at);
+          top = Math.max(top, at.applyMatrix4(skinned.matrixWorld).y);
+        }
+      });
+      this.crownOver = top - joint;
+    }
+    return joint + this.crownOver;
   }
 
   /** Direction the body faces: 0 is +z. */
@@ -248,10 +302,12 @@ export class CharacterAvatar {
    * at the origin, y up, +z the way it faces (call it before any heading is set) — and is given
    * the box of the part of the body that bone moves most — with the bones in `also`, for a part
    * that several move (a hand: the wrist and its fingers). The pose it is placed in is the one
-   * the character stands in at that moment: put it in its idle first.
+   * the character stands in at that moment: put it in its idle first. `figure` says how far forward
+   * the whole body comes at a height, clothes and all (what a thing worn in front must clear: a
+   * dress's skirt is nobody's bone's alone, so no part's box has it).
    * @returns false when the file has no such bone, or no part of the body on it
    */
-  wear(boneName: string, place: (part: Box3) => Object3D, also: readonly string[] = []): boolean {
+  wear(boneName: string, place: (part: Box3, figure: FigureFront) => Object3D, also: readonly string[] = []): boolean {
     let mesh: SkinnedMesh | null = null;
     this.figure.traverse((object) => {
       if (!mesh && (object as SkinnedMesh).isSkinnedMesh) mesh = object as SkinnedMesh;
@@ -277,13 +333,36 @@ export class CharacterAvatar {
       part.expandByPoint(at.applyMatrix4(skinned.matrixWorld));
     }
     if (part.isEmpty()) return false;
-    const thing = place(part);
+    // The front of the whole figure near its middle, by bands of 5 cm of height.
+    const BAND = 0.05;
+    const fronts = new Map<number, number>();
+    for (let i = 0; i < joints.count; i += 1) {
+      skinned.getVertexPosition(i, at);
+      at.applyMatrix4(skinned.matrixWorld);
+      if (Math.abs(at.x) > 0.09) continue;
+      const band = Math.floor(at.y / BAND);
+      fronts.set(band, Math.max(fronts.get(band) ?? -Infinity, at.z));
+    }
+    const figure: FigureFront = (from, to) => {
+      let most = -Infinity;
+      for (let band = Math.floor(Math.min(from, to) / BAND); band <= Math.floor(Math.max(from, to) / BAND); band += 1) most = Math.max(most, fronts.get(band) ?? -Infinity);
+      return most;
+    };
+    const thing = place(part, figure);
     thing.updateMatrix();
     // Where it is, seen from the bone: it is the bone's from here on.
     thing.matrix.premultiply(new Matrix4().copy(bone.matrixWorld).invert());
     thing.matrix.decompose(thing.position, thing.quaternion, thing.scale);
     bone.add(thing);
     this.worn.push(thing);
+    // What it wears fades with it, stippled the same way, when the camera is squeezed against it.
+    thing.traverse((object) => {
+      const material = (object as Mesh).material as Material | undefined;
+      if (material && !Array.isArray(material) && !this.wornMaterials.includes(material)) {
+        material.alphaHash = true;
+        this.wornMaterials.push(material);
+      }
+    });
     return true;
   }
 
@@ -292,6 +371,8 @@ export class CharacterAvatar {
     if (this.material.opacity === opacity) return;
     this.material.opacity = opacity;
     this.body.visible = opacity > 0.02;
+    for (const material of this.wornMaterials) material.opacity = opacity;
+    for (const thing of this.worn) thing.visible = opacity > 0.02;
   }
 
   /**

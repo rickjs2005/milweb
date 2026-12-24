@@ -1,12 +1,12 @@
 import { create } from "zustand";
-import { clipAfter, clipBySlug, worksOf } from "@/data/portfolio";
+import { clipAfter, clipBySlug, walkBySlug, WALKS, worksOf } from "@/data/portfolio";
 import { openingExperiment } from "@/game/world/floors/lab/experiments";
+import { filmClock } from "@/game/world/floors/film";
+import { walkLink } from "@/game/world/floors/studio/link";
+import type { Framing } from "@/game/world/floors/studio/views";
 import type { Interactable } from "@/game/interaction/interactables";
 import type { StaffId } from "@/data/characters";
-import type { FloorId } from "@/game/world/places";
-
-/** What a visitor says to the receptionist's question: show me the building, or I am in a hurry. */
-export type DeskAnswer = "tour" | "hurry";
+import { floorById, type FloorId } from "@/game/world/places";
 
 /**
  * The experiment the Lab's gallery shows before anybody has chosen: My Company AI, whose picture
@@ -23,8 +23,10 @@ export const FIRST_EXPERIMENT = openingExperiment(
 /** Nothing made at the Lab's pit: the exercise as it is opened. */
 const NO_HOLE = { mass: null, radius: null, before: null, runs: 0 } as const;
 
-/** What, used, sits the visitor down in the cinema of the media floor: a poster, or the seats themselves. */
+/** What, used, sits the visitor down before the big screen of the media floor: a film chosen somewhere, or the programme. */
 const watches = (target: Interactable | null): boolean => target?.kind === "clip" || target?.kind === "cinema";
+/** What, left, ends the film on the big screen: the same, and the editing desk. */
+const plays = (target: Interactable | null): boolean => watches(target) || target?.kind === "compare";
 
 interface InteractionState {
   /** What pressing the key would use right now; null when nothing is within reach. */
@@ -37,17 +39,20 @@ interface InteractionState {
   /** What is open on screen: the lift's panel, a piece of work, the desk… null when nothing is. */
   panel: Interactable | null;
   /**
-   * What the visitor answered the receptionist, when they did from her hello (does she show them
-   * the building, or is it quick?); null when they came to the desk and she asks there.
-   */
-  desk: DeskAnswer | null;
-  /**
    * The film the big screen of the media floor is playing (its slug), or null. It is on while
-   * the visitor sits in the cinema: from a poster, that film; from the seats, the programme.
+   * somebody watches it, or plays the excerpt at the editing desk.
    */
   film: string | null;
   /** Whether the film is held where it is. */
   paused: boolean;
+  /** The film the media floor's strip and desk carry (its slug). Kept while the page lives. */
+  walk: string;
+  /** Whether the visitor goes through it with their feet, on the strip. */
+  exploring: boolean;
+  /** At the editing desk: whether the excerpt is asked for with its sound. */
+  heard: boolean;
+  /** How the set's camera is framed. */
+  framing: Framing;
   /**
    * Whether the host of the lounge has sat down with the visitor: the scene says so, and the
    * conversation's panel waits for it before it asks anything.
@@ -105,8 +110,6 @@ interface InteractionState {
   station: string;
   /** The cinema's lights (the media floor): up, down while a film plays, or on their way. The scene says so. */
   lights: "up" | "down" | "going";
-  /** The poster of the cinema's foyer that is playing its film for whoever stands at it, or null. The scene says so. */
-  trailer: string | null;
   /** The last thing that was opened in another tab, and how many have been: the scene answers each. */
   opened: { readonly target: Interactable; readonly count: number } | null;
   /**
@@ -142,19 +145,28 @@ interface InteractionState {
   formHole: (mass: number, radius: number) => void;
   setCore: (core: string) => void;
   setStation: (station: string) => void;
-  setCinema: (lights: "up" | "down" | "going", trailer: string | null) => void;
-  /** Opens the desk with the visitor's answer to the receptionist's question already given. */
-  askDesk: (answer: DeskAnswer, desk: Interactable) => void;
+  setCinema: (lights: "up" | "down" | "going") => void;
   /** Uses a thing: opens its panel — and, in the cinema of the media floor, puts a film on. */
   use: (target: Interactable) => void;
   /** A thing that leads out of the building has just been opened (see `openSocial`). */
   markOpened: (target: Interactable) => void;
   close: () => void;
   stopFilm: () => void;
+  /** Back to a film that was held for something else: its bar, and held or not as it was. (Where it starts is `walkLink.start`.) */
+  resumeFilm: (panel: Interactable, slug: string, paused: boolean) => void;
   /** The next film of the programme (or, with -1, the one before), round again at the ends. */
   nextFilm: (step: number) => void;
   /** Puts a film of the programme on, chosen by name (the bar's programme). */
   chooseFilm: (slug: string) => void;
+  /** Lays another film along the media floor's strip, and on its desk: one that can be walked through. */
+  chooseWalk: (slug: string) => void;
+  setExploring: (exploring: boolean) => void;
+  /** Watches the strip's film whole on the big screen, from the moment the strip is at (from its start, if nobody has touched it). */
+  watchWalk: () => void;
+  /** At the editing desk: plays the strip's excerpt round and round, from `from` seconds into the film; with its sound or without. */
+  playExcerpt: (from: number, sound: boolean) => void;
+  setHeard: (heard: boolean) => void;
+  setFraming: (framing: Framing) => void;
   setPaused: (paused: boolean) => void;
   /** Asks the scene to take the visitor to a thing and open it: a project of the index (its slug), or what a guide offers. */
   requestVisit: (match: string, place?: FloorId, escort?: StaffId) => void;
@@ -168,13 +180,23 @@ interface InteractionState {
   reset: () => void;
 }
 
+/** A film put on the big screen from anywhere in the room: the desk's empty chair takes the visitor. */
+export function watching(slug: string): Interactable {
+  const media = floorById("media");
+  const { stand, reach } = media.cinema!;
+  return { id: `clip:media:${slug}`, place: "media", kind: "clip", position: [stand.x, media.y, stand.z], radius: reach, index: 0, slug };
+}
+
 export const useInteraction = create<InteractionState>()((set, get) => ({
   target: null,
   pointed: null,
   panel: null,
-  desk: null,
   film: null,
   paused: false,
+  walk: WALKS[0]?.slug ?? "",
+  exploring: false,
+  heard: false,
+  framing: "middle",
   opened: null,
   visit: null,
   called: null,
@@ -191,7 +213,6 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   core: "",
   station: "",
   lights: "up",
-  trailer: null,
   setHosted: (hosted) => {
     if (get().hosted !== hosted) set({ hosted });
   },
@@ -232,8 +253,8 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   setStation: (station) => {
     if (get().station !== station) set({ station });
   },
-  setCinema: (lights, trailer) => {
-    if (get().lights !== lights || get().trailer !== trailer) set({ lights, trailer });
+  setCinema: (lights) => {
+    if (get().lights !== lights) set({ lights });
   },
   setTarget: (target) => {
     if (get().target !== target) set({ target });
@@ -247,24 +268,32 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
     if (target.kind === "social") return;
     // A panel that opens has picked nothing yet.
     if (!watches(target)) {
-      set({ panel: target, frame: null, tech: null, desk: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
+      set({ exploring: false, heard: false, framing: "middle", panel: target, frame: null, tech: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
       return;
     }
     // A poster puts its own film on; the seats, whatever is on — or the programme from its start.
     const film = target.kind === "clip" ? (target.slug ?? null) : (get().film ?? target.slug ?? null);
-    set({ panel: target, frame: null, tech: null, film, paused: false });
+    // Out of the editing desk's excerpt: what is watched is watched whole, and heard.
+    filmClock.loop = null;
+    filmClock.mute = false;
+    set({ panel: target, frame: null, tech: null, film, paused: false, exploring: false });
   },
   markOpened: (target) => set({ opened: { target, count: (get().opened?.count ?? 0) + 1 } }),
   close: () => {
     const { panel } = get();
     if (!panel) return;
     // Getting up from the cinema ends the film.
-    if (watches(panel)) set({ panel: null, frame: null, tech: null, film: null, paused: false });
-    else set({ panel: null, frame: null, tech: null, desk: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
+    if (plays(panel)) set({ panel: null, frame: null, tech: null, film: null, paused: false });
+    else set({ panel: null, frame: null, tech: null, sheet: false, surface: false, covered: false, hole: NO_HOLE });
   },
-  askDesk: (answer, desk) => set({ panel: desk, frame: null, tech: null, desk: answer }),
   stopFilm: () => {
     if (get().film) set({ film: null, paused: false });
+  },
+  resumeFilm: (panel, slug, paused) => {
+    if (!clipBySlug(slug)) return;
+    filmClock.loop = null;
+    filmClock.mute = false;
+    set({ panel, film: slug, paused, frame: null, tech: null, exploring: false });
   },
   nextFilm: (step) => {
     const next = clipAfter(get().film, step);
@@ -272,6 +301,41 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   },
   chooseFilm: (slug) => {
     if (clipBySlug(slug)) set({ film: slug, paused: false });
+  },
+  chooseWalk: (slug) => {
+    if (!walkBySlug(slug) || get().walk === slug) return;
+    walkLink.slug = slug;
+    walkLink.hand = null;
+    // At the desk another film's excerpt does not go on by itself: it is played when asked.
+    set({ walk: slug, ...(get().panel?.kind === "compare" ? { film: null, paused: false } : {}) });
+  },
+  setExploring: (exploring) => {
+    if (get().exploring !== exploring) set({ exploring });
+  },
+  watchWalk: () => {
+    const walk = walkBySlug(get().walk);
+    if (!walk) return;
+    walkLink.start = walkLink.source === "rest" ? 0 : walkLink.time;
+    get().use(watching(walk.slug));
+  },
+  playExcerpt: (from, sound) => {
+    const walk = walkBySlug(get().walk);
+    if (!walk || get().panel?.kind !== "compare") return;
+    filmClock.loop = { from: walk.from, to: walk.to };
+    filmClock.mute = !sound;
+    if (get().film === walk.slug) {
+      filmClock.seek = from;
+      set({ paused: false });
+      return;
+    }
+    walkLink.start = from;
+    set({ film: walk.slug, paused: false });
+  },
+  setHeard: (heard) => {
+    if (get().heard !== heard) set({ heard });
+  },
+  setFraming: (framing) => {
+    if (get().framing !== framing) set({ framing });
   },
   setPaused: (paused) => {
     if (get().paused !== paused) set({ paused });
@@ -284,5 +348,5 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   clearVisit: () => {
     if (get().visit !== null) set({ visit: null });
   },
-  reset: () => set({ target: null, pointed: null, panel: null, desk: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, sheet: false, surface: false, covered: false, hole: NO_HOLE, core: "", station: "", visit: null, called: null }),
+  reset: () => set({ exploring: false, target: null, pointed: null, panel: null, film: null, paused: false, hosted: false, screen: 0, frame: null, tech: null, sheet: false, surface: false, covered: false, hole: NO_HOLE, core: "", station: "", visit: null, called: null }),
 }));

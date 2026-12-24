@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { CornerMenu } from "@/components/interface/CornerMenu";
 import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
 import { InteractPrompt } from "@/components/interface/play/InteractPrompt";
+import { CrewCue } from "@/components/interface/play/CrewParts";
+import { WayNote } from "@/components/interface/play/LobbyPanels";
+import { StudioDock } from "@/components/interface/play/StudioDock";
+import { ShowCue, ShowDock } from "@/components/interface/play/ShowPanels";
 import { MusicToggle } from "@/components/interface/MusicToggle";
 import { SoundToggle } from "@/components/interface/SoundToggle";
 import { audio } from "@/game/audio/AudioEngine";
@@ -11,8 +15,9 @@ import { Panels } from "@/components/interface/play/Panels";
 import { TravelOverlay } from "@/components/interface/play/TravelOverlay";
 import { TouchControls } from "@/components/interface/TouchControls";
 import { Wordmark } from "@/components/ui/Wordmark";
-import { characterById } from "@/data/characters";
+import { characterById, firstName, RECEPTIONIST } from "@/data/characters";
 import { OPEN_NETWORKS, socialUrl } from "@/data/social";
+import { worksOf } from "@/data/portfolio";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
 import { CHARACTER_ASSETS } from "@/game/characters/contract";
 import { bindKeyboard, bindPointerLook, bindPointing, type PointerLook } from "@/game/input/bindings";
@@ -24,14 +29,24 @@ import { staffLink } from "@/game/staff/link";
 import { python } from "@/game/python/runtime";
 import { holeLink } from "@/game/world/floors/lab/holeView";
 import { genesisLink } from "@/game/world/floors/lab/genesisDoor";
+import { neuralLink } from "@/game/world/floors/lab/neural/link";
+import { atelierLink } from "@/game/world/floors/atelier/link";
+import { speakerLink, walkLink } from "@/game/world/floors/studio/link";
 import { HOLE } from "@/game/world/floors/lab/plan";
 import { levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import type { ControlId, TouchControlId } from "@/i18n/types";
+import { useCrew } from "@/store/crew";
 import { useExperience } from "@/store/experience";
 import { useInteraction } from "@/store/interaction";
+import { useLobby } from "@/store/lobby";
+import { useNeural } from "@/store/neural";
 import { useSettings } from "@/store/settings";
+import { useShow } from "@/store/show";
 import { useWorld } from "@/store/world";
+import { nightLink } from "@/game/world/night/night";
+import { callReception } from "@/game/world/lobby/call";
+import { receptionLink } from "@/game/world/lobby/link";
 import { tankLink } from "@/game/world/office/aquarium/link";
 import { openTextIndex } from "@/lib/text-index";
 import { ExperienceLink } from "@/components/ui/ExperienceLink";
@@ -50,6 +65,11 @@ export function PlayHud({ surface }: { surface: React.RefObject<HTMLElement | nu
   return active ? <PlayPanel surface={surface} /> : null;
 }
 
+/** With the menu open, looking at the Moon does not count (world/night). */
+const tellNight = (open: boolean) => {
+  nightLink.menu = open;
+};
+
 function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }) {
   const zone = useWorld((state) => state.zone);
   const entranceOpen = useWorld((state) => state.entranceOpen);
@@ -62,6 +82,12 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   /** True while the scene holds the mouse: moving it turns the view, and there is no cursor. */
   const [mouseHeld, setMouseHeld] = useState(false);
   const panelOpen = useInteraction((state) => state.panel !== null);
+  // In the atelier a thing looked into takes the finger itself (the macaw, the book, the wave, the city, the notebook): no stick then.
+  // Nor in the reception, over the foot of the picture: whoever talks, or reads the miniature, stands still.
+  const fingerOnAThing = useInteraction((state) => ["macaw", "book", "wave", "city", "sketchIndex", "reception", "model", "neural"].includes(state.panel?.kind ?? ""));
+  // Looking into the Lab's core, or at the exercise gone to from it: the visitor is at the core, and what closes it is where the menu was.
+  const atCore = useInteraction((state) => state.panel?.kind === "neural");
+  const behindCore = useNeural((state) => state.behind);
   // Which picture of its piece the screen the visitor stands at shows: for tests and tools.
   const screen = useInteraction((state) => state.screen);
   const core = useInteraction((state) => state.core);
@@ -69,7 +95,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   // The experiment the Lab's gallery shows, and whether its sheet is open: for tests and tools.
   const experiment = useInteraction((state) => state.experiment);
   // The Lab's gallery looked at: the scene is not the mouse's to turn, so it is not offered.
-  const watching = useInteraction((state) => state.panel?.kind === "showcase" || state.panel?.kind === "hole");
+  const watching = useInteraction((state) => ["reception", "model", "showcase", "neural", "hole", "compare", "set", "clip", "cinema", ...(state.panel?.place === "media" ? ["guide", "skill"] : []), ...(state.panel?.place === "projects" ? ["exhibit", "inspect", "duet", "dossier"] : [])].includes(state.panel?.kind ?? ""));
   // The black hole made at the Lab's pit: the mass run, the radius Python returned and how many runs. For tests and tools.
   const hole = useInteraction((state) => state.hole);
   const sheet = useInteraction((state) => state.sheet);
@@ -79,10 +105,25 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const film = useInteraction((state) => state.film);
   const paused = useInteraction((state) => state.paused);
   const lights = useInteraction((state) => state.lights);
-  const trailer = useInteraction((state) => state.trailer);
+  const exploring = useInteraction((state) => state.exploring);
   const look = useRef<PointerLook | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const { menu, controls, zones, lift, floors, social, contact, index, light } = useDictionary();
+  const { menu, controls, zones, lift, floors, social, contact, index, light, atelier, studio, stage, guides, lobby, neural } = useDictionary();
+  // The Neural Core: the form chosen, the shape asked of the cloud, what of it is asked about, and what is open over it. For tests and tools.
+  const coreState = useNeural((state) => `${state.form}:${state.shape}:${state.picked ?? ""}:${state.technology ?? ""}:${state.storey ?? ""}:${state.layer ?? ""}:${state.behind ? 1 : 0}:${state.away ?? ""}`);
+  // The reception: the floor decided on and the one looked at, what is being said, whether the visitor would rather be left alone, and the lift that answered. For tests and tools.
+  const lobbyState = useLobby((state) => `${state.destination ?? ""}:${state.preview ?? ""}:${state.line}:${state.quiet ? 1 : 0}:${state.call?.cabin ?? ""}:${state.escort ? 1 : 0}`);
+  // The media floor's people: whether the visitor would rather they kept quiet; and, for tests and tools, what is being said and directed.
+  const quiet = useCrew((state) => state.quiet);
+  const cue = useCrew((state) => state.cue?.id ?? "");
+  const take = useCrew((state) => (state.take ? `${state.take.stage}:${state.take.shot ?? ""}:${state.take.shown}:${state.take.stills}` : ""));
+  const pick = useCrew((state) => state.pick ?? "");
+  // The exhibition: the work on the stage, how far it is, what Sofia says and the route under way. For tests and tools.
+  const shown = useShow((state) => `${state.slug}:${state.step}:${state.progress.toFixed(2)}:${state.sim.view},${state.sim.count},${state.sim.moved ? 1 : 0}:${state.version}`);
+  const showCue = useShow((state) => state.cue?.id ?? "");
+  const route = useShow((state) => state.route ?? "");
+  const turn = useShow((state) => `${state.turn.phase}:${state.turn.voice ?? ""}:${state.turn.line ?? ""}:${state.turn.passage ?? ""}`);
+  const lead = useShow((state) => (state.lead ? `${state.lead.to}:${state.lead.wants}` : ""));
   const locale = useLocale();
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
@@ -159,11 +200,27 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.staff = staffLink.report;
       // The Lab's Genesis door: its state, and whether anybody is by it.
       element.dataset.genesisDoor = `${genesisLink.state}:${genesisLink.occupied ? 1 : 0}:${genesisLink.grants}`;
+      // The atelier: the macaw's stage, the wave's energy, how far the paper city has risen, whether the coffee book is looked into,
+      // how many sheets of the collection hang.
+      const atelier = atelierLink.report;
+      element.dataset.atelier = `${atelier.stage.toFixed(2)}:${atelier.wave.toFixed(3)}:${atelier.city.toFixed(2)}:${atelier.book}:${atelier.hung}`;
       // The black hole as the scene has it: how much of itself, its horizon's radius as drawn (in
       // kilometres again), how many runs have begun and whether one is under way. And the Lab's
       // Python: where it is, how many workers there have been and how many there are.
       element.dataset.holeOn = `${holeLink.presence.toFixed(2)}:${(holeLink.drawn / HOLE.metresPerKm).toFixed(3)}:${holeLink.formations}:${holeLink.forming ? 1 : 0}`;
       element.dataset.python = `${python.status}:${python.starts}:${python.alive}`;
+      // The Neural Core as the scene has it (neural/link.ts), and how the hand has it turned.
+      element.dataset.neural = neuralLink.report;
+      element.dataset.neuralHand = `${neuralLink.yaw.toFixed(3)}:${neuralLink.pitch.toFixed(3)}:${neuralLink.zoom.toFixed(3)}`;
+      // The media floor's strip: its film, who moved it last, how far along (0 to 1), the moment, and whether the film's own frame is up.
+      element.dataset.archive = walkLink.archive;
+      // How many photographs of the set are held.
+      element.dataset.pictures = String(speakerLink.stills);
+      element.dataset.walk = `${walkLink.slug}:${walkLink.source}:${walkLink.progress.toFixed(3)}:${walkLink.time.toFixed(2)}:${walkLink.settled ? 1 : 0}`;
+      // The night outside: whether the first falling star has been seen, how many have gone by, whether one is, the look at the Moon so far, how much of it is in sight.
+      element.dataset.night = nightLink.report;
+      // The reception: what whoever receives is doing, where, how many times she has waved, whether she is looked at; and the way in the floor, how much of it is lit.
+      element.dataset.reception = receptionLink.report;
       // The office's aquarium: somebody by it or looking in, and how many fish came to the glass (tests and tools).
       element.dataset.tank = tankLink.report;
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
@@ -202,19 +259,31 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
         data-film={film ?? ""}
         data-paused={paused}
         data-lights={lights}
-        data-trailer={trailer ?? ""}
+        data-exploring={exploring}
+        data-quiet={quiet}
+        data-cue={cue}
+        data-take={take}
+        data-pick={pick}
+        data-stage={shown}
+        data-show-cue={showCue}
+        data-route={route}
+        data-turn={turn}
+        data-lead={lead}
+        data-lobby={lobbyState}
+        data-core04={coreState}
       >
         <header className="flex items-start justify-between gap-6">
           <div>
             <Wordmark />
             <p className="hq-label mt-3 flex items-center gap-2 text-paper" aria-live="polite">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 bg-signal" />
-              <span data-testid="zone-label">{zone ? zones[zone] : "—"}</span>
+              <span data-testid="zone-label">{atCore || (behindCore && panelOpen) ? neural.place : zone ? zones[zone] : "—"}</span>
             </p>
+            {place === "ground" && !panelOpen && !riding && <WayNote />}
           </div>
 
-          <div className="pointer-events-auto -mt-3">
-            <CornerMenu label={menu.open} testId="menu">
+          <div className={atCore ? "invisible" : "pointer-events-auto -mt-3"}>
+            <CornerMenu label={menu.open} testId="menu" onToggle={tellNight}>
               {(close) => (
                 <>
                   <p className="hq-label text-smoke">{menu.character}</p>
@@ -241,6 +310,48 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                       </div>
                     ))}
                   </dl>
+
+                  {/* Whoever receives, called from anywhere in her lobby: looking at her is not needed. */}
+                  {place === "ground" && zone === "reception" && (
+                    <>
+                      <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{zones.reception}</p>
+                      <button
+                        type="button"
+                        className="hq-label hq-link mt-1 inline-flex min-h-11 items-center"
+                        onClick={() => {
+                          close();
+                          callReception();
+                        }}
+                        data-testid="menu-reception"
+                      >
+                        {lobby.talk(firstName(RECEPTIONIST.name))} →
+                      </button>
+                    </>
+                  )}
+
+                  {/* The media floor's people: called, or asked to keep quiet. */}
+                  {(place === "media" || place === "projects") && (
+                    <>
+                      <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{place === "projects" ? guides.departments.projects : studio.crew.team}</p>
+                      <button
+                        type="button"
+                        className="hq-label hq-link mt-1 inline-flex min-h-11 items-center"
+                        onClick={() => {
+                          close();
+                          if (quiet && place === "projects") {
+                            useCrew.setState({ quiet: false });
+                            useShow.getState().say({ id: "called", who: "sofia" });
+                          } else if (quiet) useCrew.getState().callTeam();
+                          else useCrew.getState().stayQuiet();
+                        }}
+                        data-testid="menu-team"
+                        data-quiet={quiet}
+                      >
+                        {place === "projects" ? (quiet ? stage.team.call : stage.team.quiet) : quiet ? studio.crew.call : studio.crew.quiet} →
+                      </button>
+                      <p className="text-xs leading-relaxed text-smoke">{place === "projects" ? stage.team.note : studio.crew.quietNote}</p>
+                    </>
+                  )}
 
                   {/* The lift, for whoever would rather not walk to it: every stop, from anywhere. */}
                   <p className="hq-label mt-4 border-t border-line pt-5 text-smoke">{menu.floors}</p>
@@ -281,6 +392,22 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                       ▦
                     </span>
                     <span>{menu.projects}</span>
+                  </button>
+                  {/* Every sketch of the sketch room, from anywhere: a title opens its notebook. */}
+                  <button
+                    type="button"
+                    className="hq-link mt-1 flex min-h-10 w-full items-baseline gap-3 text-left text-sm disabled:text-smoke"
+                    onClick={() => {
+                      close();
+                      openPanel({ id: "sketchIndex:menu", place, kind: "sketchIndex", position: [0, 0, 0], radius: 0, index: 0 });
+                    }}
+                    disabled={riding}
+                    data-testid="menu-sketches"
+                  >
+                    <span className="w-6 shrink-0 font-mono text-xs text-signal" aria-hidden="true">
+                      ✎
+                    </span>
+                    <span>{atelier.every(String(worksOf("sketches").length))}</span>
                   </button>
 
                   {/* Rick's networks, for whoever would rather not look for the things that
@@ -343,7 +470,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
 
         {/* With a stick on screen the guide stands beside it (the stick owns the bottom-left
             corner: 8 rem across, plus a gap), as a column when the screen is narrow. */}
-        <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : "flex flex-col items-center gap-3"}>
+        {/* On the media floor it keeps to the left: the room's own bar has the right corner (StudioDock.tsx). */}
+        <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : `flex flex-col gap-3 ${place === "media" || place === "projects" ? "items-start" : "items-center"}`}>
           {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
               (the view and the character then turn with it), Esc gives the cursor back. */}
           {!touch && !watching && (
@@ -354,7 +482,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
           <ul
             className={`flex flex-wrap gap-x-6 gap-y-2 text-xs text-ash transition-opacity duration-700 ${
               touch ? "justify-start" : "justify-center"
-            } ${guideVisible ? "opacity-100" : "opacity-0"}`}
+            } ${guideVisible && !(watching && (place === "media" || place === "projects")) ? "opacity-100" : "opacity-0"}`}
             aria-hidden={!guideVisible}
             data-testid="controls-guide"
             data-visible={guideVisible}
@@ -370,8 +498,13 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       </div>
 
       <InteractPrompt touch={touch} />
+      {place === "media" && !panelOpen && !riding && <StudioDock touch={touch} />}
+      {place === "media" && !panelOpen && !riding && <CrewCue touch={touch} />}
+      {/* The exhibition of the Projects floor: what can be done without talking to anybody, and the one line Sofia says. */}
+      {place === "projects" && !panelOpen && !riding && <ShowDock touch={touch} />}
+      {place === "projects" && !panelOpen && !riding && <ShowCue touch={touch} />}
       <TravelOverlay />
-      {touch && <TouchControls />}
+      {touch && !fingerOnAThing && <TouchControls />}
       {/* What C does, for a finger: in the Lab, the picture composed on the core again. */}
       {touch && place === "lab" && !panelOpen && (
         <button

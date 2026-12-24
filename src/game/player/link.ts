@@ -44,4 +44,9 @@ export const playerLink = {
   cameraLocal: null as CameraLocal | null,
   /** Line-of-sight test against the physics world; null until physics is up. */
   sight: null as ObstructionQuery | null,
+  /**
+   * What a narrow way in counts for, on the ground: how near the follow camera comes to go through the lobby's doorway with
+   * the visitor (world/lobby/plan.ts, doorwayReach). Asked like `sight`, and with it; null where there is none.
+   */
+  passage: null as ObstructionQuery | null,
 };

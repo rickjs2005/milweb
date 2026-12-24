@@ -2,31 +2,41 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CATEGORIES, categoryById, isCategoryId, type CategoryId } from "@/data/categories";
-import { FILMS, type Clip } from "@/data/portfolio";
+import { CLIPS, clipBySlug, FILMS, walkBySlug, type Clip } from "@/data/portfolio";
+import { editionOf, stepsShown } from "@/data/recommend";
 import { audio } from "@/game/audio/AudioEngine";
-import { interactablesAt, type Interactable } from "@/game/interaction/interactables";
-import { runtime } from "@/game/world/floors/Cinema";
-import { floorById } from "@/game/world/places";
+import type { Interactable } from "@/game/interaction/interactables";
+import { runtime, timecode } from "@/game/world/floors/film";
 import type { Locale } from "@/i18n/config";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
-import { useInteraction } from "@/store/interaction";
+import { useCrew } from "@/store/crew";
+import { useInteraction, watching } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
 import { PanelShell } from "./PanelShell";
 
 const reveal = (order: number) => ({ animationDelay: `${order * 80}ms` });
 
 /**
- * A film put on the main screen from a panel: the editing desk's seat takes the visitor, as a
- * poster of the Content Wall does. The film's own poster where it has one on the wall; otherwise
- * the desk itself, starting with this film.
+ * A film taken off the page lets its file go: a video element out of the document keeps what it has
+ * fetched, and its connection, until somebody collects it. (Asked a moment later: only one that is
+ * really gone is let go.)
  */
-function watching(clip: Clip): Interactable {
-  const poster = interactablesAt("media").find((item) => item.kind === "clip" && item.slug === clip.slug);
-  if (poster) return poster;
-  const cinema = floorById("media").cinema!;
-  const level = floorById("media").y;
-  return { id: `clip:media:${clip.slug}`, place: "media", kind: "clip", position: [cinema.stand.x, level, cinema.stand.z], radius: cinema.reach, index: 0, slug: clip.slug };
+function letGo(video: HTMLVideoElement | null) {
+  if (!video) return;
+  return () => {
+    window.setTimeout(() => {
+      if (video.isConnected) return;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }, 0);
+  };
 }
+
+/** What the gallery shows: a category, or every film of the room in the order of the five. */
+type Shelf = CategoryId | "all";
+const SHELVES: readonly Shelf[] = ["all", ...CATEGORIES.map((category) => category.id)];
+const filmsOf = (shelf: Shelf): readonly Clip[] => (shelf === "all" ? CLIPS : categoryById(shelf).films);
 
 /** A day of the calendar ("2026-12-13") as the visitor's language writes it: "13 de dez. de 2026". */
 function day(date: string, locale: Locale): string {
@@ -35,12 +45,14 @@ function day(date: string, locale: Locale): string {
 }
 
 /**
- * A panel of the Media Studio's Central Audiovisual, open: a category of film as a gallery (its
- * name, what it holds, the five categories to go between, and its films — picture, shape, length,
+ * The archive of the media floor, open: a category of film as a gallery — or, from the archive's end
+ * and from the floor's own bar, every film there is — (its name, what it holds, the categories to go
+ * between, and its films — picture, shape, length,
  * title, what it is for, what it was made for) and, a film chosen, a player with what is known of
  * it: what it is for, its shape and sound, what it was made for, where it was posted (only where
  * a record says so), whose it is, what it was made with, its day. Back from the player, the
- * gallery is where it was left. A film can also go on the room's big screen.
+ * gallery is where it was left. A film can also go on the room's big screen; and one that has an
+ * excerpt to walk through, onto the strip on the floor.
  */
 export function CategoryPanel({ target }: { target: Interactable }) {
   const words = useDictionary();
@@ -48,13 +60,16 @@ export function CategoryPanel({ target }: { target: Interactable }) {
   const locale = useLocale();
   const use = useInteraction((state) => state.use);
   const sound = useSettings((state) => state.sound);
-  const [id, setId] = useState<CategoryId>(isCategoryId(target.slug) ? target.slug : CATEGORIES[0]!.id);
+  const chooseWalk = useInteraction((state) => state.chooseWalk);
+  const close = useInteraction((state) => state.close);
+  const strip = useInteraction((state) => state.walk);
+  const [id, setId] = useState<Shelf>(isCategoryId(target.slug) ? target.slug : "all");
   // Which film of each category was last chosen: the gallery comes back to it.
-  const [chosen, setChosen] = useState<Partial<Record<CategoryId, number>>>({});
+  const [chosen, setChosen] = useState<Partial<Record<Shelf, number>>>({});
   const [playing, setPlaying] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const category = categoryById(id);
-  const films = category.films;
+  const films = filmsOf(id);
+  const said = id === "all" ? studio.everything : studio.categories[id];
   const at = Math.min(chosen[id] ?? 0, films.length - 1);
   const clip = playing === null ? null : films[playing] ?? null;
 
@@ -132,7 +147,9 @@ export function CategoryPanel({ target }: { target: Interactable }) {
 
   const platforms = (list: readonly Clip["madeFor"][number][]) => list.map((on) => studio.platforms[on]).join(" · ");
   const shape = (film: Clip) => (film.wide ? "16:9" : "9:16");
-  const name = studio.categories[id].name;
+  const name = said.name;
+  /** What heads a shelf: its category's number; for every film, how many there are. */
+  const numberOf = (shelf: Shelf) => (shelf === "all" ? String(CLIPS.length) : categoryById(shelf).number);
   const facts = useMemo(() => {
     if (!clip) return [];
     const list: { key: string; label: string; value: string }[] = [
@@ -155,29 +172,29 @@ export function CategoryPanel({ target }: { target: Interactable }) {
         {/* The category, what it holds, and the five to go between. */}
         <aside className={`shrink-0 md:w-72 md:border-r md:border-line md:pr-7 ${clip ? "hidden md:block" : ""}`}>
           <p className="font-display text-5xl font-semibold leading-none text-signal" aria-hidden="true">
-            {category.number}
+            {numberOf(id)}
           </p>
           <p className="mt-4 hidden text-sm leading-relaxed text-ash md:block" data-testid="category-about">
-            {studio.categories[id].about}
+            {said.about}
           </p>
           <ul ref={tabs} className="mt-4 flex gap-2 overflow-x-auto border-line pb-2 md:mt-7 md:block md:border-t md:pb-0" role="tablist" aria-label={stations.creator.name} data-testid="category-tabs">
-            {CATEGORIES.map((item) => (
-              <li key={item.id} className="shrink-0 md:border-b md:border-line">
+            {SHELVES.map((item) => (
+              <li key={item} className="shrink-0 md:border-b md:border-line">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={item.id === id}
+                  aria-selected={item === id}
                   onClick={() => {
                     setPlaying(null);
-                    setId(item.id);
+                    setId(item);
                   }}
-                  className={`hq-label flex min-h-11 w-full items-center justify-between gap-4 whitespace-nowrap border border-line px-3 text-left md:border-0 md:px-0 ${item.id === id ? "text-signal" : "text-smoke hover:text-paper"}`}
-                  data-testid={`category-tab-${item.id}`}
+                  className={`hq-label flex min-h-11 w-full items-center justify-between gap-4 whitespace-nowrap border border-line px-3 text-left md:border-0 md:px-0 ${item === id ? "text-signal" : "text-smoke hover:text-paper"}`}
+                  data-testid={`category-tab-${item}`}
                 >
-                  <span className="min-w-0 truncate">
-                    {item.number} {studio.categories[item.id].name}
+                  <span className="min-w-0 truncate py-1 leading-normal">
+                    {item === "all" ? studio.everything.name : `${numberOf(item)} ${studio.categories[item].name}`}
                   </span>
-                  <span className="shrink-0">{item.films.length}</span>
+                  <span className="shrink-0">{filmsOf(item).length}</span>
                 </button>
               </li>
             ))}
@@ -236,6 +253,7 @@ export function CategoryPanel({ target }: { target: Interactable }) {
             <div className="flex shrink-0 items-center justify-center bg-ink md:h-full md:flex-1">
               <video
                 key={clip.slug}
+                ref={letGo}
                 src={clip.video ?? undefined}
                 poster={clip.image ?? undefined}
                 controls
@@ -249,7 +267,7 @@ export function CategoryPanel({ target }: { target: Interactable }) {
             </div>
             <div className="md:w-[26rem] md:shrink-0">
               <p className="hq-label text-signal" data-testid="category-position">
-                {category.number} · {name} · {studio.position(playing! + 1, films.length)}
+                {categoryById(clip.section).number} · {studio.categories[clip.section].name} · {studio.position(playing! + 1, films.length)}
               </p>
               <h3 className="mt-3 font-display text-2xl font-semibold leading-tight text-paper" data-testid="category-title">
                 {clip.title[locale]}
@@ -268,9 +286,23 @@ export function CategoryPanel({ target }: { target: Interactable }) {
                 <button type="button" className="hq-action" onClick={() => back()} data-autofocus="" data-testid="category-back">
                   <span aria-hidden="true">←</span> {studio.back}
                 </button>
-                <button type="button" className="hq-action" onClick={() => use(watching(clip))} data-testid="category-big">
+                <button type="button" className="hq-action" onClick={() => use(watching(clip.slug))} data-testid="category-big">
                   {studio.big}
                 </button>
+                {walkBySlug(clip.slug) && (
+                  <button
+                    type="button"
+                    className="hq-action disabled:opacity-60"
+                    disabled={strip === clip.slug}
+                    onClick={() => {
+                      chooseWalk(clip.slug);
+                      close();
+                    }}
+                    data-testid="category-strip"
+                  >
+                    {strip === clip.slug ? studio.walk.taken : studio.walk.take}
+                  </button>
+                )}
               </div>
               <div className="mt-4 flex gap-3">
                 <button type="button" className="hq-label hq-link min-h-11 px-1" onClick={() => step(-1)} aria-label={studio.previous} data-testid="category-previous">
@@ -298,10 +330,45 @@ export function SkillPanel() {
   const { studio, stations } = useDictionary();
   const locale = useLocale();
   const skill = FILMS.skill;
+  const making = useCrew((state) => state.making);
+  const film = making ? clipBySlug(making.slug) : undefined;
+  const edition = making?.what === "edition" ? editionOf(making.slug) : null;
+  const lit = edition && making ? stepsShown(making.slug) : [];
+  const { making: words } = studio.crew;
 
   return (
     <PanelShell label={stations.technology.name} title={skill.name} testId="skill-panel" scene>
       <div>
+        {/* Asked of a film: what has been looked at of it, or that this is how the studio works, and no film's own record. */}
+        {making && film && (
+          <section className="mb-7 border-l-2 border-signal pl-4" data-testid="making" data-film={film.slug} data-what={making.what}>
+            {edition ? (
+              <>
+                <p className="hq-label text-signal">
+                  {words.thisFilm} · {film.title[locale]}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-paper" data-testid="making-edition">
+                  {edition.cuts.length === 0
+                    ? words.oneTake(timecode(edition.from), timecode(edition.to))
+                    : words.cuts(edition.cuts.length, timecode(edition.from), timecode(edition.to), edition.cuts.map((at) => timecode(at)).join(", "))}{" "}
+                  {edition.sound ? words.sound : words.silent}
+                </p>
+                <button
+                  type="button"
+                  className="hq-action mt-3"
+                  onClick={() => useCrew.getState().toDesk(film.slug)}
+                  data-testid="making-desk"
+                >
+                  {words.desk}
+                </button>
+              </>
+            ) : (
+              <p className="text-sm leading-relaxed text-paper" data-testid="making-general">
+                {words.general}
+              </p>
+            )}
+          </section>
+        )}
         <p className="hq-label hq-reveal text-signal" style={reveal(0)} data-testid="skill-version">
           v{skill.version} · {studio.licence(skill.licence)}
         </p>
@@ -328,7 +395,7 @@ export function SkillPanel() {
         </h3>
         <ol className="mt-3 flex flex-wrap gap-2" data-testid="skill-flow">
           {skill.flow.map((step, at) => (
-            <li key={step.en} className="hq-label border border-line px-2 py-1 text-paper">
+            <li key={step.en} className={`hq-label border px-2 py-1 ${lit.includes(at) ? "border-signal bg-signal/15 text-paper" : lit.length > 0 ? "border-line text-smoke" : "border-line text-paper"}`} data-lit={lit.includes(at)}>
               <span className="text-signal">{String(at + 1).padStart(2, "0")}</span> {step[locale]}
             </li>
           ))}

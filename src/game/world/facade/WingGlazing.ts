@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, ShapeUtils, Vector2 } from "three";
 import { HASH } from "@/game/world/city/CityDistrict";
 import { HQ } from "@/game/world/layout";
-import { WING_GLASS, type Point2 } from "@/game/world/layout/massing";
+import { WING_PANE, type Point2 } from "@/game/world/layout/massing";
 
 /**
  * How far back the rooms behind the glass go, in metres: a storey's height, so that a room
@@ -142,7 +142,7 @@ export class WingGlazing {
 
   constructor(lamp: readonly [number, number, number]) {
     this.mesh = new Mesh(
-      polygonGeometry(WING_GLASS, 0.02),
+      polygonGeometry(WING_PANE, 0.02),
       new ShaderMaterial({
         name: "wing-glazing",
         vertexShader: VERTEX,

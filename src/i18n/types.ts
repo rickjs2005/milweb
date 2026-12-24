@@ -1,11 +1,16 @@
+import type { BenchId } from "@/data/atelier";
 import type { CharacterId, GuideFloor, StaffId } from "@/data/characters";
 import type { LoungeQuestion } from "@/data/lounge";
 import type { NetworkId } from "@/data/social";
 import type { ShotId } from "@/game/camera/shots";
+import type { Shot } from "@/store/crew";
 import type { InteractionKind } from "@/game/interaction/interactables";
+import type { CollectionId, NatureId, RouteId, WayIn } from "@/data/stage";
 import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
 import type { SentenceId } from "@/game/world/lobby/sentences";
+import type { CaptionId, LineId, RequestId } from "@/store/lobby";
 import type { BayId, FloorId } from "@/game/world/places";
+import type { FormId } from "@/game/world/floors/lab/neural/plan";
 import type { ZoneId } from "@/game/world/zones";
 import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
 import type { LightSection } from "@/lib/experience-mode";
@@ -208,19 +213,15 @@ export interface Dictionary {
     concept: string;
     /** Under work that was ordered and delivered. */
     client: string;
-    /** On the big screen of the media floor while nothing plays: what to do to see something. */
-    idle: string;
     /** What a sheet of the sketch room is called, before its number: "Sketch 03". */
     sketch: string;
     /** What a piece of the Lab is called, before its number: "Experiment 03". */
     experiment: string;
     /** Over each bay of the gallery of projects: what hangs there, in a word or two. */
     bays: Record<BayId, string>;
-    /** Over the plate beside the Projects floor's featured project. */
-    featured: string;
   };
 
-  /** The sentence on the slab in the lobby, and the panel that says where it comes from. */
+  /** The memorial's own sentence, and where it comes from: read at the slab in the lobby, with the others. */
   memorial: {
     title: string;
     quote: string;
@@ -232,34 +233,82 @@ export interface Dictionary {
   };
 
   /**
-   * The other sentences on the lobby's walls, each as the memorial's is: real, with where and
+   * The other sentences the lobby keeps, each as the memorial's is: real, with where and
    * when it was said, and — where `quote` is a translation — what was actually said.
    */
   sentences: Record<SentenceId, { quote: string; original: string | null; author: string; source: string; note: string }>;
 
-  /**
-   * The desk in the lobby. Nobody's name is translated. `visitor` is what the visitor asked to
-   * be called, or "" when they did not say: each sentence has to read well both ways.
-   */
+  /** The desk in the lobby. Nobody's name is translated. */
   reception: {
     title: string;
-    /** At the desk: the first thing the receptionist says. */
-    greeting: (name: string, visitor: string) => string;
-    /** From across the lobby, as she waves: her hello and her question. */
-    hello: (name: string, visitor: string) => string;
-    directory: string;
-    way: string;
-    /** Her question, at the desk: does the visitor want to see the building, or is it quick? */
-    ask: string;
-    /** The two answers to it. */
-    tour: string;
-    hurry: string;
-    /** In a hurry: what she says before Rick's own words on how he works. */
-    hurryLead: string;
-    /** The headings over his words. */
+    /** For a visitor in a hurry: the headings over Rick's own words on how he works. */
     topics: { process: string; time: string; budget: string; support: string };
     /** Over the ways to talk to him. */
     channels: string;
+  };
+
+  /**
+   * The reception as a visitor finds it (23 Dec 2026): what whoever receives says, and what can be answered; the
+   * miniature of the building and its directory; the way to the lifts; the sentences kept by the waiting area.
+   * She speaks when she is spoken to, a sentence at a time, and every one of these is a choice somebody made.
+   */
+  lobby: {
+    /** What she is, said beside her name: a guide of this place, and not a person at a desk. */
+    kind: string;
+    talk: (first: string) => string;
+    /** Her first words. `visitor` is what they asked to be called, or "": it is said once, as they wrote it. */
+    open: (first: string, visitor: string) => string;
+    /** Everything else she says, by the turn of the conversation (store/lobby.ts, LINES). */
+    lines: Record<Exclude<LineId, "open">, string>;
+    /** The three ways to begin, and the other answers. */
+    answers: {
+      tour: string;
+      floor: string;
+      alone: string;
+      request: string;
+      directory: string;
+      walk: string;
+      back: string;
+      yes: string;
+      later: string;
+      ready: string;
+      trying: string;
+      background: string;
+      projects: string;
+      contact: string;
+      similar: string;
+      done: string;
+    };
+    /** What a visitor may be after, in their own words. */
+    requests: Record<RequestId, string>;
+    /** Said out in the room, with nothing open. */
+    captions: Record<CaptionId, string>;
+    directory: {
+      title: string;
+      /** While no floor is looked at nor decided on: how to see what is on one. */
+      hint: string;
+      /** Under a floor that is only being looked at, and under the one decided on. */
+      preview: string;
+      destination: string;
+      /** The button that decides on the floor being looked at (a finger looks first, and then decides). */
+      confirm: (stop: string) => string;
+      follow: string;
+      cancel: string;
+      /** On a floor that would not open the last time. */
+      lost: string;
+    };
+    /** The way to the lifts, in words: said only of what is so. */
+    way: {
+      panel: (name: string) => string;
+      enter: (name: string, side: string) => string;
+      left: string;
+      right: string;
+    };
+    /** What the key does at the lifts, with a floor decided on. */
+    lift: { go: (stop: string) => string; other: string; call: (stop: string) => string; change: string };
+    /** What is written on the things of the room. */
+    signs: { lifts: string; idle: string; floors: (count: number) => string; choose: string; cabins: readonly [string, string]; headline: string; read: string };
+    reflections: { label: string; title: string; previous: string; next: string; position: (at: number, of: number) => string };
   };
 
   /** The panel of a piece of work. */
@@ -283,10 +332,6 @@ export interface Dictionary {
     /** On the card of the next project, at the foot of the last chapter. */
     upNext: string;
     index: {
-      title: string;
-      /** Under the title: how many projects in how many bays, and what choosing one does. */
-      lead: (projects: number, bays: number) => string;
-      keys: string;
       /** What the marks on a card mean. */
       film: string;
       live: string;
@@ -457,6 +502,63 @@ export interface Dictionary {
   };
 
   /**
+   * The Neural Core over the Lab's pit (lab/neural, play/NeuralPanel.tsx): the six forms it takes, what
+   * is found in each, and the ways on from it. The projects' own words are the catalogue's.
+   */
+  neural: {
+    /** Where the visitor is while they look into it, in place of the floor's name. */
+    place: string;
+    /** For a screen reader: what this is. */
+    title: string;
+    /** Each form: its name between the arrows; a line on it, in the list of the six; and what is seen, for whoever cannot see it. */
+    forms: Record<FormId, { name: string; line: string; alt: string }>;
+    previous: string;
+    next: string;
+    /** The three ways besides the arrows: the six by name, the projects as a list, and the exercise. */
+    choose: string;
+    list: string;
+    python: string;
+    close: string;
+    /** Turns it back to how it stands, and the camera to where it was. */
+    reset: string;
+    /** What a hand can do with it, said once. */
+    hint: string;
+    /** How it is used in a form that has no lights to pick. */
+    turn: string;
+    /** The lights of the projects, as a group; and one of them. */
+    lights: string;
+    light: (number: string, name: string) => string;
+    /** Over a project's name: "Project 02 / 06". */
+    position: (at: string, of: string) => string;
+    gallery: string;
+    /** From a project back to all of them, by what they are in each form. */
+    backTo: Record<"brain" | "dna" | "galaxy", string>;
+    /** The helix: over a project's technologies, over all of them, and what is shown of the one asked about. */
+    madeOf: string;
+    technologies: string;
+    madeWith: (technology: string) => string;
+    clear: string;
+    /** The headquarters: over its floors; what lights one, and puts it out; what goes there; and where the visitor is. */
+    storeys: string;
+    show: string;
+    hide: string;
+    go: string;
+    here: string;
+    /** The Genesis: its concept, and the way to its room. */
+    concept: string;
+    fold: string;
+    door: string;
+    /** From the gallery, or from the exercise. */
+    back: string;
+    /** What Leon says, once, to whoever comes to the post. */
+    leon: string;
+    /** The credit of the brain's surface, as its licence asks. */
+    credit: { label: string; by: string; under: string; adapted: string };
+    /** The text version's account of it. */
+    note: string;
+  };
+
+  /**
    * The black hole a visitor makes at the Lab's pit with one line of Python (lab/Hole.ts,
    * play/HolePanel.tsx). The code itself is not here: it is the same in every language, with a
    * decimal point, because it is what runs.
@@ -492,6 +594,8 @@ export interface Dictionary {
     compare: string;
     change: string;
     back: string;
+    /** From the result, back to the Neural Core the hole was made of. */
+    toCore: string;
     /** Python could not be loaded: what is said, and what can be done. */
     failed: string;
     retry: string;
@@ -557,7 +661,8 @@ export interface Dictionary {
     /** What the key does in front of a guide. */
     talk: Record<GuideFloor, string>;
     /** What a guide says as it waves, a step out of the lift. */
-    hello: (floor: GuideFloor, visitor: string) => string;
+    /** By the lifts, as they wave. The media floor's people say theirs in `studio.crew`: there it is a question, with its answers. */
+    hello: (floor: Exclude<GuideFloor, "media">, visitor: string) => string;
     /** What a guide says when spoken to: its floor, in two or three sentences. */
     intro: Record<GuideFloor, string>;
     /** Over the ways a guide offers. */
@@ -567,6 +672,7 @@ export interface Dictionary {
       featured: (name: string) => string;
       index: string;
       quote: string;
+      walk: string;
       cinema: string;
       core: string;
       skill: string;
@@ -738,10 +844,202 @@ export interface Dictionary {
   lab: {
     core: string;
   };
+  /** The exhibition of the Projects floor (22 Dec 2026): its stage, Caio's bench, its archive, and what is said there. */
+  stage: {
+    archive: string;
+    works: string;
+    hint: string;
+    collections: Record<CollectionId, string>;
+    natures: Record<NatureId, string>;
+    devices: Record<"desktop" | "tablet" | "phone", string>;
+    explore: (name: string) => string;
+    all: string;
+    open: Record<WayIn, string>;
+    inside: string;
+    dossier: string;
+    yours: string;
+    example: string;
+    reset: string;
+    control: (name: string) => string;
+    percent: (value: number) => string;
+    drag: string;
+    plan: { show: string; hide: string };
+    apart: string;
+    parts: readonly string[];
+    count: { less: string; more: string; amount: string };
+    then: string;
+    see: (name: string) => string;
+    keep: string;
+    routes: {
+      title: string;
+      names: Record<RouteId, string>;
+      at: (number: number, total: number) => string;
+      next: (name: string) => string;
+      end: string;
+      leave: string;
+      /** What each stop of the systems' route is: a tool in use, a study, a product being made. */
+      systems: Readonly<Record<string, string>>;
+    };
+    /** Sofia: her one question to whoever arrives, and the ways she offers to whoever speaks to her. */
+    sofia: {
+      welcome: string;
+      called: string;
+      talk: string;
+      other: string;
+      alone: string;
+      resume: (name: string) => string;
+      wants: Record<"client" | "play" | "system" | "caio", { title: string; line: string }>;
+    };
+    /** Caio: what he asks whoever comes to him with nothing chosen. */
+    caio: { ask: string; page: { title: string; line: string }; object: { title: string; line: string }; system: { title: string; line: string }; screens: (name: string) => string; sofia: { title: string; line: string } };
+    /** What either of them says that is not about one work (those lines are in data/scripts.ts). */
+    lines: Record<"coming" | "again" | "screens" | "layers" | "noticed" | "ask" | "offer" | "test", string>;
+    pass: { call: string; thanks: string; hush: string };
+    /** By the lifts, before anything has been opened. */
+    hall: { label: string; choose: string; guided: string };
+    /** The lit line on the floor, in words. */
+    way: { to: Record<"stage" | "bench" | "board", string>; open: string; stop: string };
+    /** The two pages of the same company, on the bench. */
+    duet: { label: string; title: string; first: string; piece: string; between: string; device: string; desktop: string; phone: string; how: string; yes: string; no: string; compare: string; open: (name: string) => string; end: string; lost: string; lostPhone: string; drag: string };
+    paint: { tags: readonly [string, string]; loading: string; compare: string; one: string; divider: string; second: string; lost: string };
+    together: string;
+    /** The portfolio's two versions: seen alone, and left without a word. */
+    ending: { hint: string; marks: readonly [string, string]; again: (name: string) => string; office: string };
+    /** What people ask the two of them, and what they can truthfully answer. */
+    questions: { title: string } & Record<"sales" | "like" | "said" | "beginner" | "code" | "made", { ask: string; answer: string; go: string }>;
+    bench: { title: string; screens: string; layers: string; spread: string; back: string; names: Record<"background" | "subject" | "interface", string>; missing: string };
+    find: { title: string; search: string; placeholder: string; collection: string; nature: string; every: string; clear: string; found: (count: number) => string; none: string };
+    team: { quiet: string; call: string; note: string };
+    /** Where the 3D stopped: the way to the projects as text. */
+    lost: string;
+  };
 
   /** The Media Studio: its main station's name, the Central Audiovisual's panels, gallery and player, the skill's board and panel. */
   studio: {
-    suite: string;
+    /**
+     * The people of the media floor and the visitor (Rick's brief of 22 Dec 2026, "Direção dos
+     * personagens"): what Lara and Andre say, one short line at a time, and what can be answered.
+     */
+    crew: {
+      /** What each is doing where they are: over the prompt, by whoever comes near. */
+      doing: { door: string; set: string; light: string; desk: string; walking: string; with: string };
+      team: string;
+      call: string;
+      quiet: string;
+      quietNote: string;
+      about: (name: string) => string;
+      short: string;
+      lines: {
+        invite: string;
+        called: string;
+        way: string;
+        straight: string;
+        frame: string;
+        framed: Record<Shot, string>;
+        send: string;
+        doing: string;
+        result: Record<Shot, string>;
+        comparing: string;
+        directly: string;
+        after: string;
+        strip: string;
+        stripTouch: string;
+        kinds: string;
+        offer: (title: string) => string;
+        offerWhole: (title: string) => string;
+        sound: string;
+        made: string;
+        madeOnly: string;
+        ended: string;
+      };
+      options: {
+        direct: string;
+        films: string;
+        alone: string;
+        walk: string;
+        preview: string;
+        wide: string;
+        close: string;
+        swap: string;
+        send: string;
+        leave: string;
+        compare: string;
+        compareHere: string;
+        repeat: string;
+        finish: string;
+        commercial: string;
+        presentation: string;
+        edit: string;
+        watch: (length: string) => string;
+        explore: string;
+        another: string;
+        made: string;
+        hear: string;
+        notNow: string;
+        stop: string;
+        like: (title: string) => string;
+        change: string;
+        see: (title: string) => string;
+        edition: string;
+        process: string;
+        back: string;
+      };
+      /** The scene's own words: the finder's label, and that nothing is recorded. */
+      scene: { label: string; title: string; finder: string; onScreen: string; note: string; films: (count: number) => string };
+      test: { without: string; with: string };
+      blocked: string;
+      /** How this film was made, against how the studio works: which is which is always said. */
+      making: { thisFilm: string; oneTake: (from: string, to: string) => string; cuts: (count: number, from: string, to: string, at: string) => string; sound: string; silent: string; desk: string; general: string };
+    };
+    /** The archive on the wall: its title beside the house's name, and the way to every film. */
+    archive: { title: string; all: string };
+    /** Every film of the room, as the gallery heads it and says of it. */
+    everything: { name: string; about: string };
+    /** The desk's monitor: the films that can be put on it, the excerpt, what runs under its frames. */
+    monitor: { bin: string; excerpt: string; sound: string; motion: string; silent: string; cuts: (count: number) => string };
+    /** Going through a film on the strip, and the bar for whoever would rather not walk. */
+    walk: {
+      label: string;
+      /** Opens the excerpt's bar for whoever is not on the strip, and folds it again. */
+      open: string;
+      fold: string;
+      hint: string;
+      hintBar: string;
+      seek: string;
+      watch: string;
+      /** While going through it: watch it whole from this moment. */
+      here: string;
+      all: (films: number) => string;
+      previous: string;
+      next: string;
+      /** In the player: lays this film along the strip; and says so when it is the one there. */
+      take: string;
+      taken: string;
+      /** "00:12 de 00:23". */
+      at: (time: string, end: string) => string;
+    };
+    /** The editing desk: comparing what there is of a film. */
+    compare: {
+      label: string;
+      title: string;
+      films: string;
+      play: string;
+      hold: string;
+      soundTitle: string;
+      with: string;
+      without: string;
+      soundNote: string;
+      silentNote: string;
+      cutsTitle: string;
+      cut: (time: string) => string;
+      before: string;
+      after: string;
+      oneTake: string;
+      raw: string;
+      watch: string;
+    };
+    /** The set's making-of films: the way to all of them. */
+    set: { all: string };
     /** Each category of film: its name, what it is for (a line, on its panel) and what it holds (its gallery). */
     categories: Record<"edits" | "apresentacoes" | "comercial" | "social" | "bastidores", { name: string; line: string; about: string }>;
     /** "18 vídeos". */
@@ -782,8 +1080,6 @@ export interface Dictionary {
     onNow: string;
     /** What a frame is called, before its number. */
     frame: string;
-    /** How many films the room has: "6 films". */
-    count: (films: number) => string;
     previous: string;
     next: string;
     pause: string;
@@ -796,12 +1092,6 @@ export interface Dictionary {
     seek: string;
     /** The parts of the programme, by name. */
     sections: { edits: string; apresentacoes: string; comercial: string; social: string; bastidores: string };
-    /** What the room is, on the board beside the screen at rest: a title, the words lit after it, a line under them. */
-    room: { title: string; highlight: string; sub: string };
-    /** Over the far board's timeline of the film on: "Timeline". */
-    timeline: string;
-    /** How many cuts the film has; a film without one is one take. */
-    cuts: (count: number) => string;
     /** The button that opens the whole programme in the bar, and its list's name. */
     programme: string;
     /** Over the name of the skill the films are made with. */
@@ -844,5 +1134,70 @@ export interface Dictionary {
     unfold: string;
     /** The line the text version of the site says of it (the Lab's experiments end with it). */
     note: string;
+  };
+  /**
+   * The sketch room as an atelier ("O Ateliê do Impossível", 20 Dec 2026): the words on its far wall,
+   * of the macaw over its table, of the coffee farm's book, of the wave of wooden balls, of the paper
+   * city, of the notebook with every sketch in it, and what the artist of the floor says and offers.
+   */
+  atelier: {
+    /** The far wall's letters, after the floor's number. */
+    inscription: string;
+    /** The macaw, taken from the drawing to the feathers: what to do, the three stages, the slider's name. */
+    macaw: {
+      title: string;
+      hint: string;
+      stages: readonly [string, string, string];
+      slider: string;
+      /** The credit of the 3D model it is built on (CC BY 4.0): before the work, "by", "under", and what was changed. */
+      credit: { label: string; by: string; under: string; adapted: string };
+    };
+    /** The coffee farm's book, looked into: its action (the piece's own), what the pointer does, the way back. */
+    book: { open: string; hint: string };
+    /** The wave of wooden balls: what to do, the push for whoever cannot drag, and one sentence on how it is made. */
+    wave: { title: string; hint: string; push: string; how: string };
+    /** The folded map of a piece that rises into a block of paper. */
+    city: { hint: string };
+    /** The notebook with every sketch: its title, what it is, the tab of all of them, how many a tab has. */
+    index: {
+      title: string;
+      intro: string;
+      all: string;
+      count: (count: string) => string;
+    };
+    /** The four benches' names, as the wall over each says them. */
+    benches: Readonly<Record<BenchId, string>>;
+    /** The way to every sketch, with how many there are: on the notebook under the macaw and in the menu. */
+    every: (count: string) => string;
+    /**
+     * A sketch's notebook, opened on its bench: its place in the room, the question, the tracing paper
+     * over its real picture and the button that lifts it, what can be done last (as its records allow),
+     * the object's own gesture where it has one, and the ways back.
+     */
+    draft: {
+      of: (at: string, of: string) => string;
+      question: string;
+      result: string;
+      reveal: string;
+      vellum: string;
+      actions: { play: string; open: string; demo: string; study: string };
+      none: string;
+      newTab: string;
+      farm: string;
+      city: string;
+      toRoom: string;
+      toIndex: string;
+      /** To the sketch before this one and the one after it, in the catalogue's order; `turn` names the two together. */
+      previous: string;
+      next: string;
+      turn: string;
+      /** The three frames under its film, and what picking one does ("0:06"). */
+      moments: string;
+      from: (time: string) => string;
+    };
+    /** The artist: the one line they say first, and the three ways they offer. */
+    artist: { says: string; ways: { concepts: string; skill: string; alone: string } };
+    /** The way out of anything looked into, back to the room. */
+    back: string;
   };
 }

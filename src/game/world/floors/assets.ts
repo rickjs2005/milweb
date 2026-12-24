@@ -41,6 +41,8 @@ export async function loadPicture(url: string): Promise<Texture> {
   }
   const bitmap = await loader.loadAsync(url);
   const texture = new Texture(bitmap);
+  // Its pixels are let go once they are on the GPU: what shape it has stays.
+  texture.userData.shape = bitmap.width / bitmap.height;
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   texture.minFilter = LinearMipmapLinearFilter;

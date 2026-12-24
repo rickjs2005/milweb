@@ -19,13 +19,15 @@ export function isTextIndexOpen(): boolean {
   return index !== null && document.activeElement instanceof Node && index.contains(document.activeElement);
 }
 
-export function openTextIndex(): void {
+/** @param part the part of it to go to (a floor's id), or its top */
+export function openTextIndex(part?: string): void {
   const index = textIndex();
   if (!index) return;
   const active = document.activeElement;
   opener = active instanceof HTMLElement && !index.contains(active) ? active : null;
   index.scrollTop = 0;
   index.focus({ preventScroll: true });
+  if (part) index.querySelector<HTMLElement>(`[data-floor="${part}"]`)?.scrollIntoView({ block: "start" });
 }
 
 export function closeTextIndex(): void {

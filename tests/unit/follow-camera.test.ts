@@ -40,7 +40,9 @@ describe("closeUpOpacity", () => {
 describe("FollowCamera", () => {
   it("steps out of a lift low and level: the doorway frames the floor's name, its head does not cut it", () => {
     const camera = new FollowCamera();
-    const floor = floorById("sketches");
+    // A floor whose doors open on the visitor still in the cabin, its name on the far wall (the sketch
+    // room was it until it became the atelier, 20 Dec 2026, whose doors open on the visitor out on its floor).
+    const floor = floorById("projects");
     // Three steps out of the cabin, facing the room (-x); the camera is still inside the doorway.
     const feet = new Vector3(HQ.lifts.wallX - 3.5, floor.y, HQ.lifts.centersZ[0]!);
     camera.snapBehind(feet, -Math.PI / 2, ARRIVAL_PITCH);

@@ -4,7 +4,7 @@ import { playerLink } from "@/game/player/link";
 import { PLAYER_MOTOR } from "@/game/player/motor";
 import { clearPresence, setPresence } from "@/game/world/presence";
 import { CinematicDirector, type DirectorOptions } from "./director";
-import { FollowCamera, widening } from "./follow";
+import { FollowCamera, widening, type ObstructionQuery } from "./follow";
 import { verticalFov } from "./framing";
 import { cameraSeat } from "./seatView";
 import { cameraCompose, type Composition } from "./compose";
@@ -46,7 +46,7 @@ export class CameraRigController {
   private wide = 0;
   /** How far the camera has gone from behind the character to a conversation's view: 0..1. */
   private seated = 0;
-  private readonly seat = { position: new Vector3(), target: new Vector3(), fov: FOLLOW_FOV, exact: false };
+  private readonly seat = { position: new Vector3(), target: new Vector3(), fov: FOLLOW_FOV, exact: false, seconds: SEAT_SECONDS as number };
   /** A composition the follow camera is going to (compose.ts): from where it was, how far along; null when none. */
   private composing: { from: Composition; to: Composition; along: number } | null = null;
   /** Where the visitor stood when the camera was last composed: walked on from, its aim goes back to them. */
@@ -57,6 +57,12 @@ export class CameraRigController {
   private readonly up = new Vector3();
   private readonly aim = new Vector3();
   private readonly pose = { position: new Vector3(), target: new Vector3() };
+  /** What stops the follow camera where there is a narrow way in: the building, and the way in itself. */
+  private readonly clearance: ObstructionQuery = (origin, direction, max) => {
+    const { sight, passage } = playerLink;
+    const reach = sight ? sight(origin, direction, max) : max;
+    return passage ? Math.min(reach, passage(origin, direction, max)) : reach;
+  };
 
   constructor(first: Shot) {
     this.director = new CinematicDirector(first);
@@ -162,7 +168,7 @@ export class CameraRigController {
         }
       }
       this.follow.local = playerLink.cameraLocal;
-      this.follow.update(playerLink.position, delta, playerLink.sight, this.pose);
+      this.follow.update(playerLink.position, delta, playerLink.passage ? this.clearance : playerLink.sight, this.pose);
       playerLink.cameraLift = this.follow.lift;
       playerLink.cameraYaw = this.follow.yaw;
       playerLink.cameraPitch = this.follow.pitch;
@@ -175,14 +181,17 @@ export class CameraRigController {
       fov = FOLLOW_FOV + this.wide;
 
       if (view) {
-        this.seat.position.fromArray(view.position);
-        this.seat.target.fromArray(view.target);
-        this.seat.fov = view.fov;
+        // From another seat, one that says how long it takes is gone over to: most of the way in that time, with no cut.
+        const over = view.seconds !== undefined && this.seated > 0 && !this.reducedMotion ? 1 - Math.exp((-3.6 * delta) / view.seconds) : 1;
+        this.seat.position.lerp(this.aim.fromArray(view.position), over);
+        this.seat.target.lerp(this.aim.fromArray(view.target), over);
+        this.seat.fov = MathUtils.lerp(this.seat.fov, view.fov, over);
         this.seat.exact = view.exact === true;
+        this.seat.seconds = view.seconds ?? SEAT_SECONDS;
       }
       const towards = view ? 1 : 0;
       if (this.seated !== towards) {
-        const step = this.reducedMotion ? 1 : delta / SEAT_SECONDS;
+        const step = this.reducedMotion ? 1 : delta / this.seat.seconds;
         this.seated = towards > this.seated ? Math.min(1, this.seated + step) : Math.max(0, this.seated - step);
       }
       if (this.seated > 0) {

@@ -17,6 +17,7 @@ Design notes
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -50,6 +51,8 @@ ALBEDO = {
     "steel": (0.075, 0.077, 0.082),
     "plaster": (0.22, 0.212, 0.20),
     "rug": (0.36, 0.345, 0.32),  # wool, in the office and in the lobby's lounge: paler than the floor it lies on shines
+    "wood": (0.155, 0.082, 0.043),  # walnut: the media floor's desk, its slats, the set's backdrop
+    "felt": (0.078, 0.073, 0.068),  # graphite acoustic felt: the media floor's panels and baffles
     "asphalt": (0.030, 0.030, 0.030),
     "water": (0.012, 0.014, 0.017),  # the two pools: nearly black, so they are all reflection
 }
@@ -58,6 +61,9 @@ ALBEDO = {
 # signal colour of the interface, international orange, and it appears once: the monogram.
 NEUTRAL = (1.0, 0.82, 0.62)  # ~3300 K: the building's light on stone
 INTERIOR = (1.0, 0.87, 0.71)  # ~3800 K: a touch whiter inside, for depth
+LOBBY = (1.0, 0.83, 0.635)  # ~3400 K: what the lobby's ceiling throws, near the portal's own light (23 Dec 2026)
+EDGE = (1.0, 0.75, 0.48)  # ~2700 K: what comes from behind its dark masses, on the pale stone
+BASE = (1.0, 0.6, 0.27)  # ~2100 K: the recess its desk, its pedestal and its seats stand on
 SIGNAL = (1.0, 0.078, 0.0)  # #ff4f00, the one saturated accent: the monogram on the slab
 
 # Runtime luminaire materials. Strengths are per strip (see `light()` below).
@@ -66,6 +72,7 @@ LIGHT_COLOR = {
     "light_interior": INTERIOR,
     "light_line": NEUTRAL,
     "light_ground": NEUTRAL,
+    "light_base": BASE,
     "light_window": SIGNAL,
 }
 
@@ -87,6 +94,7 @@ def parse_args():
     parser.add_argument("--sigma", type=float, default=1.1)
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--preview-exposure", type=float, default=0.5)
+    parser.add_argument("--shots", default="", help="only these of the review stills, by name, separated by commas")
     parser.add_argument("--skip-bake", action="store_true")
     parser.add_argument(
         "--reuse-bake",
@@ -130,6 +138,9 @@ def design(L):
     with its sliding doors and the desk are where they always were.
     """
     static, lights, glass, frames = [], [], [], []
+    # Light that is baked and never seen: what a lamp set out of sight throws, and what the
+    # miniature in the lobby gives to the stone it stands on. It is not exported.
+    unseen, spots = [], []
 
     H = L["podium"]["height"]
     pod, st, ck = L["podium"], L["stairs"], L["cheek"]
@@ -149,6 +160,16 @@ def design(L):
         piece.color = color or LIGHT_COLOR[role]
         lights.append(piece)
         return piece
+
+    def hidden(strength, color=NEUTRAL):
+        piece = Piece("light_cove", emit=strength)
+        piece.color = color
+        unseen.append(piece)
+        return piece
+
+    def spot(position, target, watts, degrees, color=NEUTRAL, soft=1.0, radius=0.12):
+        """A lamp set into a ceiling, aimed: its pool of light is baked, the lamp is nowhere."""
+        spots.append({"position": position, "target": target, "watts": watts, "degrees": degrees, "color": color, "soft": soft, "radius": radius})
 
     def along(a, b, t):
         return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
@@ -368,12 +389,8 @@ def design(L):
     terrace.rect("+y", H, -rw, -ph - shell, glaze_z, 0.0, weight=0.6)
     terrace.rect("+y", H, ph + shell, rw, glaze_z, 0.0, weight=0.6)
     terrace.rect("+y", H, -rw, rw, back, glaze_z, weight=0.6)
-    # The two lines of the plaza's axis carry on through the glass, in the plaza's own light, and
-    # end where one arrives: at the front of the desk.
-    FL = re["floorLines"]
-    for side in (-1, 1):
-        x = side * FL["x"]
-        light("light_ground", 5).rect("+y", H + LIFT, x - FL["width"] / 2, x + FL["width"] / 2, FL["farZ"], FL["nearZ"])
+    # The two lines of the plaza's axis end at the glass (23 Dec 2026): in the lobby the one line of
+    # light in the floor is the one that leads to the lifts, once somebody has chosen a floor.
     walls = surface("concrete", 0.5)
     walls.rect("+x", -rw, back, 0.0, H, ceiling)
     LF, ME, LM = L["lifts"], L["memorial"], L["lobbyMark"]
@@ -387,8 +404,20 @@ def design(L):
     walls.poly([(rw, H, inside), (gable_r[0], ceiling, inside), (rw, ceiling, inside)])
     surface("plaster", 0.4).rect("-y", ceiling, -rw, rw, back, 0.0)
     for x in (-10.8, -3.6, 3.6, 10.8):
-        light("light_interior", 50).rect("-y", ceiling - LIFT, x - 0.09, x + 0.09, back + 1.8, -1.8)
-    light("light_interior", 200).rect("-y", ceiling - LIFT, -rw + 0.9, rw - 0.9, back + 0.36, back + 0.54)
+        light("light_interior", 62, LOBBY).rect("-y", ceiling - LIFT, x - 0.09, x + 0.09, back + 1.8, -1.8)
+    # Over the back wall: enough to wash it from the top, short of where its joints would burn out.
+    light("light_interior", 135, LOBBY).rect("-y", ceiling - LIFT, -rw + 0.9, rw - 0.9, back + 0.36, back + 0.54)
+    # At the foot of the pale walls, where nothing stands against them, a cove in the floor: the
+    # walls are lit from both ends, and the room has an edge all the way round.
+    for x0, x1 in ((-rw + 0.45, -re["foot"]), (re["foot"], rw - 0.45)):
+        light("light_base", 28, EDGE).rect("+y", H + LIFT, x0, x1, back + 0.02, back + 0.07)
+    light("light_base", 28, EDGE).rect("+y", H + LIFT, -rw + 0.02, -rw + 0.07, back + 0.45, L["memorial"]["farZ"] - 0.45)
+    light("light_base", 28, EDGE).rect("+y", H + LIFT, rw - 0.07, rw - 0.02, back + 0.45, L["lifts"]["cladFarZ"] - 0.45)
+    # Lamps in the ceiling, close to the two side walls, aimed down them: a fan of light every
+    # other panel, over the dark masses and beside them.
+    for side in (-1, 1):
+        for z in re["washes"]:
+            spot((side * (rw - 0.5), ceiling - 0.05, z), (side * (rw - 0.1), H + 1.5, z), 2100, 38, LOBBY, 1.0, 0.07)
 
     # -- the lifts: two cabins behind the right wall, in a band of dark stone ----------------
     clad_x = rw - 0.09
@@ -402,7 +431,7 @@ def design(L):
     clad.rect("-z", LF["cladFarZ"], clad_x, rw, H, clad_top)
     clad.rect("+y", clad_top, clad_x, rw, LF["cladFarZ"], LF["cladNearZ"])
     # A line on the ledge of the cladding washes the pale stone above it.
-    light("light_cove", COVE).rect("+y", clad_top + LIFT, clad_x + 0.01, clad_x + 0.08, LF["cladFarZ"] + 0.45, LF["cladNearZ"] - 0.45)
+    light("light_cove", COVE * 0.72, EDGE).rect("+y", clad_top + LIFT, clad_x + 0.01, clad_x + 0.08, LF["cladFarZ"] + 0.45, LF["cladNearZ"] - 0.45)
     cab_x0 = rw + LF["wall"]
     cab_x1 = cab_x0 + LF["cabinDepth"]
     cab_top = H + LF["cabinHeight"]
@@ -433,11 +462,11 @@ def design(L):
     stone.rect("+z", ME["nearZ"], -rw, mem_x, H, ME["top"], weight=0.7)
     stone.rect("-z", ME["farZ"], -rw, mem_x, H, ME["top"], weight=0.7)
     stone.rect("+y", ME["top"], -rw, mem_x, ME["farZ"], ME["nearZ"], weight=0.4)
-    light("light_ground", 28).rect("+y", H + LIFT, mem_x + 0.27, mem_x + 0.36, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
-    light("light_cove", COVE).rect("+y", ME["top"] + LIFT, -rw + 0.01, -rw + 0.08, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
+    light("light_base", 24, EDGE).rect("+y", H + LIFT, mem_x + 0.27, mem_x + 0.36, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
+    light("light_cove", COVE * 0.72, EDGE).rect("+y", ME["top"] + LIFT, -rw + 0.01, -rw + 0.08, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
     seat = ME["bench"]
     surface("blackstone", 1.0).box(seat["x0"], seat["x1"], H + 0.08, H + seat["height"], seat["z0"], seat["z1"], skip="-y")
-    light("light_ground", 10).box(
+    light("light_base", 12).box(
         seat["x0"] + 0.08, seat["x1"] - 0.08, H, H + 0.08, seat["z0"] + 0.08, seat["z1"] - 0.08, skip="+y -y"
     )
 
@@ -451,7 +480,7 @@ def design(L):
     panel.rect("+y", LM["top"], -mark_hw, mark_hw, back, mark_z, weight=0.4)
     # The third line of the family, higher and in the middle: from the plaza, through the glass,
     # the lobby is three horizontal lines of light.
-    light("light_cove", COVE).rect("+y", LM["top"] + LIFT, -mark_hw + 0.45, mark_hw - 0.45, back + 0.01, back + 0.08)
+    light("light_cove", COVE * 0.72, EDGE).rect("+y", LM["top"] + LIFT, -mark_hw + 0.45, mark_hw - 0.45, back + 0.01, back + 0.08)
     for side in (-1, 1):
         e0, e1 = sorted((side * (mark_hw + 0.09), side * (mark_hw + 0.15)))
         light("light_line", 22).rect("+z", back + LIFT, e0, e1, H + 0.45, LM["top"] - 0.45)
@@ -462,13 +491,33 @@ def design(L):
         mark_z + 0.05,
     )
 
+    # The desk: a block of dark stone off the floor, on a plinth of light set back all round it.
+    # (The joint of pale metal under its top is the runtime's: lobby/fittings.ts.)
     desk = re["desk"]
-    surface("blackstone", 1.0).box(
-        -desk["halfWidth"], desk["halfWidth"], H, H + desk["height"], desk["backZ"], desk["frontZ"], skip="-y"
+    gap, set_back = desk["plinth"], desk["inset"]
+    surface("blackstone", 1.2).box(
+        -desk["halfWidth"], desk["halfWidth"], H + gap, H + desk["height"], desk["backZ"], desk["frontZ"], skip="-y"
     )
-    light("light_line", 30, INTERIOR).rect(
-        "+z", desk["frontZ"] + LIFT, -desk["halfWidth"] + 0.1, desk["halfWidth"] - 0.1, H + 0.02, H + 0.05
+    light("light_base", 17).box(
+        -desk["halfWidth"] + set_back, desk["halfWidth"] - set_back, H, H + gap, desk["backZ"] + set_back, desk["frontZ"] - set_back,
+        skip="+y -y",
     )
+
+    # -- the building in miniature (23 Dec 2026): its pedestal, before the memorial. The model on it
+    #    is the runtime's (lobby/Miniature.ts); what it gives to the stone round it is baked here. ----
+    MO = re["model"]
+    m_top = H + MO["height"]
+    surface("blackstone", 1.5).box(MO["x0"], MO["x1"], H + MO["plinth"], m_top, MO["z0"], MO["z1"], skip="-y")
+    light("light_base", 14).box(
+        MO["x0"] + MO["inset"], MO["x1"] - MO["inset"], H, H + MO["plinth"], MO["z0"] + MO["inset"], MO["z1"] - MO["inset"], skip="+y -y"
+    )
+    m_x, m_z, per = MO["origin"]["x"], MO["origin"]["z"], 1.0 / MO["scale"]
+    # Its lit entrance, as wide as the arch and as tall as the lobby's glass, looking into the room.
+    hidden(3.2).rect("+x", m_x + 0.16, m_z - 13 * per, m_z + 13 * per, m_top + 0.05, m_top + 11 * per)
+    # And a lamp over it, as over anything a room is there to show; another over whoever receives.
+    spot((m_x + 3.3, ceiling - 0.05, m_z + 0.6), (m_x + 0.15, m_top + 0.4, m_z), 900, 17, LOBBY, 0.9)
+    guide = re["guide"]["post"]
+    spot((guide["x"] + 1.7, ceiling - 0.05, guide["z"] + 3.4), (guide["x"], H + 0.6, guide["z"]), 520, 15, LOBBY, 0.9)
 
     # -- the lobby is a place to wait in: a lounge by the glass, trees in planters, a bench, a
     #    lamp over the desk. All from `reception.decor`, which the colliders and the trees of
@@ -484,7 +533,7 @@ def design(L):
             x0, x1, z0, z1 = sofa["x0"], sofa["x1"], sofa["z0"], sofa["z1"]
             seat = H + SO["seat"]
             surface("blackstone", 1.0).box(x0, x1, H + 0.08, seat, z0, z1, skip="-y +y")
-            light("light_ground", 5).box(x0 + 0.08, x1 - 0.08, H, H + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y")
+            light("light_base", 9).box(x0 + 0.08, x1 - 0.08, H, H + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y")
             # The cushion is the seat's whole top: nothing of the stone shows round it.
             surface("rug", 1.0).box(x0, x1, seat, seat + SO["cushion"], z0, z1, skip="-y")
             b0, b1 = (z1, z1 + SO["backDepth"]) if sofa["back"] > 0 else (z0 - SO["backDepth"], z0)
@@ -493,7 +542,7 @@ def design(L):
         table = D["table"]
         tx0, tx1, tz0, tz1, ttop = table["x0"], table["x1"], table["z0"], table["z1"], H + table["height"]
         surface("blackstone", 1.0).box(tx0, tx1, H + 0.08, ttop, tz0, tz1, skip="-y")
-        light("light_ground", 5).box(tx0 + 0.08, tx1 - 0.08, H, H + 0.08, tz0 + 0.08, tz1 - 0.08, skip="+y -y")
+        light("light_base", 9).box(tx0 + 0.08, tx1 - 0.08, H, H + 0.08, tz0 + 0.08, tz1 - 0.08, skip="+y -y")
         # Something left on it to read: two pale sheets, one across the other's corner.
         surface("plaster", 1.0).rect("+y", ttop + LIFT, tx0 + 0.27, tx0 + 0.9, tz0 + 0.18, tz1 - 0.24)
         surface("plaster", 1.0).rect("+y", ttop + 2 * LIFT, tx0 + 0.63, tx0 + 1.17, tz0 + 0.3, tz1 - 0.15)
@@ -502,7 +551,7 @@ def design(L):
         surface("blackstone", 1.0).box(
             bench["x0"], bench["x1"], H + 0.08, H + bench["height"], bench["z0"], bench["z1"], skip="-y"
         )
-        light("light_ground", 10).box(
+        light("light_base", 12).box(
             bench["x0"] + 0.08, bench["x1"] - 0.08, H, H + 0.08, bench["z0"] + 0.08, bench["z1"] - 0.08, skip="+y -y"
         )
 
@@ -523,18 +572,20 @@ def design(L):
             surface("blackstone", 1.0).box(x - half, x + half, H, ptop, z - half, z + half, skip="-y")
             light("light_ground", 8).rect("+y", ptop + LIFT, x - 0.15, x + 0.15, z - half + 0.1, z - half + 0.18)
 
-        # Over the desk, a bar of light hung from the ceiling: it brings the tall room down to
-        # the height of the person one talks to.
+        # Over the desk, a bar of light held out from the panel behind it by two arms: it brings the
+        # tall room down to the height of the person one talks to. It hung from the ceiling on two
+        # rods, once, and from the doors one of them always stood across the monogram.
         PD = D["pendant"]
         py0, py1 = H + PD["y"], H + PD["y"] + 0.06
         surface("steel", 0.8).box(PD["x0"], PD["x1"], py0, py1, PD["z"] - 0.05, PD["z"] + 0.05)
         light("light_line", 60).rect("-y", py0 - LIFT, PD["x0"] + 0.09, PD["x1"] - 0.09, PD["z"] - 0.02, PD["z"] + 0.02)
-        rods = Piece("metal")
-        for rx in PD["rods"]:
-            rods.box(rx - 0.01, rx + 0.01, py1, ceiling, PD["z"] - 0.01, PD["z"] + 0.01, skip="-y +y")
-        frames.append(rods)
+        light("light_line", 6).rect("+z", PD["z"] + 0.05 + LIFT, PD["x0"] + 0.02, PD["x1"] - 0.02, py0, py0 + 0.022)
+        arms = Piece("metal")
+        for ax in PD["arms"]:
+            arms.box(ax - 0.015, ax + 0.015, py0 + 0.015, py1 - 0.015, mark_z, PD["z"] - 0.05, skip="-z +z")
+        frames.append(arms)
 
-        # On the desk, two screens that face whoever works there: from the room, their backs.
+        # On the desk, at the end one works at, a screen that faces whoever works there: from the room, its back.
         desk_top = H + desk["height"]
         for screen in D["screens"]:
             sz = desk["backZ"] + 0.24
@@ -637,7 +688,7 @@ def design(L):
             frame.box(jamb0, jamb1, head + 0.12, po["top"], glaze_z - 0.04, glaze_z + 0.04, skip="-y +y")
     frames.append(frame)
 
-    return {"static": static, "lights": lights, "glass": glass, "frames": frames}
+    return {"static": static, "lights": lights, "glass": glass, "frames": frames, "unseen": unseen, "spots": spots}
 
 
 def door_pieces(L, side):
@@ -692,7 +743,21 @@ def add_camera(name, position, target, lens):
     return camera
 
 
-def render_previews(out_dir, exposure):
+def add_spot(name, position, target, watts, degrees, color, soft, radius):
+    data = bpy.data.lights.new(name, "SPOT")
+    data.energy = watts
+    data.color = color
+    data.spot_size = math.radians(degrees)
+    data.spot_blend = soft
+    data.shadow_soft_size = radius
+    lamp = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(lamp)
+    lamp.location = to_blender(position)
+    lamp.rotation_euler = (to_blender(target) - lamp.location).to_track_quat("-Z", "Y").to_euler()
+    return lamp
+
+
+def render_previews(out_dir, exposure, only=()):
     """Quick Cycles stills of the bake scene: checks massing and light before the long bake."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -714,9 +779,12 @@ def render_previews(out_dir, exposure):
         ("lobby", (6.0, 2.6, -1.2), (-3.0, 4.5, -14.0), 18),
         ("lifts", (2.0, 2.6, -5.0), (14.4, 2.6, -8.5), 18),
         ("memorial", (-3.0, 2.6, -4.0), (-14.4, 3.6, -8.5), 18),
+        ("arrival", (3.2, 2.5, -2.9), (-5.2, 2.7, -13.2), 21),
         ("pool", (-9.0, 1.7, 34.0), (-20.0, 6.0, 0.0), 22),
     ]
     for name, position, target, lens in shots:
+        if only and name not in only:
+            continue
         camera = add_camera(f"preview_{name}", position, target, lens)
         scene.camera = camera
         scene.render.filepath = os.path.join(out_dir, f"preview-{name}.png")
@@ -749,6 +817,9 @@ def main():
         return bake_emitters[key]
 
     bake_lights = assemble("HQ_Lights_bake", pieces["lights"], emitter_for)
+
+    bake_unseen = assemble("HQ_Unseen_bake", pieces["unseen"], emitter_for)
+    lamps = [add_spot(f"lamp_{index}", **lamp) for index, lamp in enumerate(pieces["spots"])]
 
     # Things that cast shadows or bounce light but are not lightmapped themselves.
     occluder = diffuse_material("occluder_steel", ALBEDO["steel"])
@@ -784,7 +855,7 @@ def main():
     print("[build]", json.dumps(counts))
 
     if args.preview:
-        render_previews(out_dir, args.preview_exposure)
+        render_previews(out_dir, args.preview_exposure, tuple(name for name in args.shots.split(",") if name))
 
     report = {
         "blender": bpy.app.version_string,
@@ -823,7 +894,7 @@ def main():
         print("[lightmap]", json.dumps(report["lightmap"]))
 
     # ---- export scene -----------------------------------------------------------------
-    for obj in (bake_lights, bake_frames, halo):
+    for obj in (bake_lights, bake_unseen, bake_frames, halo, *lamps):
         bpy.data.objects.remove(obj)
 
     light_materials = {name: placeholder_material(name, color) for name, color in LIGHT_COLOR.items()}

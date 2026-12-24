@@ -12,6 +12,7 @@ import {
   waterBed,
   impulseResponse,
   latch,
+  pencil,
   liftArrival,
   liftMotor,
   passingCar,
@@ -667,6 +668,16 @@ export class AudioEngine {
       TRIM.door,
       (graph, out, at) => doorSlide(graph.context, out, at, graph.bank, { kind, opening, level }),
       pan,
+    );
+  }
+
+  /** A pencil drawn across paper: the atelier's line drawing itself on the floor, the first time of the visit. */
+  pencil(length = 2.2): void {
+    this.play(
+      (graph) => graph.effects,
+      TRIM.door,
+      (graph, out, at) => pencil(graph.context, out, at, graph.bank, length),
+      0,
     );
   }
 

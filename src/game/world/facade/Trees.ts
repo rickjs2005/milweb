@@ -13,6 +13,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CITY_HAZE_DENSITY } from "@/game/world/city/district";
 import { HAZE } from "@/game/world/city/CityDistrict";
+import { nightUniforms } from "@/game/world/night/night";
 import { HQ } from "@/game/world/layout";
 import { ROOM, type FloorSpec } from "@/game/world/places";
 
@@ -167,6 +168,7 @@ attribute vec4 aLamp; // where this tree's up-light is, and the tree's seed
 attribute float aRoom; // 1 for a tree that stands indoors
 uniform float uTime;
 uniform vec3 uLampColour;
+uniform vec4 uMoon;
 varying vec3 vColour;
 varying vec3 vWorld;
 
@@ -177,6 +179,9 @@ void main() {
 	float phase = uTime * 0.55 + aLamp.w * 6.2832;
 	local.x += sin( phase + local.y * 0.5 ) * 0.022 * lift;
 	local.z += cos( phase * 0.8 + local.x * 0.7 ) * 0.016 * lift;
+	// Out of doors the ends of the branches go a little further than what holds them.
+	float reachOut = aLeaf * ( 1.0 - aRoom ) * smoothstep( 0.6, 2.3, length( position.xz ) );
+	local.y += sin( phase * 1.3 + position.x * 1.1 + position.z * 0.8 ) * 0.045 * reachOut;
 
 	vec4 world = modelMatrix * instanceMatrix * vec4( local, 1.0 );
 	vec3 normal = normalize( mat3( modelMatrix ) * mat3( instanceMatrix ) * normal );
@@ -194,7 +199,10 @@ void main() {
 	vec3 leaf = vec3( 0.017, 0.026, 0.015 ) * ( 0.8 + 0.4 * fract( aLamp.w * 7.3 + position.y * 0.37 ) );
 	vec3 albedo = mix( bark, leaf, aLeaf );
 	// Indoors the room is the sky: its light comes from the ceiling and off the pale walls.
-	vec3 around = mix( vec3( 0.030, 0.034, 0.044 ) * sky, uLampColour * ( 0.38 + 0.55 * sky ), aRoom );
+	// On the plaza the night is the city's glow and the Moon, which comes down the avenue: enough of
+	// both for a crown to have a shape, and not to be a hole in the towers behind it.
+	vec3 night = vec3( 0.36, 0.315, 0.255 ) * ( 0.3 + 0.7 * sky ) + vec3( 0.30, 0.28, 0.24 ) * max( dot( normal, uMoon.xyz ), 0.0 );
+	vec3 around = mix( night, uLampColour * ( 0.38 + 0.55 * sky ), aRoom );
 	vColour = albedo * ( uLampColour * lit * 7.0 + around );
 
 	gl_Position = projectionMatrix * viewMatrix * world;
@@ -227,7 +235,7 @@ export class Trees {
       name: "trees",
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uTime: this.time, uLampColour: { value: [...lampColour] }, uHaze: { value: CITY_HAZE_DENSITY } },
+      uniforms: { uMoon: nightUniforms.uMoon, uTime: this.time, uLampColour: { value: [...lampColour] }, uHaze: { value: CITY_HAZE_DENSITY } },
     });
 
     this.mesh = new InstancedMesh(geometry, material, spots.length);

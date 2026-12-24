@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Quaternion, Vector3, type Object3D } from "three";
+import { Quaternion, Vector3, type Group, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -10,8 +10,9 @@ import type { CharacterModel } from "@/game/characters/assets";
 import { gestureEnvelope } from "@/game/characters/CharacterAnimator";
 import { CharacterAvatar, HEAD_REACH } from "@/game/characters/CharacterAvatar";
 import { CHARACTER_ASSETS, OPTIONAL_CLIPS, type CharacterModelId } from "@/game/characters/contract";
+import { INDICATE } from "@/game/characters/hand";
 import { GREETER_SPOT, Greeter, GREETING, regard, Welcome } from "@/game/world/lobby/Greeter";
-import { HQ } from "@/game/world/layout";
+import { HQ, type Vec3 } from "@/game/world/layout";
 import { zoneAt } from "@/game/world/zones";
 
 const DT = 1 / 60;
@@ -229,101 +230,96 @@ describe("a character that is looked at", () => {
     expect(reaching.gesturing).toBeNull();
   });
 
-  it("is noticed by the receptionist: she turns to them, and waves when they are close", () => {
-    // (Her own work, when nobody is there, is the next test's.)
-    const greeter = new Greeter(models);
-    let greeted = 0;
-    greeter.listen(() => (greeted += 1));
-    const settle = (visitor: { x: number; y: number; z: number } | null, seconds = 1.5) => {
-      for (let t = 0; t < seconds; t += DT) greeter.update(DT, visitor);
-    };
-
-    // Nobody in the lobby: she looks ahead.
-    settle(null);
-    expect(Math.abs(greeter.looking.yaw)).toBeLessThan(1e-3);
-    expect(greeted).toBe(0);
-
-    // Somebody at the doors, to her left: her head turns that way, and she does not wave yet.
-    const floor = HQ.podium.height;
-    settle({ x: 3, y: floor, z: HQ.doors.z - 0.5 });
-    expect(greeter.looking.yaw).toBeGreaterThan(0.05);
-    expect(greeted).toBe(0);
-    expect(greeter.gesturing).toBeNull();
-
-    // They walk up: one wave, one hello, however long they stay.
-    settle({ x: 3, y: floor, z: GREETER_SPOT[2] + GREETING.greet - 1 }, 0.5);
-    expect(greeted).toBe(1);
-    expect(greeter.gesturing).toBe("greet");
-    settle({ x: 2, y: floor, z: HQ.reception.desk.frontZ + 1 }, 6);
-    expect(greeted).toBe(1);
-    expect(greeter.gesturing).toBeNull();
-
-    // Off to the lifts: she goes back to her work, and glances at them now and then — no stare.
-    let watched = 0;
-    let steps = 0;
-    for (let t = 0; t < 24; t += DT) {
-      greeter.update(DT, { x: 12, y: floor, z: -8 });
-      steps += 1;
-      if (greeter.doing === "visitor") watched += 1;
+  it("holds out an open hand to either side: the palm up, the hand away from the body, the feet where they were", () => {
+    for (const [gesture, side] of [["indicateLeft", 1], ["indicateRight", -1]] as const) {
+      const { still, looking: showing } = pair(RECEPTIONIST, 0);
+      expect(showing.learnToIndicate()).toBe(true);
+      const bone = (avatar: CharacterAvatar, name: string) => {
+        avatar.root.updateWorldMatrix(true, true);
+        return avatar.root.getObjectByName(name)!.getWorldPosition(new Vector3());
+      };
+      const mark = side > 0 ? "L" : "R";
+      const other = side > 0 ? "R" : "L";
+      expect(showing.gesture(gesture)).toBe(true);
+      for (let t = 0; t < INDICATE.seconds / 2; t += DT) {
+        still.update(DT, 0);
+        showing.update(DT, 0);
+      }
+      expect(showing.gesturing).toBe(gesture);
+      const [shoulder, elbow, wrist] = [`UpperArm${mark}`, `LowerArm${mark}`, `Wrist${mark}`].map((name) => bone(showing, name)) as [Vector3, Vector3, Vector3];
+      // Out to its own side, about as high as the elbow, clear of the body; never over the shoulder.
+      expect((wrist.x - shoulder.x) * side).toBeGreaterThan(0.2);
+      expect(wrist.y).toBeGreaterThan(elbow.y - 0.02);
+      expect(wrist.y).toBeLessThan(shoulder.y);
+      // The arm is turned, and not stretched.
+      const [upper, fore] = [elbow.distanceTo(shoulder), wrist.distanceTo(elbow)];
+      expect(upper).toBeCloseTo(bone(still, `LowerArm${mark}`).distanceTo(bone(still, `UpperArm${mark}`)), 3);
+      expect(fore).toBeCloseTo(bone(still, `Wrist${mark}`).distanceTo(bone(still, `LowerArm${mark}`)), 3);
+      // The other arm and the feet are at rest.
+      for (const name of [`Wrist${other}`, "FootL", "FootR"]) expect(bone(showing, name).distanceTo(bone(still, name)), name).toBeLessThan(0.02);
+      for (let t = 0; t < INDICATE.seconds; t += DT) {
+        still.update(DT, 0);
+        showing.update(DT, 0);
+      }
+      expect(showing.gesturing).toBeNull();
+      expect(bone(showing, `Wrist${mark}`).distanceTo(bone(still, `Wrist${mark}`))).toBeLessThan(0.01);
     }
-    expect(watched).toBeGreaterThan(0);
-    expect(watched / steps).toBeLessThan(0.4);
-    // Back to the desk: still the same visit, and they have her eyes again.
-    settle({ x: 2, y: floor, z: HQ.reception.desk.frontZ + 1 }, 2);
-    expect(greeted).toBe(1);
-    expect(greeter.doing).toBe("visitor");
-    expect(greeter.looking.yaw).toBeGreaterThan(0.05);
-
-    // Out to the plaza and in again: she says hello again.
-    settle({ x: 0, y: 0, z: 20 }, 2);
-    settle({ x: 0, y: floor, z: HQ.reception.desk.frontZ + 1 }, 1);
-    expect(greeted).toBe(2);
-    greeter.dispose();
   });
 
-  it("finds the receptionist at work when nobody comes: the doors, then a screen on the desk, the hand on its keys", () => {
+  it("puts the receptionist where she can be seen, with her glasses on, and lets her wave once", () => {
     const greeter = new Greeter(models);
-    const seen = new Set<string>();
-    let reaches = 0;
-    let was: string | null = null;
-    for (let t = 0; t < 60; t += DT) {
-      greeter.update(DT, null);
-      seen.add(greeter.doing);
-      if (greeter.gesturing === "interact" && was !== "interact") reaches += 1;
-      was = greeter.gesturing;
-    }
-    expect([...seen].sort()).toEqual(["doors", "screen"]);
-    expect(reaches).toBeGreaterThan(0);
-    expect(greeter.gesturing === "greet").toBe(false);
+    expect(greeter.root.position.toArray()).toEqual([...GREETER_SPOT]);
+    // The glasses go with her head.
+    const head = greeter.root.getObjectByName("Head")!;
+    expect(head.children.some((child) => (child as Group).isGroup)).toBe(true);
+    const quiet = { eye: null, noticed: false, talking: false, looking: false, quiet: false };
+    const visitor = { x: 0, y: GREETER_SPOT[1], z: -6 };
+    const live = (senses: Partial<typeof quiet>, seconds: number) => {
+      const made = new Set<string>();
+      for (let t = 0; t < seconds; t += DT) {
+        greeter.update(DT, { ...quiet, visitor, ...senses });
+        if (greeter.gesturing) made.add(greeter.gesturing);
+      }
+      return made;
+    };
+    // Not looked at, she goes on with her work; looked at, she waves; looked at again, she does not.
+    expect(live({}, 1.5).has("greet")).toBe(false);
+    expect(live({ noticed: true }, 3).has("greet")).toBe(true);
+    live({}, 3);
+    expect(live({ noticed: true }, 4).has("greet")).toBe(false);
+    expect(greeter.brain.waves).toBe(1);
     greeter.dispose();
   });
 });
 
-describe("how the receptionist regards a visitor", () => {
-  const floor = GREETER_SPOT[1];
-  const at = (x: number, z: number, y = floor) => regard(GREETER_SPOT, 0, { x, y, z });
+describe("how somebody who keeps a room regards a visitor", () => {
+  /** Somebody at the far end of the lobby's axis, facing the doors: the office's host stands so in his. */
+  const SPOT: Vec3 = [0, HQ.podium.height, HQ.reception.desk.backZ - 0.8];
+  const floor = SPOT[1];
+  const at = (x: number, z: number, y = floor) => regard(SPOT, 0, { x, y, z });
 
-  it("stands behind the desk, where the lobby is, facing the doors", () => {
-    expect(GREETER_SPOT[2]).toBeLessThan(HQ.reception.desk.backZ);
-    expect(GREETER_SPOT[2]).toBeGreaterThan(HQ.reception.backZ);
-    expect(zoneAt(GREETER_SPOT[0], HQ.reception.desk.frontZ + 1)).toBe("reception");
+  it("has the receptionist on the visitors' side of her desk, at its end, out of the way from the doors", () => {
+    const { desk } = HQ.reception;
+    expect(GREETER_SPOT[2]).toBeGreaterThan(desk.frontZ);
+    expect(Math.abs(GREETER_SPOT[0])).toBeGreaterThan(desk.halfWidth);
+    expect(zoneAt(GREETER_SPOT[0], GREETER_SPOT[2])).toBe("reception");
   });
 
-  it("finds them ahead, to her left or to her right, and level with her", () => {
-    expect(at(0, GREETER_SPOT[2] + 5).yaw).toBeCloseTo(0, 9);
+  it("finds them ahead, to the left or to the right, and level", () => {
+    expect(at(0, SPOT[2] + 5).yaw).toBeCloseTo(0, 9);
     // She faces +z, so +x is on her left.
-    expect(at(5, GREETER_SPOT[2] + 5).yaw).toBeCloseTo(Math.PI / 4, 9);
-    expect(at(-5, GREETER_SPOT[2] + 5).yaw).toBeCloseTo(-Math.PI / 4, 9);
-    expect(at(0, GREETER_SPOT[2] + 5).pitch).toBeCloseTo(0, 9);
+    expect(at(5, SPOT[2] + 5).yaw).toBeCloseTo(Math.PI / 4, 9);
+    expect(at(-5, SPOT[2] + 5).yaw).toBeCloseTo(-Math.PI / 4, 9);
+    expect(at(0, SPOT[2] + 5).pitch).toBeCloseTo(0, 9);
     // On the plaza they stand lower than her lobby: her eyes go down to them.
     expect(at(0, 20, 0).pitch).toBeGreaterThan(0);
     expect(at(0, 20, 0).pitch).toBeLessThan(0.1);
   });
 
   it("minds them more the nearer they are, and not at all from the plaza", () => {
-    expect(at(0, GREETER_SPOT[2] + GREETING.attend - 0.5).attention).toBe(1);
-    expect(at(0, GREETER_SPOT[2] + GREETING.notice + 0.5).attention).toBe(0);
-    const mid = at(0, GREETER_SPOT[2] + (GREETING.attend + GREETING.notice) / 2).attention;
+    expect(at(0, SPOT[2] + GREETING.attend - 0.5).attention).toBe(1);
+    expect(at(0, SPOT[2] + GREETING.notice + 0.5).attention).toBe(0);
+    const mid = at(0, SPOT[2] + (GREETING.attend + GREETING.notice) / 2).attention;
     expect(mid).toBeGreaterThan(0.2);
     expect(mid).toBeLessThan(0.8);
     // The doors are within what she notices; the wave waits until the visitor is well inside.

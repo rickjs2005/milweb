@@ -21,10 +21,14 @@ import type { ExteriorAssets } from "./assets";
 import { AutomaticDoor } from "./automaticDoor";
 import { GLASS, isLightRole, isSurface, METAL, NODE } from "./contract";
 import { createExteriorMaterials, type ExteriorMaterials } from "./materials";
+import { moonOnStone, nightUniforms } from "@/game/world/night/night";
 import type { PlanarReflection } from "./planarReflection";
+import { cutWall } from "./wall";
 
 /** Scene-linear exposure the night scene is graded at. */
 const EXPOSURE = 1.15;
+/** The plaza's stone, a little less of a mirror than the surface it is made from: what it shows has soft edges. */
+const PLAZA_FINISH = { paving: { roughness: 0.205, reflections: 0.85 } } as const;
 /** Where the reflection probe stands: over the plaza, facing the entrance. */
 const PROBE_POSITION = new Vector3(0, 3.2, 13);
 /**
@@ -79,6 +83,9 @@ function bindExterior(root: Group, materials: ExteriorMaterials): Bound {
       throw new Error(`Exterior asset uses an unknown material "${name}".`);
     }
   });
+  // The wall with the monogram is steel in the file, like the vestibule and the lifts' cabins.
+  const wall = cutWall(root, materials.surfaces.steel);
+  if (wall) wall.material = materials.wall;
   if (!hasPaving) throw new Error('Exterior asset has no "paving" surface.');
 
   const doorLeft = find(NODE.doorLeft);
@@ -129,7 +136,7 @@ export class ExteriorRuntime {
     private readonly mirror: PlanarReflection,
   ) {
     this.root = assets.scene;
-    this.materials = createExteriorMaterials(assets.lightmap, { lobby: LOBBY_VOLUME });
+    this.materials = createExteriorMaterials(assets.lightmap, { lobby: LOBBY_VOLUME, moon: moonOnStone, finish: PLAZA_FINISH });
     this.bound = bindExterior(assets.scene, this.materials);
   }
 
@@ -240,6 +247,8 @@ export class ExteriorRuntime {
       // The lobby's own probe, taken the same way from inside the room. On its first pass the
       // room still reflects the plaza; from the second, itself. It must be prefiltered to the
       // plaza probe's size: the shader has one mip scale for the two of them.
+      // The Moon is the plaza's: the room is lit, and reflects, as it always has.
+      nightUniforms.uMoon.value.w = 0;
       for (let bounce = 0; bounce < probe.bounces; bounce += 1) {
         this.materials.planar.mix.value = 0;
         const next = pmrem.fromScene(scene, PROBE_BLUR, CAMERA_NEAR, LOBBY_FAR, {
@@ -259,6 +268,7 @@ export class ExteriorRuntime {
         if (isCancelled()) return false;
       }
     } finally {
+      nightUniforms.uMoon.value.w = 1;
       this.materials.planar.mix.value = mirrorMix;
       pmrem.dispose();
       offscreen.dispose();

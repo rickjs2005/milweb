@@ -98,6 +98,8 @@ const PULSE_SHARE = 6;
 const DISC = { inner: 3, outer: 11, kelvin: 10500 } as const;
 /** How the eye sees it: turned this much round the line of sight (degrees) — its right-hand end the higher, as in the brief's picture. */
 const ROLL = 12;
+/** The same in radians: what falls into it ends in its plane (neural/material.ts). */
+export const HOLE_ROLL = (ROLL * Math.PI) / 180;
 /**
  * How much of the gas's speed towards the eye is taken into its light (1 is all of it, as in the
  * gallery's picture, where the side going away is nearly dark). In the hall the whole disc has
@@ -371,6 +373,8 @@ export interface HoleState {
   readonly radius: number | null;
   /** How many times it has been run since the exercise was opened: each is a formation, or a change of size. */
   readonly runs: number;
+  /** Whether it is the core's own cloud that falls into it (neural/NeuralCore.ts): then no other points leave the ring as it is formed. */
+  readonly fed?: boolean;
 }
 
 const smooth = (x: number): number => {
@@ -409,7 +413,7 @@ export class Hole {
   private readonly lattice: Data3DTexture;
   private readonly buffer = new Vector2();
   private readonly turn = new Quaternion();
-  private readonly rolled = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (ROLL * Math.PI) / 180);
+  private readonly rolled = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), HOLE_ROLL);
   private readonly uniforms = {
     uFirst: { value: null as DataTexture | null },
     uSecond: { value: null as DataTexture | null },
@@ -437,6 +441,8 @@ export class Hole {
   private on = 0;
   /** Whether the table of light is wanted: somebody is near, or at the exercise. */
   private wanted = false;
+  /** Whether the run under way is fed by the core's cloud. */
+  private fed = false;
   /** How many runs have begun, ever: tests and tools read it. */
   formations = 0;
 
@@ -751,6 +757,7 @@ export class Hole {
     if (state.runs !== this.runs) {
       this.runs = state.runs;
       if (state.active && state.runs > 0 && state.radius !== null) {
+        this.fed = state.fed === true;
         this.begin(state.radius);
         began = true;
       }
@@ -795,7 +802,7 @@ export class Hole {
           this.glow = smooth((t - FORMING.dark - 0.35) / (FORMING.born - FORMING.dark - 0.35));
         }
         // The points leave the ring once the pulse has reached it, and the last is at the sight as it goes dark.
-        points.uGather!.value = (t - FORMING.pulse) / (FORMING.dark - FORMING.pulse);
+        points.uGather!.value = this.fed ? 0 : (t - FORMING.pulse) / (FORMING.dark - FORMING.pulse);
         points.uFlash!.value = smooth((t - FORMING.converge + 0.2) / (FORMING.dark - FORMING.converge + 0.2)) * (1 - smooth((t - FORMING.dark) / 0.3));
         matter = t < FORMING.dark + 0.3;
         if (t >= FORMING.born) this.started = -1;

@@ -3,7 +3,8 @@ import { camera, dragView, enterSelection, experience, hud, player, rendersInSof
 
 /**
  * The Lab's exercise (4 · Lab): at the railing of the pit the visitor finishes one line of Python
- * with a number, and a black hole is made over the pit. Python is real here: the site's own
+ * with a number, and a black hole is made over the pit. It is gone to from the Neural Core that hangs
+ * there, one of whose six forms it is (neural.spec.ts), or straight, by whoever of the floor is asked. Python is real here: the site's own
  * worker and the interpreter it serves, in this browser. Run against a production build
  * (HQ_E2E_PROD=1): the content security policy is the production one.
  */
@@ -20,6 +21,7 @@ const WASM = "**/python/micropython-*/micropython.wasm";
 
 const prompt = (page: Page) => page.getByTestId("interact-prompt");
 const panel = (page: Page) => page.getByTestId("hole-panel");
+const core = (page: Page) => page.getByTestId("neural-panel");
 const field = (page: Page) => page.getByTestId("hole-mass");
 const body = (page: Page) => page.getByTestId("hole-body");
 
@@ -62,7 +64,26 @@ async function intoTheLab(page: Page, touch = false) {
 async function toTheRailing(page: Page, touch = false) {
   await intoTheLab(page, touch);
   expect((await walkTo(page, RAILING, { tolerance: 0.45 })).reached).toBe(true);
-  await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+  await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
+}
+
+/** From the railing: the key opens the core, and the exercise is one step from it. */
+async function openExercise(page: Page, touch = false) {
+  if (touch) await prompt(page).tap();
+  else await page.keyboard.press("KeyE");
+  await expect(core(page)).toBeVisible();
+  const way = page.getByTestId("neural-python");
+  if (touch) await way.tap();
+  else await way.click();
+  await expect(panel(page)).toBeVisible();
+}
+
+/** Out of the core, once the exercise has gone back to it: the hall. */
+async function leaveCore(page: Page) {
+  await expect(panel(page)).toHaveCount(0);
+  await expect(core(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(core(page)).toHaveCount(0);
 }
 
 /** Types a mass over whatever is in the field, and runs the line with Enter. */
@@ -173,12 +194,12 @@ test.describe("a black hole with a line of Python", () => {
     expect(served.get("/python/micropython-1.29.0-6/micropython.wasm")).toEqual({ status: 200, type: "application/wasm" });
     expect(pythonWorkers(page)).toHaveLength(1);
 
-    await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
-    await expect(prompt(page)).toContainText("Criar um buraco negro");
+    await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
+    await expect(prompt(page)).toContainText("Explorar o núcleo");
     expect(await made(page)).toEqual({ mass: null, radius: null, runs: 0 });
     expect((await drawn(page)).presence).toBe(0);
     const before = await player(page);
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
 
     // A small terminal in the corner: the middle of the picture is the scene's, and nothing is over the pit yet.
     await expect(panel(page)).toBeVisible();
@@ -204,12 +225,13 @@ test.describe("a black hole with a line of Python", () => {
 
     // The keyboard goes round the exercise and stays in it; there is always a way back in sight.
     const stops: (string | null)[] = [];
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 5; step++) {
       await page.keyboard.press("Tab");
       stops.push(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null));
     }
-    expect([...stops].sort()).toEqual(["hole-mass", "hole-run", "panel-close"]);
-    expect(stops[2]).toBe("hole-mass");
+    // (The two arrows are the core's: the exercise is one of its six forms.)
+    expect([...stops].sort()).toEqual(["hole-mass", "hole-run", "neural-next", "neural-previous", "panel-close"]);
+    expect(stops[4]).toBe("hole-mass");
     // The terminal's own button, in its head, with a name: the way back while the line is edited.
     await expect(page.getByTestId("panel-close")).toBeVisible();
     await expect(page.getByTestId("panel-close")).toHaveAccessibleName("Fechar");
@@ -252,7 +274,7 @@ test.describe("a black hole with a line of Python", () => {
     await expect(page.getByTestId("hole-form")).toHaveCount(0);
     await expect(page.getByTestId("hole-file")).toBeHidden();
     await expect(page.getByTestId("hole-change")).toBeFocused();
-    await expect(page.getByTestId("hole-back")).toBeVisible();
+    await expect(page.getByTestId("hole-back")).toHaveText("Voltar ao núcleo");
     const first = await made(page);
     expect(first.mass).toBe(10);
     expect(first.radius).toBeCloseTo(29.5, 9);
@@ -323,10 +345,10 @@ test.describe("a black hole with a line of Python", () => {
     await page.keyboard.press("KeyM");
     await expect(experience(page)).toHaveAttribute("data-audio", "running");
 
-    // Out: the hall as it was, the visitor where they stood, one worker still.
+    // Out, by the core it was gone to from: the hall as it was, the visitor where they stood, one worker still.
     await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
-    await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+    await leaveCore(page);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
     await expect.poll(async () => (await drawn(page)).presence, { timeout: 10_000 }).toBe(0);
     expect(await made(page)).toEqual({ mass: null, radius: null, runs: 0 });
     const after = await player(page);
@@ -342,12 +364,12 @@ test.describe("a black hole with a line of Python", () => {
     await expect.poll(async () => Math.abs((await camera(page)).yaw - turned.yaw) + Math.abs((await camera(page)).pitch - turned.pitch), { timeout: 10_000 }).toBeGreaterThan(0.05);
     expect((await walkTo(page, { x: 6.6, z: RAILING.z })).reached).toBe(true);
     expect((await walkTo(page, RAILING, { tolerance: 0.45 })).reached).toBe(true);
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue("");
     await expect(page.getByTestId("hole-leon")).toHaveText("Digite 10 e aperte Enter.");
     await page.getByTestId("panel-close").click();
-    await expect(panel(page)).toHaveCount(0);
+    await leaveCore(page);
 
     // The lift still takes the visitor away, and the interpreter is let go with the floor.
     await page.getByTestId("menu-toggle").click();
@@ -367,7 +389,7 @@ test.describe("a black hole with a line of Python", () => {
       await route.continue();
     });
     await toTheRailing(page);
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
     await expect(field(page)).toBeFocused();
     expect((await python(page)).status).toBe("loading");
 
@@ -407,34 +429,38 @@ test.describe("a black hole with a line of Python", () => {
     });
     await toTheRailing(page);
     const before = await player(page);
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
     await run(page, "10");
     await expect(page.getByTestId("hole-status")).toHaveText("Preparando Python…");
-    // Left while it waits: Python arrives afterwards, and its answer is nobody's.
+    // Left while it waits: Python arrives afterwards, and its answer is nobody's — not the core's either, which stays whole.
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
+    await expect(core(page)).toBeVisible();
     await expect.poll(async () => (await python(page)).status, { timeout: 30_000 }).toBe("ready");
     await page.waitForTimeout(2500);
     expect(await made(page)).toEqual({ mass: null, radius: null, runs: 0 });
     expect(await drawn(page)).toEqual({ presence: 0, km: 0, formations: 0, forming: 0 });
     expect(await swell(page)).toEqual({ count: 0, live: 0 });
-    await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+    expect(Number(((await hud(page).getAttribute("data-neural")) ?? "").split(":")[2])).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(core(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
 
     // Opened again, it works; and left at four moments of the reveal, the hall comes back each time.
     for (const [index, wait] of [150, 700, 1500, 2500].entries()) {
-      await page.keyboard.press("KeyE");
+      await openExercise(page);
       await expect(field(page)).toBeFocused();
       await expect(field(page)).toHaveValue("");
       await run(page, "30");
       await expect.poll(async () => (await made(page)).runs).toBe(1);
       await page.waitForTimeout(wait);
       await page.keyboard.press("Escape");
-      await expect(panel(page)).toHaveCount(0);
+      await leaveCore(page);
       await expect.poll(async () => (await drawn(page)).presence, { timeout: 5000 }).toBe(0);
       await expect.poll(async () => (await swell(page)).live, { timeout: 5000 }).toBe(0);
       expect(await made(page)).toEqual({ mass: null, radius: null, runs: 0 });
       expect((await drawn(page)).formations).toBe(index + 1);
-      await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+      await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
     }
     const after = await player(page);
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.05);
@@ -453,14 +479,14 @@ test.describe("a black hole with a line of Python", () => {
     await toTheRailing(page);
     await expect.poll(async () => (await python(page)).status, { timeout: 20_000 }).toBe("failed");
     const before = await player(page);
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
 
     const failed = page.getByTestId("hole-failed");
     await expect(failed).toBeVisible();
     await expect(failed).toContainText("Não foi possível iniciar Python");
     await expect(page.getByTestId("hole-retry")).toHaveText("Tentar novamente");
     await expect(page.getByTestId("hole-retry")).toBeFocused();
-    await expect(page.getByTestId("hole-back")).toHaveText("Voltar");
+    await expect(page.getByTestId("hole-back")).toHaveText("Voltar ao núcleo");
     await expect(page.getByTestId("hole-gallery")).toContainText("Ver o buraco negro em WebGL na galeria");
     await expect(page.getByTestId("hole-form")).toHaveCount(0);
     await expect(page.getByTestId("hole-result")).toHaveText("");
@@ -472,14 +498,14 @@ test.describe("a black hole with a line of Python", () => {
 
     // The way back.
     await page.getByTestId("hole-back").click();
-    await expect(panel(page)).toHaveCount(0);
+    await leaveCore(page);
     const after = await player(page);
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.05);
 
     // The worker comes now, the interpreter does not: tried again, it is said again.
     await page.unroute("**/python/**");
     await page.route(WASM, (route) => route.abort());
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
     await expect(failed).toBeVisible();
     await page.getByTestId("hole-retry").click();
     await expect.poll(async () => (await python(page)).starts).toBe(2);
@@ -511,14 +537,14 @@ test.describe("a black hole with a line of Python", () => {
     const heapBefore = await heap();
     const waits = [0, 120, 400, 900, 1500, 2400];
     for (let visit = 0; visit < 30; visit++) {
-      await page.keyboard.press("KeyE");
+      await openExercise(page);
       await expect(field(page)).toBeFocused();
       await page.keyboard.type(String(5 + ((visit * 7) % 26)));
       await page.keyboard.press("Enter");
       await page.waitForTimeout(waits[visit % waits.length]!);
       await page.keyboard.press("Escape");
-      await expect(panel(page)).toHaveCount(0);
-      await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+      await leaveCore(page);
+      await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
       // Never more than one swell sounding, and never more than one worker.
       expect((await python(page)).alive).toBe(1);
     }
@@ -563,6 +589,13 @@ test.describe("a black hole with a line of Python", () => {
     await expect(body(page)).toHaveAttribute("data-view", "result", { timeout: 20_000 });
     await expect(page.getByTestId("hole-radius")).toHaveText("Raio do horizonte ≈ 29,5 km");
     await settled(page, 29.5);
+    // Come to straight, it closes to the hall; from its result there is the core to go to.
+    await expect(page.getByTestId("neural-line")).toHaveCount(0);
+    await page.getByTestId("hole-back").click();
+    await expect(core(page)).toBeVisible();
+    await expect.poll(async () => Number(((await hud(page).getAttribute("data-neural")) ?? "").split(":")[2]), { timeout: 5000 }).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(core(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
@@ -577,7 +610,7 @@ test.describe("a black hole with a line of Python, otherwise", () => {
     await startPlaying(page);
     await toTheRailing(page);
     await expect.poll(async () => (await python(page)).status, { timeout: 20_000 }).toBe("ready");
-    await page.keyboard.press("KeyE");
+    await openExercise(page);
     await expect(field(page)).toBeFocused();
     await field(page).fill("10");
     const asked = Date.now();
@@ -594,14 +627,14 @@ test.describe("a black hole with a line of Python, otherwise", () => {
     await expect(page.getByTestId("hole-radius")).toHaveText("29,5 → 59 km");
     await settled(page, 59);
     await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
+    await leaveCore(page);
     await expect.poll(async () => (await drawn(page)).presence, { timeout: 5000 }).toBe(0);
     expect(errors).toEqual([]);
   });
 
   for (const [path, words] of [
-    ["/en", { prompt: "Make a black hole", leon: "Type 10 and press Enter.", hint: "The = sign stores the value in massa.", name: "Mass, in solar masses (a whole number from 5 to 30)", run: "Run ↵", invalid: "Use a whole number from 5 to 30.", suns: "10 solar masses", radius: "Horizon radius ≈ 29.5 km", note: "Artistic visualisation", ask: "What if you double the mass?", sunsCompared: "10 → 5 solar masses", radiusCompared: "29.5 → 14.75 km", back: "Back" }],
-    ["/es", { prompt: "Crear un agujero negro", leon: "Escribe 10 y pulsa Enter.", hint: "El signo = guarda el valor en massa.", name: "Masa, en masas solares (número entero de 5 a 30)", run: "Ejecutar ↵", invalid: "Usa un número entero de 5 a 30.", suns: "10 masas solares", radius: "Radio del horizonte ≈ 29,5 km", note: "Visualización artística", ask: "¿Y si duplicas la masa?", sunsCompared: "10 → 5 masas solares", radiusCompared: "29,5 → 14,75 km", back: "Volver" }],
+    ["/en", { prompt: "Explore the core", leon: "Type 10 and press Enter.", hint: "The = sign stores the value in massa.", name: "Mass, in solar masses (a whole number from 5 to 30)", run: "Run ↵", invalid: "Use a whole number from 5 to 30.", suns: "10 solar masses", radius: "Horizon radius ≈ 29.5 km", note: "Artistic visualisation", ask: "What if you double the mass?", sunsCompared: "10 → 5 solar masses", radiusCompared: "29.5 → 14.75 km", back: "Back to the core" }],
+    ["/es", { prompt: "Explorar el núcleo", leon: "Escribe 10 y pulsa Enter.", hint: "El signo = guarda el valor en massa.", name: "Masa, en masas solares (número entero de 5 a 30)", run: "Ejecutar ↵", invalid: "Usa un número entero de 5 a 30.", suns: "10 masas solares", radius: "Radio del horizonte ≈ 29,5 km", note: "Visualización artística", ask: "¿Y si duplicas la masa?", sunsCompared: "10 → 5 masas solares", radiusCompared: "29,5 → 14,75 km", back: "Volver al núcleo" }],
   ] as const) {
     test(`in another language (${path}) the words change and the code does not`, async ({ page }) => {
       test.slow();
@@ -611,7 +644,7 @@ test.describe("a black hole with a line of Python, otherwise", () => {
       await startPlaying(page);
       await toTheRailing(page);
       await expect(prompt(page)).toContainText(words.prompt);
-      await page.keyboard.press("KeyE");
+      await openExercise(page);
       await expect(page.getByTestId("hole-file")).toHaveText("buraco_negro.py");
       await expect(page.getByTestId("hole-leon")).toHaveText(words.leon);
       await expect(page.getByTestId("hole-hint")).toHaveText(words.hint);
@@ -649,7 +682,7 @@ test.describe("on a phone", () => {
     test.skip(await rendersInSoftware(page), SOFTWARE);
     await startPlaying(page);
     await toTheRailing(page, true);
-    await expect(prompt(page)).toContainText("Criar um buraco negro");
+    await expect(prompt(page)).toContainText("Explorar o núcleo");
     // What C does on a keyboard has a button for a finger, as large as a finger needs; it goes while a panel is open.
     const reframe = page.getByTestId("touch-reframe");
     await expect(reframe).toBeVisible();
@@ -657,9 +690,8 @@ test.describe("on a phone", () => {
     const target = (await reframe.boundingBox())!;
     expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
     await reframe.tap();
-    await prompt(page).tap();
+    await openExercise(page, true);
 
-    await expect(panel(page)).toBeVisible();
     await expect(reframe).toHaveCount(0);
     const viewport = page.viewportSize()!;
     const box = (await panel(page).boundingBox())!;
@@ -732,10 +764,13 @@ test.describe("on a phone", () => {
     await settled(page, 59);
     await page.getByTestId("hole-back").tap();
     await expect(panel(page)).toHaveCount(0);
+    await expect(core(page)).toBeVisible();
+    await page.getByTestId("neural-close").tap();
+    await expect(core(page)).toHaveCount(0);
     await expect.poll(async () => (await drawn(page)).presence, { timeout: 10_000 }).toBe(0);
     // The stick and the prompt are the finger's again.
     await expect(page.getByTestId("touch-stick")).toBeVisible();
-    await expect(prompt(page)).toHaveAttribute("data-kind", "hole");
+    await expect(prompt(page)).toHaveAttribute("data-kind", "neural");
     expect(errors).toEqual([]);
   });
 });

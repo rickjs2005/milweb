@@ -93,6 +93,13 @@ export interface ExtraFilm {
   readonly tags: readonly string[];
   /** Its poster: a frame of the film, this far into it (a fraction of its length). */
   readonly poster: number;
+  /**
+   * Three frames that tell what the film goes through, in order (seconds into it): a sketch's
+   * notebook shows them under its film, each a way into it from there (22 Dec 2026).
+   */
+  readonly moments?: readonly number[];
+  /** The part of those frames that is shown (x, y, width, height, as fractions): a phone filmed in the middle of a wide picture. */
+  readonly closeUp?: readonly [number, number, number, number];
   /** A fan's piece about somebody else's film, brand or song: the wall, the boards and the bar say so. */
   readonly unofficial: boolean;
 }
@@ -1013,6 +1020,184 @@ export const EXTRA_FILMS: readonly ExtraFilm[] = [
     poster: 0.85,
     unofficial: false,
   },
+  // 21 Dec 2026: the sketch room's pieces, each filmed for a minute from its site running locally.
+  {
+    slug: "imperio-cafe-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-imperio-do-cafe-60s.mp4",
+    title: same("Império do Café · 60 s"),
+    description: {
+      pt: "O jogo no celular: a fazenda é criada, as semanas passam até a época da colheita e as abas de loja, terras e mercado se abrem. Quadro a quadro do site rodando, sem trilha.",
+      en: "The game on a phone: the farm is created, the weeks go by up to harvest time and the shop, land and market tabs open. Frame by frame from the running site, no soundtrack.",
+      es: "El juego en el móvil: se crea la finca, pasan las semanas hasta la época de cosecha y se abren las pestañas de tienda, tierras y mercado. Cuadro a cuadro del sitio en marcha, sin banda sonora.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.02,
+    moments: [1.5, 10.5, 46],
+    closeUp: [0.38, 0.085, 0.24, 0.24],
+    unofficial: false,
+  },
+  {
+    slug: "panico-de-estado-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-panico-de-estado-60s.mp4",
+    title: same("Pânico de Estado · 60 s"),
+    description: {
+      pt: "A sátira sendo jogada: a escolha do personagem, o bairro aberto para andar, o mapa da cidade e o outro Brasil. Quadro a quadro do site rodando, sem trilha.",
+      en: "The satire being played: picking the character, the open neighbourhood, the city map and the other Brazil. Frame by frame from the running site, no soundtrack.",
+      es: "La sátira en juego: la elección del personaje, el barrio abierto, el mapa de la ciudad y el otro Brasil. Cuadro a cuadro del sitio en marcha, sin banda sonora.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.12,
+    moments: [10, 28, 46],
+    unofficial: false,
+  },
+  {
+    slug: "one-piece-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-one-piece-cinematic-60s.mp4",
+    title: same("One Piece: os cinco capítulos · 60 s"),
+    description: {
+      pt: "Do trono de abertura aos cinco capítulos, os cartazes de procurado e as falas que ficaram. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "From the throne at the opening to the five chapters, the wanted posters and the lines that stayed. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "Del trono inicial a los cinco capítulos, los carteles de se busca y las frases que quedaron. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.425,
+    moments: [3.8, 13.5, 28],
+    unofficial: true,
+  },
+  {
+    slug: "age-of-dragons-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-age-of-dragons-60s.mp4",
+    title: same("Age of Dragons · 60 s"),
+    description: {
+      pt: "O dragão desperta, sete mitologias, o mapa onde as lendas nasceram e o dragão no cinema. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The dragon wakes, seven mythologies, the map where the legends were born and the dragon on screen. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "El dragón despierta, siete mitologías, el mapa donde nacieron las leyendas y el dragón en el cine. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.09,
+    moments: [5.5, 19, 43],
+    unofficial: true,
+  },
+  {
+    slug: "spiderman-bnd-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-spider-man-brand-new-day-60s.mp4",
+    title: same("Spider-Man: Brand New Day · 60 s"),
+    description: {
+      pt: "O mergulho sobre Nova York, os quadrinhos, os vilões, a galeria e a linha dos filmes. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The dive over New York, the comic panels, the villains, the gallery and the line of films. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "La zambullida sobre Nueva York, las viñetas, los villanos, la galería y la línea de películas. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.1,
+    moments: [2.4, 6.2, 10.5],
+    unofficial: true,
+  },
+  {
+    slug: "vingadores-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-vingadores-doomsday-60s.mp4",
+    title: same("Vingadores: o site em um minuto"),
+    description: {
+      pt: "A abertura, o Destino no escuro, as duas Terras, os heróis, o arquivo de arte e o trailer. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The opening, Doom in the dark, the two Earths, the heroes, the art file and the trailer. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "La apertura, Doom en la oscuridad, las dos Tierras, los héroes, el archivo de arte y el tráiler. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.025,
+    moments: [1.5, 13.5, 19.5],
+    unofficial: true,
+  },
+  {
+    slug: "as-copas-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-as-copas-60s.mp4",
+    title: same("As Copas · 60 s"),
+    description: {
+      pt: "A história das Copas de cima a baixo e, no fim, o estádio dourado de Lusail girando em 3D. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The story of the World Cups top to bottom and, at the end, the golden Lusail stadium turning in 3D. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "La historia de los Mundiales de arriba abajo y, al final, el estadio dorado de Lusail girando en 3D. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.75,
+    moments: [1.5, 19.8, 45],
+    unofficial: true,
+  },
+  {
+    slug: "real-madrid-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-real-madrid-legacy-60s.mp4",
+    title: same("Real Madrid: The Legacy · 60 s"),
+    description: {
+      pt: "O estádio, as lendas, a era de domínio, as taças da Europa e o elenco atual. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The stadium, the legends, the era of dominance, the European Cups and today's squad. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "El estadio, las leyendas, la era de dominio, las Copas de Europa y la plantilla actual. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.175,
+    moments: [5, 28, 38],
+    unofficial: true,
+  },
+  {
+    slug: "atlas-politico-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-atlas-politico-60s.mp4",
+    title: same("Atlas Político · 60 s"),
+    description: {
+      pt: "As duas trajetórias na mesma escala, o mapa com as fontes e a praça em 3D para investigar. Quadro a quadro do site rodando, sem trilha.",
+      en: "Both careers on the same scale, the map with its sources and the 3D square to investigate. Frame by frame from the running site, no soundtrack.",
+      es: "Las dos trayectorias en la misma escala, el mapa con sus fuentes y la plaza en 3D para investigar. Cuadro a cuadro del sitio en marcha, sin banda sonora.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.02,
+    moments: [7.5, 28, 47],
+    unofficial: false,
+  },
+  {
+    slug: "akatsuki-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-akatsuki-loja-animes-60s.mp4",
+    title: same("Akatsuki · 60 s"),
+    description: {
+      pt: "A vitrine da loja e a Expansão de Domínio trocando o site inteiro de um mundo para o outro. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The shop's shelves and the Domain Expansion turning the whole site from one world into the other. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "El escaparate de la tienda y la Expansión de Dominio cambiando el sitio entero de un mundo a otro. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.02,
+    moments: [8, 33, 52],
+    unofficial: true,
+  },
+  {
+    slug: "nexus-geek-60s",
+    section: "apresentacoes",
+    brand: null,
+    source: "midia/milweb/videos/sites-em-1-minuto/2026-12-21-nexus-geek-store-60s.mp4",
+    title: same("Nexus Geek · 60 s"),
+    description: {
+      pt: "O site conceito seção por seção: heróis, quadrinhos, séries, games e tech gear. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+      en: "The concept site section by section: heroes, comics, series, games and tech gear. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+      es: "El sitio conceptual sección por sección: héroes, cómics, series, juegos y tech gear. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca.",
+    },
+    tags: ["Playwright", "FFmpeg"],
+    poster: 0.02,
+    moments: [1.5, 10.5, 50],
+    unofficial: true,
+  },
 ];
 
 /** What the Central Audiovisual says of a film beside its title and description. */
@@ -1131,21 +1316,51 @@ export const FACTS: Readonly<Record<string, FilmFacts>> = {
   "sede-como-foi-feita-b": facts({ pt: "Mostrar os pedidos e o código por trás da sede", en: "Show the requests and the code behind the headquarters", es: "Mostrar los pedidos y el código detrás de la sede" }, "2026-12-04", [TT, IG]),
   "sede-youtube": facts({ pt: "Explicar cada parte da sede e a tecnologia dela", en: "Explain each part of the headquarters and its technology", es: "Explicar cada parte de la sede y su tecnología" }, "2026-12-11", [YT]),
   "arvore-de-natal": facts({ pt: "Testar uma animação feita só com Python", en: "Try out an animation made with nothing but Python", es: "Probar una animación hecha solo con Python" }, "2026-12-13", [TT]),
+  // 21 Dec 2026: the sketch room's pieces, each filmed for a minute from its site running locally.
+  "imperio-cafe-60s": facts(MINUTE, "2026-12-21"),
+  "panico-de-estado-60s": facts(MINUTE, "2026-12-21"),
+  "one-piece-60s": facts(MINUTE, "2026-12-21"),
+  "age-of-dragons-60s": facts(MINUTE, "2026-12-21"),
+  "spiderman-bnd-60s": facts(MINUTE, "2026-12-21"),
+  "vingadores-60s": facts(MINUTE, "2026-12-21"),
+  "as-copas-60s": facts(MINUTE, "2026-12-21"),
+  "real-madrid-60s": facts(MINUTE, "2026-12-21"),
+  "atlas-politico-60s": facts(MINUTE, "2026-12-21"),
+  "akatsuki-60s": facts(MINUTE, "2026-12-21"),
+  "nexus-geek-60s": facts(MINUTE, "2026-12-21"),
 };
 
 /**
- * The films on the Media Studio's Content Wall (3 Dec 2026, night: Rick's brief turns the media
- * floor into a studio), in the order they hang from the lifts' end towards the main screen:
- * upright and wide in turn, each in the shape it was made in (`exhibits` in floors.json says
- * which spot is wide). Real work only: the showreel, a commercial, a site filmed whole, the
- * channel's explainers and talks, a film made in code, a song typed as code. Stood at, each plays
- * its film with its sound (the site filmed whole has none: it was made silent); the rest of the
- * programme is chosen in the bar.
+ * The films that can be walked through on the Media Studio's floor (22 Dec 2026, Rick's brief for the
+ * room: "Caminhar pelo vídeo"): one from each category, the first the one the room opens on. Each is a
+ * short excerpt (`from` to `to`, seconds): the strip on the floor carries its frames, and walking along
+ * it goes through them. `still` is the moment the main screen rests on, a clean frame of the film.
+ * `source`, where the film's master is on this machine, gives sharper frames than the page's own copy.
+ *
+ * `cuts` are the hard cuts inside the excerpt, looked at one by one (the frame before and the frame
+ * after): FFmpeg's scene score takes a title that comes in at once, or a fast scroll, for a cut. A film
+ * with none is one take, and the room says so. Not here: the iPhone shop's film, which ends on the
+ * placeholder text of the tool it was closed in.
  */
-export const FOYER: readonly string[] = [
-  "showreel", "terral-filme", "kavita-comercial", "novela-nvidia", "cosmos",
-  "loja-iphone-filme", "gojinho-voz", "resumo-logica", "cinnamon-code",
+export interface Walk {
+  readonly slug: string;
+  readonly from: number;
+  readonly to: number;
+  readonly still: number;
+  readonly cuts: readonly number[];
+  readonly source?: string;
+}
+
+export const WALKS: readonly Walk[] = [
+  { slug: "terral-filme", from: 3, to: 23, still: 1.5, cuts: [], source: "midia/milweb/videos/sites-em-1-minuto/2026-07-30-terral-60s-master.mp4" },
+  { slug: "cosmos", from: 1, to: 21, still: 5, cuts: [] },
+  { slug: "kavita-comercial", from: 3, to: 23, still: 7, cuts: [5.53, 10.23, 12.37, 16.73, 21.97] },
+  { slug: "novela-nvidia", from: 20, to: 40, still: 28.5, cuts: [23.53, 27.2, 32.2] },
+  { slug: "sede-youtube", from: 10, to: 30, still: 11, cuts: [12.17, 22.63] },
 ];
+
+/** Films whose measured cuts are not cuts, looked at from end to end: what the measure takes for one is a title coming in, or a dissolve. */
+export const ONE_TAKE: readonly string[] = ["terral-filme", "cosmos"];
 
 /**
  * The skill the films are made with: Rick's, public on GitHub. Everything here is what its own

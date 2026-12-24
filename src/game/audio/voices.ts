@@ -263,6 +263,30 @@ export function latch(ctx: Ctx, out: AudioNode, at: number, bank: NoiseBank, lev
   return 0.2;
 }
 
+/**
+ * A pencil drawn across paper (the atelier's first arrival, its line drawing itself on the floor):
+ * a long scratch of filtered noise whose grain comes and goes with the hand's pressure, a few
+ * short strokes in it. Soft: it is under everything else. @returns its length
+ */
+export function pencil(ctx: Ctx, out: AudioNode, at: number, bank: NoiseBank, length = 2.2, level = 1): number {
+  const grain = filter(ctx, "bandpass", 3400, 1.4);
+  const paper = filter(ctx, "highpass", 900, 0.7);
+  const pressure = gain(ctx);
+  pressure.gain.setValueAtTime(0, at);
+  // The hand presses and eases off as the line goes: four strokes in the one line.
+  const strokes = 4;
+  for (let i = 0; i < strokes; i += 1) {
+    const start = at + (i / strokes) * length;
+    const end = start + length / strokes;
+    pressure.gain.linearRampToValueAtTime(0.06 * level, start + 0.06);
+    pressure.gain.linearRampToValueAtTime(0.035 * level, (start + end) / 2);
+    pressure.gain.linearRampToValueAtTime(0.012 * level, end - 0.02);
+  }
+  pressure.gain.linearRampToValueAtTime(0, at + length + 0.05);
+  noise(ctx, bank.white, at, length + 0.1, 1).connect(grain).connect(paper).connect(pressure).connect(out);
+  return length + 0.1;
+}
+
 // ------------------------------------------------------------------------------------- lift
 
 /**

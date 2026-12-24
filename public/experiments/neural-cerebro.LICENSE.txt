@@ -1,0 +1,19 @@
+neural-cerebro.bin and neural-cerebro-mais.bin
+
+Adapted from "Brain for Blender" by Anderson M. Winkler
+https://brainder.org/research/brain-for-blender/
+
+The original meshes and these two files are licensed under the Creative Commons
+Attribution-ShareAlike 3.0 Unported License (CC BY-SA 3.0):
+https://creativecommons.org/licenses/by-sa/3.0/
+
+What was changed (MilWeb, December 2026): the two pial hemispheres, the cerebellum and the
+brain stem were turned to another frame and brought to another scale; points were sampled
+from their surface, closer along the crests of the folds and none in the depth of them, each
+with the direction it faces, how open it is and the part it belongs to; the cerebellum's
+points were kept along fine lines; the stem was carried on a little further down; a coarse
+body, smaller than the surface, was made from the same meshes; six places on the surface and
+the ways along it between them were added. The program that does it is tools/neural/brain.mjs.
+
+This licence covers these two files only. It says nothing of the rest of the site, and the
+author of the original does not endorse it.

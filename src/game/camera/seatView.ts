@@ -14,6 +14,11 @@ export interface SeatView {
    * worked out what its picture has to hold.
    */
   readonly exact?: boolean;
+  /**
+   * How long the camera takes to get to it from behind the character, in seconds, and to go over to it
+   * from another seat (which is otherwise at once: a cut). The rig's own unhurried time, when not given.
+   */
+  readonly seconds?: number;
 }
 
 /**

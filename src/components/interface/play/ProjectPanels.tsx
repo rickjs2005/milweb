@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CASE_LABELS, clipBySlug, OFFICE, worksOf, type Clip, type Work } from "@/data/portfolio";
 import { sealsOf, type Seal } from "@/data/seals";
 import { interactablesAt, type Interactable } from "@/game/interaction/interactables";
 import { runtime } from "@/game/world/floors/Cinema";
-import { floorById, type BayId } from "@/game/world/places";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
-import { useInteraction } from "@/store/interaction";
+import { useShow } from "@/store/show";
+import { COLLECTIONS, NATURES, natureOf, NO_FILTER, searchWorks, stageOf, type ArchiveFilter } from "@/data/stage";
 import { useSettings } from "@/store/settings";
 import { Devices, Seals } from "./CaseParts";
+import { natureLine } from "./ShowPanels";
 import { PanelShell } from "./PanelShell";
 
 /*
@@ -38,12 +39,6 @@ export function chaptersOf(work: Work): ChapterId[] {
     contact: true,
   };
   return CHAPTER_IDS.filter((id) => has[id]);
-}
-
-/** The bay a piece of the Projects floor hangs in, by its place in the floor's list. */
-export function bayOf(index: number): BayId | null {
-  const bay = floorById("projects").bays.find((item) => index >= item.first && index < item.first + item.pieces);
-  return bay?.id ?? null;
 }
 
 /** The piece's place in the floor's list, `step` away, round again at the ends. */
@@ -118,7 +113,8 @@ export function ProjectExperience({ target, work }: { target: Interactable; work
   const words = useDictionary();
   const { project, exhibit, walls, quote } = words;
   const locale = useLocale();
-  const use = useInteraction((state) => state.use);
+  // From one sheet to the next: the stage behind follows (store/show.ts).
+  const turnTo = useShow((state) => state.turnTo);
   const visitor = useSettings((state) => state.visitorName).trim();
   const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(exhibit.message(visitor, work.title))}`;
   const works = worksOf("projects");
@@ -129,8 +125,8 @@ export function ProjectExperience({ target, work }: { target: Interactable; work
   const [calm] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const at = target.index;
-  const bay = bayOf(at);
-  const position = project.position(bay ? walls.bays[bay] : words.floors.projects.name, two(at + 1), two(works.length));
+  const theme = stageOf(work.slug)?.collection;
+  const position = project.position(theme ? words.stage.collections[theme] : words.floors.projects.name, two(at + 1), two(works.length));
   const previous = neighbour(at, -1);
   const next = neighbour(at, 1);
   const previousWork = previous ? works[previous.index] : undefined;
@@ -191,12 +187,12 @@ export function ProjectExperience({ target, work }: { target: Interactable; work
           </p>
           <div className="flex gap-2">
             {previous && previousWork && (
-              <button type="button" className="hq-label hq-link min-h-10 border border-line px-3" onClick={() => use(previous)} aria-label={`${project.previous}: ${previousWork.title}`} data-testid="project-previous">
+              <button type="button" className="hq-label hq-link min-h-10 border border-line px-3" onClick={() => turnTo(previousWork.slug)} aria-label={`${project.previous}: ${previousWork.title}`} data-testid="project-previous">
                 ‹ {two(previous.index + 1)} <span className="hidden sm:inline">{previousWork.title}</span>
               </button>
             )}
             {next && nextWork && (
-              <button type="button" className="hq-label hq-link min-h-10 border border-line px-3" onClick={() => use(next)} aria-label={`${project.next}: ${nextWork.title}`} data-testid="project-next">
+              <button type="button" className="hq-label hq-link min-h-10 border border-line px-3" onClick={() => turnTo(nextWork.slug)} aria-label={`${project.next}: ${nextWork.title}`} data-testid="project-next">
                 {two(next.index + 1)} <span className="hidden sm:inline">{nextWork.title}</span> ›
               </button>
             )}
@@ -374,7 +370,7 @@ export function ProjectExperience({ target, work }: { target: Interactable; work
                   <Seals />
                 </div>
                 {next && nextWork && (
-                  <button type="button" onClick={() => use(next)} className="hq-reveal group mt-8 flex w-full items-center gap-4 border border-line p-3 text-left hover:border-ash" data-testid="project-up-next">
+                  <button type="button" onClick={() => turnTo(nextWork.slug)} className="hq-reveal group mt-8 flex w-full items-center gap-4 border border-line p-3 text-left hover:border-ash" data-testid="project-up-next">
                     {nextWork.image && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={nextWork.image} alt="" className="aspect-[16/10] w-36 shrink-0 object-cover" loading="lazy" />
@@ -427,66 +423,112 @@ export function ProjectExperience({ target, work }: { target: Interactable; work
 }
 
 /**
- * The index of the Projects floor, opened from the menu anywhere in the building: every project,
- * bay by bay, with its picture, its seals, and whether it has a film and a live site. Choosing one
- * takes the visitor to its station (up in the lift if need be) and opens its presentation.
+ * The archive of the Projects floor, at its board by the lifts, from the bar of the floor and from the menu anywhere
+ * in the building: every project, found by what is written (accents or none), by theme and by nature — the two asked
+ * apart, each with how many there are, counted from the catalogue. Choosing one takes the visitor to the stage with it.
  */
 export function ProjectIndex() {
-  const { project, walls, floors } = useDictionary();
+  const { project, floors, stage } = useDictionary();
   const locale = useLocale();
-  const requestVisit = useInteraction((state) => state.requestVisit);
+  // As it was left: a work opened from it, or its site in another tab, gives back the same list at the same place.
+  const filter = useShow((state) => state.archive.filter);
+  const { keepArchive } = useShow.getState();
+  const setFilter = (asked: ArchiveFilter) => keepArchive({ filter: asked, scroll: 0 });
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = useShow.getState().archive.scroll;
+  }, []);
   const works = worksOf("projects");
-  const bays = floorById("projects").bays.filter((bay) => bay.pieces > 0);
+  const found = searchWorks(filter);
+  const at = new Map(works.map((work, index) => [work.slug, index]));
+  // How many each choice would leave, with the rest of what is asked as it is.
+  const count = (part: Partial<ArchiveFilter>) => searchWorks({ ...filter, ...part }).length;
+  const natures = NATURES.filter((nature) => works.some((work) => natureOf(work) === nature));
+  const themes = COLLECTIONS.filter((theme) => works.some((work) => stageOf(work.slug)?.collection === theme));
+  const asked = filter.text.trim() !== "" || filter.collection !== null || filter.nature !== null;
+  const chip = (on: boolean) => `inline-flex min-h-10 items-center gap-2 border px-3 text-sm ${on ? "border-signal bg-signal/12 text-paper" : "border-line-strong text-ash hover:border-ash hover:text-paper"}`;
 
   return (
-    <PanelShell label={floors.projects.name} title={project.index.title} testId="project-index" layout="stage" scene>
+    <PanelShell label={floors.projects.name} title={stage.find.title} testId="project-index" layout="stage" scene>
       <div className="flex min-h-0 flex-1 flex-col">
-        <p className="hq-label text-ash">{project.index.lead(works.length, bays.length)}</p>
-        <div className="mt-4 grid min-h-0 flex-1 gap-x-5 gap-y-6 overflow-y-auto pb-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          {bays.map((bay) => (
-            <section key={bay.id} data-bay={bay.id}>
-              <h3 className="hq-label flex justify-between border-t-2 border-signal pt-2 text-paper">
-                <span>{walls.bays[bay.id]}</span>
-                <span className="text-smoke">
-                  {two(bay.first + 1)}–{two(bay.first + bay.pieces)}
-                </span>
-              </h3>
-              <ul className="mt-3 space-y-4">
-                {works.slice(bay.first, bay.first + bay.pieces).map((work, offset) => {
-                  const index = bay.first + offset;
-                  const seals = sealsOf(work, locale, { client: walls.client, concept: walls.concept });
-                  return (
-                    <li key={work.slug}>
-                      <button type="button" onClick={() => requestVisit(work.slug)} className="group block w-full text-left" data-autofocus={index === 0 ? "" : undefined} data-testid={`index-${work.slug}`}>
-                        {work.image && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={work.image} alt="" width={960} height={600} className="block aspect-[16/10] w-full border border-line object-cover object-top brightness-90 group-hover:border-signal group-hover:brightness-100 group-focus-visible:border-signal" loading="lazy" />
-                        )}
-                        <span className="mt-2 flex items-baseline gap-2 text-sm font-semibold text-paper group-hover:text-signal group-focus-visible:text-signal">
-                          <span className="font-mono text-xs text-signal">{two(index + 1)}</span>
-                          <span className="truncate">{work.title}</span>
-                        </span>
-                        <span className="mt-1.5 flex items-center gap-2">
-                          {seals[0] && <SealList seals={[seals[0]]} small />}
-                          <span className="hq-label text-smoke">
-                            {work.films.length > 0 && <span title={project.index.film}>▶ </span>}
-                            {work.live && <span title={project.index.live}>↗</span>}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+        <div className="flex flex-col gap-3 border-b border-line pb-4">
+          <label className="block max-w-xl">
+            <span className="sr-only">{stage.find.search}</span>
+            <input
+              type="search"
+              value={filter.text}
+              onChange={(event) => setFilter({ ...filter, text: event.target.value })}
+              placeholder={stage.find.placeholder}
+              aria-label={stage.find.search}
+              autoComplete="off"
+              spellCheck={false}
+              className="min-h-11 w-full border border-line-strong bg-ink px-4 text-base text-paper placeholder:text-smoke focus-visible:border-signal focus-visible:outline-none"
+              data-testid="archive-search"
+            />
+          </label>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            {[
+              { id: "collection" as const, label: stage.find.collection, all: themes, name: (value: string) => stage.collections[value as (typeof themes)[number]] },
+              { id: "nature" as const, label: stage.find.nature, all: natures, name: (value: string) => stage.natures[value as (typeof natures)[number]] },
+            ].map((group) => (
+              <div key={group.id} role="group" aria-label={group.label} className="flex flex-wrap items-center gap-2" data-testid={`archive-${group.id}`}>
+                <span className="hq-label mr-1 text-smoke">{group.label}</span>
+                <button type="button" className={chip(filter[group.id] === null)} aria-pressed={filter[group.id] === null} onClick={() => setFilter({ ...filter, [group.id]: null })}>
+                  {stage.find.every} <span className="font-mono text-xs text-smoke">{count({ [group.id]: null })}</span>
+                </button>
+                {group.all.map((value) => (
+                  <button key={value} type="button" disabled={filter[group.id] !== value && count({ [group.id]: value }) === 0} className={`${chip(filter[group.id] === value)} disabled:pointer-events-none disabled:opacity-35`} aria-pressed={filter[group.id] === value} onClick={() => setFilter({ ...filter, [group.id]: filter[group.id] === value ? null : value })} data-testid={`archive-${group.id}-${value}`}>
+                    {group.name(value)} <span className="font-mono text-xs text-smoke">{count({ [group.id]: value })}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="flex min-h-6 items-center gap-5 text-sm text-paper">
+            <span aria-live="polite" data-testid="archive-count" data-count={found.length}>
+              {stage.find.found(found.length)}
+            </span>
+            {asked && (
+              <button type="button" className="hq-label hq-link min-h-10" onClick={() => setFilter(NO_FILTER)} data-testid="archive-clear">
+                {stage.find.clear}
+              </button>
+            )}
+          </p>
         </div>
-        <p className="hq-label mt-2 flex flex-wrap justify-between gap-2 text-smoke">
-          <span>{project.index.keys}</span>
-          <span>
-            ▶ {project.index.film} · ↗ {project.index.live}
-          </span>
-        </p>
+        {found.length === 0 ? (
+          <p className="mt-8 text-lg text-ash" data-testid="archive-none">
+            {stage.find.none}
+          </p>
+        ) : (
+          <ul className="mt-5 grid min-h-0 flex-1 auto-rows-max grid-cols-2 gap-x-5 gap-y-7 overflow-y-auto pb-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" ref={list} onScroll={(event) => keepArchive({ scroll: event.currentTarget.scrollTop })} data-testid="archive-list">
+            {found.map((work, order) => {
+              const index = at.get(work.slug)!;
+              return (
+                <li key={work.slug}>
+                  <button type="button" onClick={() => useShow.getState().open(work.slug)} className="group block w-full text-left" data-autofocus={order === 0 ? "" : undefined} data-testid={`index-${work.slug}`}>
+                    {work.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={work.image} alt="" width={960} height={600} className="block aspect-[16/10] w-full border border-line object-cover object-top brightness-90 group-hover:border-signal group-hover:brightness-100 group-focus-visible:border-signal" loading="lazy" />
+                    )}
+                    <span className="mt-2 flex items-baseline gap-2 text-sm font-semibold text-paper group-hover:text-signal group-focus-visible:text-signal">
+                      <span className="font-mono text-xs text-signal">{two(index + 1)}</span>
+                      <span className="min-w-0">{work.title}</span>
+                    </span>
+                    <span className="mt-1 block text-xs leading-snug text-ash">
+                      {natureLine(work, stage, locale)}
+                    </span>
+                    <span className="mt-1.5 flex items-center gap-2">
+                      <span className="hq-label text-smoke">
+                        {work.films.length > 0 && <span title={project.index.film}>▶ </span>}
+                        {work.live && <span title={project.index.live}>↗</span>}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </PanelShell>
   );

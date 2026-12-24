@@ -1,4 +1,6 @@
 import { GENESIS, labBoxes } from "@/game/world/floors/lab/plan";
+import { atelierBoxes } from "@/game/world/floors/atelier/plan";
+import { studioBoxes } from "@/game/world/floors/studio/plan";
 import { HQ, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
 import { chairFootprint, faceVector, FLOORS, ROOM, sofaFootprint, STATION_FIN } from "@/game/world/places";
 
@@ -205,10 +207,20 @@ export function exteriorColliders(): BoxCollider[] {
 
   const desk = reception.desk;
   colliders.push(box("desk", "solid", -desk.halfWidth, desk.halfWidth, H, H + desk.height, desk.backZ, desk.frontZ));
-  // Behind the desk is the receptionist's place: nobody walks round it and through her. It stops
-  // bodies only, so the camera of somebody standing beside the desk is not pushed about.
+  // Behind the desk is where one works at it: nobody walks round it. (Whoever receives stands on the
+  // visitors' side since 23 Dec 2026, and has a body of her own: staff/link.ts.) It stops bodies
+  // only, so the camera of somebody standing beside the desk is not pushed about.
   colliders.push(
     box("desk-post", "bounds", -desk.halfWidth, desk.halfWidth, H, H + 2.2, reception.backZ + lobbyMark.proud, desk.backZ),
+  );
+
+  // The miniature of the building: its pedestal, and the model on it, as tall as its arch. The
+  // camera is kept out of both.
+  const { model } = reception;
+  const small = 1 / model.scale;
+  colliders.push(box("model", "solid", model.x0, model.x1, H, H + model.height, model.z0, model.z1));
+  colliders.push(
+    box("model-building", "solid", model.origin.x + model.cut * small, model.origin.x + arch.frontZ * small, H + model.height, H + model.height + arch.outerApexY * small, model.origin.z - slab.east * small, model.origin.z - wing.west * small),
   );
 
   // What the lobby is furnished with: each sofa with its back, the low table, the bench, the
@@ -274,6 +286,14 @@ export function floorColliders(): BoxCollider[] {
     // The Lab's cavern: its pit, closed by the railing, and the workshop's front (floors/lab/plan.ts).
     if (floor.cavern) {
       for (const item of labBoxes()) colliders.push(box(`${id}-${item.id}`, item.kind, item.x0, item.x1, y + item.y0, y + item.y1, item.z0, item.z1));
+    }
+    // The sketch room as an atelier: its table, its benches, the index's lectern, the stools (floors/atelier/plan.ts).
+    if (floor.atelier) {
+      for (const item of atelierBoxes()) colliders.push(box(`${id}-${item.id}`, "solid", item.x0, item.x1, y, y + item.height, item.z0, item.z1));
+    }
+    // The media floor as a studio: the mass that closes it, the set behind its glass and what stands in it (floors/studio/plan.ts).
+    if (floor.studio) {
+      for (const item of studioBoxes()) colliders.push(box(`${id}-${item.id}`, item.kind, item.x0, item.x1, y + item.y0, y + item.y1, item.z0, item.z1));
     }
     // The tank over the aquarium's stand: glass and water, but it stops the camera as well as a
     // body — a camera pulled in front of it is better than one that ends up under the water.

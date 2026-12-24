@@ -6,15 +6,22 @@ interface CornerMenuProps {
   /** Text of the button that opens the panel. */
   label: string;
   testId: string;
+  /** Told when the panel opens and closes: the scene has things that wait for it. */
+  onToggle?: (open: boolean) => void;
   /** The panel's content; as a function, it is given the way to close the panel. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 /** A corner button with a panel under it. Closes on Escape and on a click anywhere else. */
-export function CornerMenu({ label, testId, children }: CornerMenuProps) {
+export function CornerMenu({ label, testId, onToggle, children }: CornerMenuProps) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const panelId = useId();
+
+  useEffect(() => {
+    onToggle?.(open);
+    return () => onToggle?.(false);
+  }, [open, onToggle]);
 
   useEffect(() => {
     if (!open) return;

@@ -10,7 +10,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
-import { glowPicture } from "./MediaStudio";
+import { glowPicture } from "./glow";
 import type { ExteriorMaterials } from "@/game/world/exterior/materials";
 import type { LightRole, SurfaceName } from "@/game/world/exterior/contract";
 import { faceVector, screenAt, type ExhibitSpot, type FloorId, type ScreenSpec } from "@/game/world/places";
@@ -60,7 +60,7 @@ export const STATIONS = {
   line: { out: 0.14, width: 0.03, extra: 0.4, strength: 2.2 },
   /** The pool of light on the floor in front of it: how deep, how much wider than the panel, how bright. */
   pool: { depth: 1.6, extra: 1.0, strength: 0.55 },
-  /** The glow round each screen (the featured one has its own): how far past the screen, at rest and with the visitor there. */
+  /** The glow round each screen: how far past the screen, at rest and with the visitor there. */
   ring: { margin: 0.16, rest: 0.22, near: 1 },
   /** How fast a station's glow follows the visitor (per second). */
   ease: 5,
@@ -96,7 +96,7 @@ function poolPicture(): CanvasTexture {
  * in a showroom — Rick's choice of 15 Dec 2026: "Museu Digital + Showroom Tecnológico + Sala de
  * Apresentação". At the foot of each screen's wall a line of the one colour lies on the floor,
  * with a pool of its light before it; round each screen a glow that is faint at rest and lights
- * up for whoever stands at it (the featured project has a glow of its own, round its panel).
+ * up for whoever stands at it.
  * Three meshes for all of them, whatever their number: one draw each.
  */
 export class GalleryStations {
@@ -109,9 +109,8 @@ export class GalleryStations {
 
   /**
    * @param spots the floor's screens, in its list's order
-   * @param skip the place in the list of a screen that has a glow of its own (the featured one), or -1
    */
-  constructor(spots: readonly ExhibitSpot[], screen: ScreenSpec, floorY: number, private readonly skip: number) {
+  constructor(spots: readonly ExhibitSpot[], screen: ScreenSpec, floorY: number) {
     this.root.name = "GalleryStations";
     const count = spots.length;
     const shapes = spots.map((spot) => screenAt(screen, spot));
@@ -165,7 +164,7 @@ export class GalleryStations {
       part.rotation.set(0, 0, 0);
       part.scale.set(shape.width / screen.width, shape.height / screen.height, 1);
       place(this.rings, index);
-      this.rings.setColorAt(index, this.colour.setScalar(index === skip ? 0 : STATIONS.ring.rest));
+      this.rings.setColorAt(index, this.colour.setScalar(STATIONS.ring.rest));
     });
     this.weights = spots.map(() => 0);
     for (const mesh of [this.lines, this.pools, this.rings]) {
@@ -185,7 +184,6 @@ export class GalleryStations {
     const step = 1 - Math.exp(-STATIONS.ease * delta);
     let moved = false;
     this.weights.forEach((weight, index) => {
-      if (index === this.skip) return;
       const wanted = index === at ? 1 : 0;
       if (weight === wanted) return;
       let next = weight + (wanted - weight) * step;

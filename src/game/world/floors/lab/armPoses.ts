@@ -1,3 +1,4 @@
+import type { ShapeId } from "./neural/plan";
 import { ARMS, HOLE, PIT, RING, armBase } from "./plan";
 
 /**
@@ -153,8 +154,11 @@ export function aim(angle: number, tip: { x: number; y: number; z: number }, pit
   return within({ yaw, shoulder, elbow, wrist: pitch, grip });
 }
 
-/** How far from the sight each arm's fingertips wait, either side of it, on the line the beam crosses. */
-export const SIGHT_GAP = 3;
+/**
+ * How far from the sight each arm's fingertips wait, either side of it, on the line the beam crosses:
+ * clear of the core's round and of everything of it that moves (neural/plan.ts, WIDEST).
+ */
+export const SIGHT_GAP = 3.62;
 
 /**
  * The guide the calibration piece is seated in: on the steel band at the end of a coil, the one
@@ -181,6 +185,28 @@ export interface Poses {
   clear: Joints;
   /** Drawn back: folded over its own base, outside the railing and outside the light of the largest hole. */
   back: Joints;
+}
+
+/**
+ * How the two arms wait on each shape of the core: how far from the sight either side of it, how high
+ * the fingertips of each are over it (the checker's is on the visitor's left, the placer's on their
+ * right), how the hand points and how open its fingers are. A thing that leans is held at its two
+ * ends; one that is narrow is held nearer. All of them clear of the core's round where it has one.
+ */
+export const ATTEND: Readonly<Record<ShapeId, { readonly gap: number; readonly left: number; readonly right: number; readonly pitch: number; readonly grip: number }>> = {
+  brain: { gap: SIGHT_GAP, left: 0.2, right: 0.2, pitch: -0.24, grip: 0.35 },
+  dna: { gap: SIGHT_GAP, left: -0.75, right: 0.85, pitch: -0.12, grip: 0.55 },
+  galaxy: { gap: SIGHT_GAP, left: 0, right: 0.3, pitch: 0.02, grip: 0.8 },
+  house: { gap: SIGHT_GAP, left: -0.35, right: -0.1, pitch: -0.3, grip: 0.2 },
+  genesis: { gap: 2.7, left: 0.55, right: 0.55, pitch: -0.3, grip: 0.7 },
+};
+
+/** The pose an arm waits on a shape in. */
+export function attending(which: "placer" | "checker", shape: ShapeId): Joints {
+  const angle = ARMS[which].angle;
+  const side = Math.sign(angle) || 1;
+  const { gap, left, right, pitch, grip } = ATTEND[shape];
+  return aim(angle, { x: HOLE.x, y: HOLE.y + (which === "checker" ? left : right), z: HOLE.z + side * gap }, pitch, grip);
 }
 
 export function posesOf(which: "placer" | "checker"): Poses {

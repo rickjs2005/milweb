@@ -1,4 +1,4 @@
-import { FILM_SECTIONS, type FilmSection } from "@/data/portfolio";
+import type { FilmSection } from "@/data/portfolio";
 import { NETWORKS, type NetworkId } from "@/data/social";
 import { HQ, type Vec3 } from "./layout";
 import rawFloors from "./layout/floors.json";
@@ -33,6 +33,8 @@ export interface FloorBlock {
   readonly height: number;
   /** A row of a cinema's seats (the media floor): how many, facing the big screen. */
   readonly seats?: number;
+  /** Only what a body walks round: what is seen of it is built elsewhere in the Blender build (the studio's desk). */
+  readonly built?: boolean;
 }
 
 /**
@@ -52,15 +54,29 @@ export interface FloorCinema {
 }
 
 /**
- * The two boards on either side of the big screen, where what is on is written: how wide and
- * tall, how high their middle, and the z of the one nearer the front and of the one nearer the back.
+ * The media floor as a studio (22 Dec 2026): the measures its Blender build (tools/world/studio.py) and
+ * the game share. The strip on the floor, a timeline from the way in (x0) to the foot of the big screen
+ * (x1); the editing desk and what stands on it; the archive's field on the left wall; the set behind
+ * its glass (its glass at z, its door between two z, the mass that closes the room beyond it up to
+ * `fill`) with its stool, camera, softbox and microphone; the board of the skill by the way in.
  */
-export interface FloorBoards {
-  readonly width: number;
-  readonly height: number;
-  readonly centre: number;
-  readonly near: number;
-  readonly far: number;
+export interface FloorStudio {
+  readonly strip: { readonly x0: number; readonly x1: number; readonly z: number; readonly width: number; readonly lead: number };
+  readonly desk: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number; readonly height: number; readonly monitor: { readonly z: number } };
+  readonly archive: { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number; readonly line_top: number; readonly line_foot: number };
+  readonly set: {
+    readonly x0: number;
+    readonly x1: number;
+    readonly z: number;
+    readonly fill: number;
+    readonly height: number;
+    readonly door: readonly [number, number];
+    readonly stool: { readonly x: number; readonly z: number; readonly height: number };
+    readonly camera: { readonly x: number; readonly y: number; readonly z: number };
+    readonly softbox: { readonly x: number; readonly y: number; readonly z: number };
+    readonly mic: { readonly x: number; readonly z: number };
+  };
+  readonly skill: { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
 }
 
 export interface FloorPylon {
@@ -96,6 +112,8 @@ export interface FloorBay {
   /** `pieces` of the floor's pieces, from the one at `first` of the floor's list (0 is the first). */
   readonly first: number;
   readonly pieces: number;
+  /** Which of the floor's pieces hang in it, by their place in its list: those, but for one that has been hung elsewhere (`bays.moved`). */
+  readonly works: readonly number[];
   readonly label: WallPatch;
 }
 
@@ -108,6 +126,31 @@ export interface FloorPitch {
   readonly delivers: WallPatch;
   readonly stand: { readonly x: number; readonly z: number };
   readonly reach: number;
+}
+
+/**
+ * The exhibition of the Projects floor (22 Dec 2026): the stage one work at a time stands on, the bench it
+ * is taken apart at, and the archive's board. Metres, heights over the floor; the Blender build reads the same.
+ */
+export interface FloorShow {
+  /** What stands by the fin at the visitor's left as they come out of the lifts, on a stand `side` metres wide: which work it says there is, and where one stands to open it. */
+  readonly sight?: { readonly slug: string; readonly x: number; readonly z: number; readonly side: number; readonly height: number; readonly stand: { readonly x: number; readonly z: number }; readonly reach: number };
+  readonly panel: { readonly x: number; readonly z: number; readonly width: number; readonly height: number; readonly centre: number };
+  readonly plinth: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number; readonly height: number; readonly foot: number };
+  /** Where one stands before it. */
+  readonly stand: { readonly x: number; readonly z: number; readonly reach: number };
+  readonly bench: {
+    readonly x0: number;
+    readonly x1: number;
+    readonly z0: number;
+    readonly z1: number;
+    readonly height: number;
+    readonly stand: { readonly x: number; readonly z: number };
+    readonly reach: number;
+    /** Where whoever keeps it stands, at its end. */
+    readonly keeper: { readonly x: number; readonly z: number };
+  };
+  readonly board: { readonly x: number; readonly z: number; readonly width: number; readonly height: number; readonly centre: number; readonly stand: { readonly x: number; readonly z: number }; readonly reach: number };
 }
 
 /** A rectangle on the wall opposite the lifts (x = west): centred on z, `centre` above the floor. */
@@ -146,6 +189,8 @@ export interface FloorChair {
   readonly x: number;
   readonly z: number;
   readonly facing: WallFace;
+  /** It turns with whoever sits in it: the runtime draws it, and the bake leaves it out. */
+  readonly live?: boolean;
 }
 
 /** A planter with its tree: the block is `size` square, the tree `tree` metres tall. */
@@ -354,37 +399,8 @@ export interface FloorCore {
 export const STATION_IDS = ["development", "intelligence", "creative", "systems", "creator", "technology"] as const;
 export type StationId = (typeof STATION_IDS)[number];
 
-/**
- * The Media Studio's Central Audiovisual (15 Dec 2026; its station keeps the id "creator", as the
- * plan and the bake know it): a panel for each category of film on its wall, left to right as one
- * faces it, in the categories' order — how wide and tall a panel is, how high its middle, the gap
- * between two; and where one stands at a panel to open it (this far out from the wall, this near:
- * the nearest panel answers, so the reaches of two neighbours may overlap).
- */
-export const CATEGORY_WALL = {
-  categories: FILM_SECTIONS,
-  panel: { width: 1.84, height: 2.4, centre: 2.1, gap: 0.2 },
-  stand: { out: 1.7, reach: 1.2 },
-} as const;
+/** A category of the room's films (data/categories.ts): the archive on the media floor's wall has one stretch for each. */
 export type CategoryId = FilmSection;
-
-/** The panels of the Central Audiovisual, left to right as one faces its wall: each its category and its middle on the wall. */
-export function categoryPanels(station: { readonly x0: number; readonly x1: number; readonly z: number; readonly face: WallFace }): { category: CategoryId; x: number; z: number; face: WallFace }[] {
-  const { width, gap } = CATEGORY_WALL.panel;
-  const middle = (station.x0 + station.x1) / 2;
-  const half = (CATEGORY_WALL.categories.length - 1) / 2;
-  // Facing a wall that looks -z one faces +z, and the right hand is -x: the first panel is the one at the greatest x.
-  const along = station.face === "-z" ? -1 : 1;
-  return CATEGORY_WALL.categories.map((category, index) => ({
-    category,
-    x: middle + along * (index - half) * (width + gap),
-    z: station.z,
-    face: station.face,
-  }));
-}
-
-/** The Media Studio's Editing Technology station: the board of the skill on its panel (its middle's height, its size), and from how near it is opened. */
-export const SKILL_BOARD = { centre: 2.35, height: 2.0, inset: 0.4, reach: 2.2 } as const;
 
 /** How deep a station's fins stand out of their wall (the Blender build's STATION_FIN). */
 export const STATION_FIN = 0.45;
@@ -468,6 +484,11 @@ export interface FloorSpec {
    * at run time from game/world/floors/lab/plan.ts — which also says what stops a body in it.
    */
   readonly cavern: boolean;
+  /**
+   * The sketch room as an atelier (20 Dec 2026, "O Ateliê do Impossível"): its room is not the baked
+   * box either but an atelier of double height built at run time from game/world/floors/atelier/plan.ts.
+   */
+  readonly atelier: boolean;
   /** The size of this floor's screens: the building's, unless the floor has its own. */
   readonly screen: ScreenSpec;
   readonly exhibits: readonly ExhibitSpot[];
@@ -487,7 +508,7 @@ export interface FloorSpec {
    * Where the floor's guide stands, and which way it faces (a heading: 0 is +z): who keeps a floor
    * nobody receives on (game/world/floors/Guide.ts; data/characters.ts, GUIDES), or null.
    */
-  readonly guide: { readonly x: number; readonly z: number; readonly heading: number } | null;
+  readonly guide: { readonly x: number; readonly z: number; readonly heading: number; /** Where a visitor sent to them is stood, for one who sits at a desk: in front of them is the desk. */ readonly stand: { readonly x: number; readonly z: number } | null } | null;
   /** Sofas, chairs, lamps, shelving, a raft, planters: empty on a floor that has none. */
   readonly furniture: FloorFurniture;
   /** The tokens that float over the table of networks, one for each of Rick's (the office): empty elsewhere. */
@@ -510,14 +531,16 @@ export interface FloorSpec {
   readonly bays: readonly FloorBay[];
   /** The bay where a quote is asked for (the Projects floor), or null. */
   readonly pitch: FloorPitch | null;
+  /** The stage, the bench and the archive's board (the Projects floor), or null. */
+  readonly show: FloorShow | null;
   /** The core of technologies (the Lab), or null. */
   readonly core: FloorCore | null;
   /** The stations of a research lab (the Lab): empty elsewhere. */
   readonly stations: readonly FloorStation[];
   /** Where one sits to watch the big screen (the media floor), or null. */
   readonly cinema: FloorCinema | null;
-  /** The boards on either side of the big screen (the media floor), or null. */
-  readonly boards: FloorBoards | null;
+  /** The floor as a studio (the media floor), or null. */
+  readonly studio: FloorStudio | null;
   /**
    * Whether the floor of the room mirrors what stands on it (a second drawing of the room, on
    * the qualities that have one). Two rooms do: the one with the big screen, and the one with
@@ -550,7 +573,8 @@ interface RawFloor {
   floorLines?: { z: number; x0: number; x1: number }[];
   mural?: WallField;
   bigScreen?: WallField;
-  boards?: FloorBoards;
+  studio?: FloorStudio;
+  show?: FloorShow;
   cinema?: {
     seat: { x: number; z: number };
     facing: number;
@@ -561,12 +585,12 @@ interface RawFloor {
     reach: number;
   };
   host?: { x: number; z: number };
-  guide?: { x: number; z: number; looks: { x: number; z: number } };
+  guide?: { x: number; z: number; looks: { x: number; z: number }; stand?: { x: number; z: number } };
   mirror?: boolean;
   sofa?: FloorFurniture["sofa"];
   sofas?: { id: string; x0: number; x1: number; z0: number; z1: number; back: string }[];
   chair?: FloorFurniture["chair"];
-  chairs?: { id: string; x: number; z: number; facing: string }[];
+  chairs?: { id: string; x: number; z: number; facing: string; live?: boolean }[];
   lamp?: FloorFurniture["lamp"];
   lamps?: { id: string; x: number; z: number }[];
   shelving?: NonNullable<FloorFurniture["shelving"]> & {
@@ -606,11 +630,15 @@ interface RawFloor {
   core?: FloorCore;
   /** The Lab as a cavern of rock over a pit: see game/world/floors/lab/plan.ts. */
   cavern?: boolean;
+  /** The sketch room as an atelier: see game/world/floors/atelier/plan.ts. */
+  atelier?: boolean;
   aquarium?: Omit<FloorAquarium, "stand"> & { stand: string };
   stations?: { id: string; face: string; x0: number; x1: number }[];
   bays?: {
     label: { centre: number; width: number; height: number };
     list: { id: string; x: number; wall: string; pieces: number }[];
+    /** Pieces hung in another bay than their place in the list gives them. */
+    moved?: { piece: number; to: string }[];
   };
   pitch?: {
     statement: RawPatch;
@@ -723,12 +751,14 @@ function baysOf(floor: RawFloor, room: { back: number; front: number }): FloorBa
   const said = floor.bays;
   if (!said) return [];
   let first = 0;
+  const moved = new Map((said.moved ?? []).map(({ piece, to }) => [piece, to]));
   return said.list.map((bay) => {
     const front = bay.wall === "front";
     const made: FloorBay = {
       id: bay.id as BayId,
       first,
       pieces: bay.pieces,
+      works: floor.exhibits.map((_, index) => index).filter((index) => (moved.get(index) ?? (index >= first && index < first + bay.pieces ? bay.id : null)) === bay.id),
       label: { spot: { x: bay.x, z: front ? room.front : room.back, face: front ? "-z" : "+z" }, ...said.label },
     };
     first += bay.pieces;
@@ -841,6 +871,7 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     walls: floor.walls === "blackstone" ? "blackstone" : "concrete",
     window: floor.window ?? false,
     cavern: floor.cavern ?? false,
+    atelier: floor.atelier ?? false,
     screen: { ...layout.screen, ...floor.screen },
     exhibits: floor.exhibits as ExhibitSpot[],
     blocks: floor.blocks,
@@ -851,7 +882,7 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     mural: floor.mural ?? null,
     bigScreen: floor.bigScreen ?? null,
     host: floor.host ?? null,
-    guide: floor.guide ? { x: floor.guide.x, z: floor.guide.z, heading: Math.atan2(floor.guide.looks.x - floor.guide.x, floor.guide.looks.z - floor.guide.z) } : null,
+    guide: floor.guide ? { x: floor.guide.x, z: floor.guide.z, heading: Math.atan2(floor.guide.looks.x - floor.guide.x, floor.guide.looks.z - floor.guide.z), stand: floor.guide.stand ?? null } : null,
     furniture: furnitureOf(floor),
     icons,
     console: consoleOf(floor),
@@ -865,8 +896,9 @@ export const FLOORS: readonly FloorSpec[] = layout.floors.map((floor) => {
     core: floor.core ?? null,
     stations: stationsOf(floor, layout.room),
     pitch: pitchOf(floor),
+    show: floor.show ?? null,
     cinema: cinemaOf(floor),
-    boards: floor.boards ?? null,
+    studio: floor.studio ?? null,
     mirror: floor.mirror ?? false,
   };
 });

@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import manifest from "@/game/world/exterior/manifest.json";
+import { nightLink } from "@/game/world/night/night";
 import { Trees } from "./Trees";
 import { WingGlazing } from "./WingGlazing";
 
@@ -24,7 +25,7 @@ export function Facade() {
     [glazing, trees],
   );
 
-  useFrame((state) => trees.update(state.clock.elapsedTime));
+  useFrame(() => trees.update(nightLink.seconds));
 
   return (
     <>

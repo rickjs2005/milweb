@@ -1,24 +1,23 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { MeshBasicMaterial, PerspectiveCamera, Vector3, type BufferAttribute } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { CLIPS, clipAfter, FILM_SECTIONS, FILMS, FOYER, tintAt, type Clip } from "@/data/portfolio";
+import { CLIPS, clipAfter, FILM_SECTIONS, FILMS, tintAt, type Clip } from "@/data/portfolio";
 import { interactablesAt } from "@/game/interaction/interactables";
 import { verticalFov } from "@/game/camera/framing";
-import { approach, CINEMA, frameAt, frameNumber, GlyphRow, loudness, runtime, shotsOf, timecode, type GlyphAtlas } from "@/game/world/floors/Cinema";
+import { approach, CINEMA, fitted, frameAt, frameNumber, loudness, runtime, timecode } from "@/game/world/floors/Cinema";
 import { floorById, ROOM } from "@/game/world/places";
 import { LOCALES } from "@/i18n/config";
-import { EXTRA_FILMS } from "../../tools/content/films";
+import { EXTRA_FILMS, ONE_TAKE } from "../../tools/content/films";
 
 const media = floorById("media");
 const cinema = media.cinema!;
 const field = media.bigScreen!;
-const boards = media.boards!;
+const chair = media.furniture.chairs.find((item) => item.id === "desk-visitor-chair")!;
 const desk = media.blocks.find((block) => block.id === "desk-editing")!;
-const chair = media.furniture.chairs.find((item) => item.id === "desk-editing-chair")!;
 
-/** A camera where the cinema puts it, at a picture's shape: the room's own field of view for it, as the rig works it out. */
+/** A camera where the studio puts it for whoever watches, at a picture's shape. */
 function seatCamera(aspect: number): PerspectiveCamera {
   const { position, target, fov } = aspect < 1 ? cinema.upright : cinema.camera;
   const camera = new PerspectiveCamera(verticalFov(fov, aspect), aspect, 0.1, 100);
@@ -28,118 +27,74 @@ function seatCamera(aspect: number): PerspectiveCamera {
   return camera;
 }
 
-/** Where a point of the room falls in the picture: -1 to 1 across and up, and whether it is in front. */
-function onPicture(camera: PerspectiveCamera, x: number, y: number, z: number) {
-  const ahead = new Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse).z < 0;
-  const at = new Vector3(x, y, z).project(camera);
-  return { x: at.x, y: at.y, ahead };
+/** The four corners of the picture on the big screen, in the view of a camera: -1 to 1 across and up. */
+function picture(camera: PerspectiveCamera, wide: boolean) {
+  const { width, height } = fitted(field, wide);
+  return [-1, 1].flatMap((side) =>
+    [-1, 1].map((up) => {
+      const point = new Vector3(ROOM.west + 0.2, media.y + field.centre + (up * height) / 2, field.z + (side * width) / 2);
+      const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
+      const at = point.project(camera);
+      return { x: at.x, y: at.y, ahead };
+    }),
+  );
 }
 
-/** The four corners of a field on the west wall: centred on z, `centre` above the floor. */
-function corners(z: number, width: number, height: number, centre: number) {
-  return [-1, 1].flatMap((side) => [-1, 1].map((up) => [ROOM.west + 0.2, media.y + centre + (up * height) / 2, z + (side * width) / 2] as const));
-}
-
-describe("the cinema of the media floor", () => {
-  it("is upright, as its films are: the screen and its posters are nine wide to sixteen tall", () => {
-    expect(field.width / field.height).toBeCloseTo(9 / 16, 6);
-    expect(media.screen.width / media.screen.height).toBeCloseTo(9 / 16, 6);
-    // Under the ceiling, with its field of steel round it.
-    expect(field.centre + field.height / 2 + 0.36).toBeLessThan(media.ceiling);
-    expect(field.centre - field.height / 2).toBeGreaterThan(0.2);
+describe("the big screen of the media floor", () => {
+  it("is wide, the largest thing of its wall, under the baffles of the ceiling", () => {
+    expect(field.width / field.height).toBeCloseTo(16 / 9, 2);
+    expect(field.width).toBeGreaterThan(8.5);
+    expect(field.centre + field.height / 2 + 0.14).toBeLessThan(media.ceiling - 0.45);
+    expect(field.centre - field.height / 2).toBeGreaterThan(0.3);
   });
 
-  it("has a board on each side of the screen, clear of it and of the walls", () => {
-    const half = boards.width / 2;
-    const screen = [field.z - field.width / 2 - 0.45, field.z + field.width / 2 + 0.45];
-    expect(boards.near - half).toBeGreaterThan(screen[1]!);
-    expect(boards.far + half).toBeLessThan(screen[0]!);
-    expect(boards.near + half).toBeLessThan(ROOM.front);
-    expect(boards.far - half).toBeGreaterThan(ROOM.back);
-    expect(boards.centre + boards.height / 2).toBeLessThan(media.ceiling);
-  });
-
-  it("has an editing desk facing the screen, its three monitors facing the editor, and the middle of the room free", () => {
-    // Across the room in front of the screen, on its middle line, with room to walk round it.
-    expect((desk.z0 + desk.z1) / 2).toBeCloseTo(field.z, 6);
-    expect(desk.x0 - ROOM.west).toBeGreaterThan(3);
-    const monitors = media.furniture.screens.filter((screen) => screen.id.startsWith("desk-editing-"));
-    expect(monitors).toHaveLength(3);
-    for (const monitor of monitors) {
-      expect(monitor.face, monitor.id).toBe("+x");
-      expect(monitor.x0 >= desk.x0 && monitor.x1 <= desk.x1 && monitor.z0 >= desk.z0 && monitor.z1 <= desk.z1, monitor.id).toBe(true);
-      expect(monitor.y0, monitor.id).toBeGreaterThanOrEqual(desk.height);
+  it("shows every film whole and in its own shape, never cropped or stretched", () => {
+    const wide = fitted(field, true);
+    expect(wide.width / wide.height).toBeCloseTo(16 / 9, 6);
+    const upright = fitted(field, false);
+    expect(upright.width / upright.height).toBeCloseTo(9 / 16, 6);
+    for (const size of [wide, upright]) {
+      expect(size.width).toBeLessThanOrEqual(field.width + 1e-9);
+      expect(size.height).toBeLessThanOrEqual(field.height + 1e-9);
     }
-    // Nothing stands in the middle of the room: what there is stands at its walls, or at the desk.
-    for (const block of media.blocks.filter((item) => item !== desk)) {
-      const atWall = block.z0 - ROOM.back < 1 || ROOM.front - block.z1 < 1;
-      expect(atWall, block.id).toBe(true);
-    }
+    // Each fills it one way.
+    expect(upright.height).toBeCloseTo(field.height, 6);
   });
 
-  it("sits the visitor in the editor's chair, square to the screen, and asks them to sit from behind it", () => {
-    // They stand in front of the chair, between it and the desk, and sit back into it.
+  it("is all in the picture of whoever watches, above their bar, on a wide screen and on a phone held upright", () => {
+    for (const wide of [true, false]) {
+      for (const at of picture(seatCamera(16 / 9), wide)) {
+        expect(at.ahead).toBe(true);
+        expect(Math.abs(at.x)).toBeLessThan(1);
+        expect(at.y).toBeLessThan(0.95);
+        // The bar takes the foot of the picture: a third of it.
+        expect(at.y).toBeGreaterThan(-0.31);
+      }
+      for (const at of picture(seatCamera(393 / 852), wide)) {
+        expect(at.ahead).toBe(true);
+        expect(Math.abs(at.x)).toBeLessThan(1);
+        expect(at.y).toBeLessThan(0.95);
+        expect(at.y).toBeGreaterThan(-0.1);
+      }
+    }
+    // It has the hierarchy: more than half the picture's width.
+    const across = picture(seatCamera(16 / 9), true).map((at) => at.x);
+    expect(Math.max(...across) - Math.min(...across)).toBeGreaterThan(1);
+  });
+
+  it("is watched from the desk's second chair, square to the desk", () => {
     expect(chair.facing).toBe("-x");
     const hips = cinema.seat.x + cinema.fit.back;
     expect(Math.abs(hips - chair.x)).toBeLessThan(media.furniture.chair.depth / 2);
     expect(cinema.seat.x).toBeGreaterThan(desk.x1);
     expect(cinema.seat.z).toBeCloseTo(chair.z, 6);
-    expect(Math.abs(cinema.seat.z - field.z)).toBeLessThan(0.1);
-    // Facing the screen: -x.
     expect(Math.sin(cinema.heading)).toBeCloseTo(-1, 6);
     // Where one asks to sit: behind the chair, in the room.
     expect(cinema.stand.x).toBeGreaterThan(chair.x + 0.3);
-    for (const block of media.blocks) {
-      const inside = cinema.stand.x > block.x0 && cinema.stand.x < block.x1 && cinema.stand.z > block.z0 && cinema.stand.z < block.z1;
-      expect(inside, block.id).toBe(false);
-    }
+    // The programme is where Andre takes whoever asks him: never within reach by itself (the chair is for comparing cuts).
     const seats = interactablesAt("media").find((item) => item.kind === "cinema");
     expect(seats?.slug).toBe(CLIPS[0]!.slug);
-  });
-
-  it("puts the camera behind the visitor's seat, the whole screen and both boards in the picture, their head against the screen", () => {
-    const camera = seatCamera(16 / 9);
-    for (const [x, y, z] of [...corners(field.z, field.width, field.height, field.centre), ...corners(boards.near, boards.width, boards.height, boards.centre), ...corners(boards.far, boards.width, boards.height, boards.centre)]) {
-      const at = onPicture(camera, x, y, z);
-      expect(at.ahead).toBe(true);
-      expect(Math.abs(at.x)).toBeLessThan(1);
-      expect(Math.abs(at.y)).toBeLessThan(1);
-    }
-    // The bar of whoever watches lies along the foot of the picture (a quarter of it, and a
-    // little more): the whole screen is above it, and so is the visitor's head, at the desk.
-    const screen = corners(field.z, field.width, field.height, field.centre).map(([x, y, z]) => onPicture(camera, x, y, z));
-    expect(Math.min(...screen.map((at) => at.y))).toBeGreaterThan(-0.4);
-    const head = onPicture(camera, cinema.seat.x + cinema.fit.back, media.y + 1.15, cinema.seat.z);
-    expect(head.ahead).toBe(true);
-    expect(head.y).toBeLessThan(-0.2);
-    expect(head.y).toBeGreaterThan(-0.42);
-    expect(Math.abs(head.x)).toBeLessThan(0.3);
-    // On a phone held upright the bar takes the lower half of the picture: the screen fills
-    // the upper half, whole, as tall as it can be there.
-    const phone = seatCamera(393 / 852);
-    const upright = corners(field.z, field.width, field.height, field.centre).map(([x, y, z]) => onPicture(phone, x, y, z));
-    for (const at of upright) {
-      expect(at.ahead).toBe(true);
-      expect(Math.abs(at.x)).toBeLessThan(1);
-      expect(at.y).toBeLessThan(0.95);
-      expect(at.y).toBeGreaterThan(-0.1);
-    }
-    expect(Math.max(...upright.map((at) => at.y)) - Math.min(...upright.map((at) => at.y))).toBeGreaterThan(0.8);
-  });
-
-  it("hangs the Content Wall along the north wall, each poster in its film's shape, each read from a free spot", () => {
-    for (const spot of media.exhibits) {
-      expect(spot.face).toBe("+z");
-      expect(spot.z).toBe(ROOM.back);
-    }
-    // Upright and wide in turn.
-    media.exhibits.forEach((spot, index) => expect(Boolean(spot.wide), String(index)).toBe(index % 2 === 1));
-    for (const item of interactablesAt("media").filter((thing) => thing.kind === "clip")) {
-      for (const block of media.blocks) {
-        const [x, , z] = item.position;
-        expect(x > block.x0 - 0.3 && x < block.x1 + 0.3 && z > block.z0 - 0.3 && z < block.z1 + 0.3, `${item.id} ${block.id}`).toBe(false);
-      }
-    }
+    expect(seats?.radius).toBe(0);
   });
 });
 
@@ -194,10 +149,8 @@ describe("the films", () => {
     }
     // Films cut to music cut: the room's edits are not all dissolves and moves.
     expect(CLIPS.filter((clip) => clip.cuts.length > 5).length).toBeGreaterThanOrEqual(8);
-    // Its shots run from one cut to the next, the first from the start, the last to the end.
-    expect(shotsOf([2, 5], 8)).toEqual([[0, 2], [2, 5], [5, 8]]);
-    expect(shotsOf([], 8)).toEqual([[0, 8]]);
-    expect(shotsOf([0, 9], 8)).toEqual([[0, 8]]);
+    // The ones looked at from end to end and found to be a single take have none, whatever the measure said.
+    for (const slug of ONE_TAKE) expect(CLIPS.find((clip) => clip.slug === slug)!.cuts, slug).toEqual([]);
     expect(loudness("0hz", 0)).toBe(0);
     expect(loudness("0hz", 2)).toBe(1);
     expect(loudness("0hz", 1)).toBeCloseTo(17 / 35, 6);
@@ -235,24 +188,18 @@ describe("the films", () => {
     for (const clip of CLIPS.filter((candidate) => candidate.unofficial)) expect(clip.section, clip.slug).not.toBe("comercial");
   });
 
-  it("are shown in parts, in order; the wide ones are marked, and only upright ones hang in the foyer", () => {
+  it("are shown in parts, in order; the wide ones are marked", () => {
     const order = CLIPS.map((clip) => FILM_SECTIONS.indexOf(clip.section));
     expect(order.every((section) => section >= 0)).toBe(true);
     for (let index = 1; index < order.length; index += 1) expect(order[index]!).toBeGreaterThanOrEqual(order[index - 1]!);
     for (const section of FILM_SECTIONS) expect(CLIPS.some((clip) => clip.section === section), section).toBe(true);
     // The long talks for YouTube, the sites filmed a minute each and the iPhone ident are wide; the rest are made for a phone.
-    const sites = CLIPS.filter((clip) => clip.slug.endsWith("-filme")).map((clip) => clip.slug);
+    const sites = CLIPS.filter((clip) => /-(filme|60s)$/.test(clip.slug)).map((clip) => clip.slug);
     expect(sites.length).toBeGreaterThan(0);
     for (const slug of sites) expect(CLIPS.find((clip) => clip.slug === slug)!.section, slug).toBe("apresentacoes");
     expect(CLIPS.filter((clip) => clip.wide).map((clip) => clip.slug).sort()).toEqual(
       ["novela-nvidia", "resumo-html-css", "resumo-logica", "sede-youtube", "iphone-vinheta", ...sites].sort(),
     );
-    // A poster for each spot of the Content Wall, in the shape its spot is; each plays its film
-    // with its sound to whoever stands at it (a site filmed whole was made silent).
-    expect(media.exhibits).toHaveLength(FOYER.length);
-    FOYER.forEach((clip, index) => expect(clip.wide, clip.slug).toBe(Boolean(media.exhibits[index]!.wide)));
-    expect(FOYER.filter((clip) => !clip.slug.endsWith("-filme")).every((clip) => clip.sound)).toBe(true);
-    expect(new Set(FOYER).size).toBe(FOYER.length);
     // The films of lyrics typed as code are heard with their song.
     const lyrics = CLIPS.filter((candidate) => candidate.slug.endsWith("-code"));
     expect(lyrics.length).toBeGreaterThan(0);
@@ -260,28 +207,6 @@ describe("the films", () => {
     // The skill the films are made with, public on GitHub.
     expect(FILMS.skill.url).toMatch(/^https:\/\/github\.com\/rickjs2005\//);
     for (const locale of LOCALES) expect(FILMS.skill.description[locale].length).toBeGreaterThan(20);
-  });
-
-  it("turn the big screen on its side for a wide film, between the two boards", () => {
-    const wide = { width: CINEMA.wide, height: (CINEMA.wide * 9) / 16 };
-    // As wide as the room between the boards, a hand clear of each, and on the screen's own middle, under the ceiling.
-    expect(wide.width).toBeLessThan(boards.near - boards.far - boards.width);
-    expect(field.centre + wide.height / 2).toBeLessThan(media.ceiling - 0.3);
-    expect(field.centre - wide.height / 2).toBeGreaterThan(0.6);
-    // Seen from the seats, it is all in the picture, on a desk's screen and on a phone's.
-    for (const aspect of [16 / 9, 390 / 844]) {
-      const camera = seatCamera(aspect);
-      for (const z of [field.z - wide.width / 2, field.z + wide.width / 2]) {
-        for (const y of [field.centre - wide.height / 2, field.centre + wide.height / 2]) {
-          const at = onPicture(camera, ROOM.west + 0.2, media.y + y, z);
-          expect(at.ahead, `${aspect} ${z} ${y}`).toBe(true);
-          expect(Math.abs(at.x), `${aspect} ${z} ${y}`).toBeLessThan(1);
-          expect(Math.abs(at.y), `${aspect} ${z} ${y}`).toBeLessThan(1);
-          // On a phone held upright the bar takes the lower half: the screen stays above it.
-          if (aspect < 1) expect(at.y, `${aspect} ${z} ${y}`).toBeGreaterThan(-0.1);
-        }
-      }
-    }
   });
 
   it("follow one another in the programme, round again at its ends", () => {
@@ -333,26 +258,5 @@ describe("the cinema's counters", () => {
     }
     expect(light).toBe(1);
     expect(seconds).toBeLessThan(down);
-  });
-});
-
-describe("the frame counter", () => {
-  it("is a row of glyphs that change which cell of the atlas they show, and show nothing past the text", () => {
-    // The atlas is a strip of eleven cells: the ten figures, then the colon.
-    const row = new GlyphRow({ advance: 0.6 } as GlyphAtlas, 5, 0.78, new MeshBasicMaterial());
-    const cell = (at: number) => Array.from((row.mesh.geometry.getAttribute("uv") as BufferAttribute).array.slice(at * 8, at * 8 + 8));
-    row.set("0412");
-    expect(cell(0)[0]).toBeCloseTo(0, 6);
-    expect(cell(1)[0]).toBeCloseTo(4 / 11, 6);
-    expect(cell(1)[2]).toBeCloseTo(5 / 11, 6);
-    expect(cell(3)[0]).toBeCloseTo(2 / 11, 6);
-    // The fifth place is empty: a cell of no width.
-    expect(cell(4)[0]).toBe(cell(4)[2]);
-    row.set("00:06");
-    expect(cell(2)[0]).toBeCloseTo(10 / 11, 6);
-    expect(cell(4)[0]).toBeCloseTo(6 / 11, 6);
-    // Each glyph as wide as the type's advance, at the size asked for.
-    expect(GlyphRow.width({ advance: 0.6 } as GlyphAtlas, 4, 0.78)).toBeCloseTo(4 * 0.6 * 0.78, 6);
-    row.dispose();
   });
 });

@@ -8,6 +8,7 @@ import {
   Plane,
   type Texture,
   Vector3,
+  Vector4,
 } from "three";
 import { DISTRICT } from "@/game/world/city/district";
 import type { Vec3 } from "@/game/world/layout";
@@ -15,11 +16,13 @@ import {
   patchArchShader,
   patchBoundaryShader,
   SURFACE_KIND,
+  WALL_KIND,
   type ArchUniforms,
   type PatchableShader,
 } from "./archShader";
 import { LIGHT_ROLES, SURFACES, type LightRole, type SurfaceName } from "./contract";
 import manifest from "./manifest.json";
+import { WALL_FINISH } from "./wall";
 
 type Rgb = readonly [number, number, number];
 const point = (at?: Vec3) => new Vector3(at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0);
@@ -37,6 +40,8 @@ const FINISH: Record<SurfaceName, { roughness: number; metalness: number; reflec
   asphalt: { roughness: 0.9, metalness: 0, reflections: 0.06 },
   water: { roughness: 0.03, metalness: 0, reflections: 1 },
   rug: { roughness: 0.97, metalness: 0, reflections: 0.1 },
+  wood: { roughness: 0.46, metalness: 0, reflections: 0.7 },
+  felt: { roughness: 0.95, metalness: 0, reflections: 0.12 },
 };
 
 /**
@@ -48,6 +53,7 @@ const GLOW: Record<LightRole, number> = {
   light_interior: 12,
   light_line: 7,
   light_ground: 3.2,
+  light_base: 0.72,
   light_window: 1,
 };
 
@@ -93,12 +99,20 @@ export interface LobbyVolume {
 export interface MaterialOptions {
   /** The flat surfaces that show the mirror pass when it is on. Left out: the plaza and the pools. */
   readonly mirrors?: readonly SurfaceName[];
+  /** Surfaces of this place finished otherwise than the building's: how rough, and how much of the room they give back. */
+  readonly finish?: Partial<Record<SurfaceName, { readonly roughness: number; readonly reflections: number }>>;
+  /** How dark its glass is (the building's own is 0.1): the media floor's set stands behind smoked glass. */
+  readonly smoke?: number;
   /** The lobby, for the building's own materials. Left out (a floor's room): one probe, the scene's. */
   readonly lobby?: LobbyVolume;
+  /** The Moon as the stone outdoors sees it (night.ts). Left out: there is none. */
+  readonly moon?: { value: Vector4 };
 }
 
 export interface ExteriorMaterials {
   readonly surfaces: Record<SurfaceName, MeshStandardMaterial>;
+  /** The wall with the monogram, which is the building's alone (see wall.ts). */
+  readonly wall: MeshStandardMaterial;
   readonly lights: Record<LightRole, MeshBasicMaterial>;
   readonly metal: MeshStandardMaterial;
   readonly glass: MeshStandardMaterial;
@@ -168,6 +182,8 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
     // A wall sees half the sky; anything darker than a third of open-sky ambient is enclosed.
     uArchAmbient: { value: manifest.lightmap.skyAmbient * 0.3 },
     uArchTime: { value: 0 },
+    // Said in full: a Vector4 left to itself has its last number at 1, and every floor would have a Moon.
+    uArchMoon: options.moon ?? { value: new Vector4(0, 0, 1, 0) },
     tArchPlanar: planar.texture,
     uArchPlanarMatrix: planar.matrix,
     uArchPlanarMix: planar.mix,
@@ -183,8 +199,9 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
   const lightColor = manifest.lightColor as Record<LightRole, number[]>;
 
   const surfaces = {} as Record<SurfaceName, MeshStandardMaterial>;
+  const finishOf = (name: SurfaceName) => ({ ...FINISH[name], ...options.finish?.[name] });
   for (const name of SURFACES) {
-    const finish = FINISH[name];
+    const finish = finishOf(name);
     const material = new MeshStandardMaterial({
       name,
       color: linear(albedo[name]),
@@ -200,6 +217,19 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
     material.onBeforeCompile = (shader) => patchArchShader(shader, archUniforms);
     surfaces[name] = material;
   }
+
+  const wall = new MeshStandardMaterial({
+    name: "wall",
+    color: linear(WALL_FINISH.albedo),
+    roughness: WALL_FINISH.roughness,
+    metalness: 0,
+    envMapIntensity: WALL_FINISH.reflections,
+    lightMap: lightmap,
+    lightMapIntensity: Math.PI,
+    dithering: true,
+  });
+  wall.defines = { ...wall.defines, ARCH_KIND: WALL_KIND };
+  wall.onBeforeCompile = (shader) => patchArchShader(shader, archUniforms);
 
   // The asphalt was modelled when there was nothing round the building. Now there is a city,
   // and its streets begin at the kerb of the headquarters' block: the asphalt stops there.
@@ -245,7 +275,7 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
     metalness: 0,
     roughness: 0.03,
     transparent: true,
-    opacity: 0.1,
+    opacity: options.smoke ?? 0.1,
     premultipliedAlpha: true,
     depthWrite: false,
     side: DoubleSide,
@@ -264,7 +294,7 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
   /** Compiles the mirror lookup in or out of a flat, reflecting surface, and finishes it to suit. */
   const mirrored = (name: SurfaceName, enabled: boolean, recompile: boolean) => {
     const material = surfaces[name];
-    const finish = enabled ? FINISH[name] : (WITHOUT_MIRROR[name] ?? FINISH[name]);
+    const finish = enabled ? finishOf(name) : (WITHOUT_MIRROR[name] ?? finishOf(name));
     material.roughness = finish.roughness;
     material.envMapIntensity = finish.reflections;
     if (!recompile) return;
@@ -279,6 +309,7 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
   for (const name of mirrors) mirrored(name, false, false);
   return {
     surfaces,
+    wall,
     lights,
     metal,
     glass,
@@ -296,10 +327,12 @@ export function createExteriorMaterials(lightmap: Texture, options: MaterialOpti
     },
     setPower(power, keep = []) {
       for (const name of SURFACES) surfaces[name].lightMapIntensity = Math.PI * power;
+      wall.lightMapIntensity = Math.PI * power;
       for (const role of LIGHT_ROLES) lights[role].color.copy(glow[role]).multiplyScalar(keep.includes(role) ? 1 : power);
     },
     dispose() {
       for (const name of SURFACES) surfaces[name].dispose();
+      wall.dispose();
       for (const role of LIGHT_ROLES) lights[role].dispose();
       metal.dispose();
       glass.dispose();

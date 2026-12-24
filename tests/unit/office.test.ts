@@ -198,11 +198,10 @@ describe("the office's furniture", () => {
       if (floor.id === "office") continue;
       const f = floor.furniture;
       // The Lab is a research lab: a chair at the desk of each station, and two monitors on each.
-      // The Media Studio has two desks with a chair each: the editing desk's three monitors, the
-      // Editing Technology's two.
-      const desks = floor.id === "lab" || floor.id === "media" ? floor.blocks.filter((block) => block.id.startsWith("desk-")).length : 0;
-      const monitors = floor.id === "media" ? 5 : desks * 2;
-      expect([f.sofas.length, f.chairs.length, f.lamps.length, f.screens.length], floor.id).toEqual([0, desks, 0, monitors]);
+      // The media floor's studio has one desk, with a chair for its editor and one for the visitor, and one wide monitor.
+      const desks = floor.id === "lab" ? floor.blocks.filter((block) => block.id.startsWith("desk-")).length : 0;
+      const [chairs, monitors] = floor.studio ? [2, 1] : [desks, desks * 2];
+      expect([f.sofas.length, f.chairs.length, f.lamps.length, f.screens.length], floor.id).toEqual([0, chairs, 0, monitors]);
       expect(f.shelving).toBeNull();
       expect(f.raft).toBeNull();
       // Trees are the office's: a gallery's walls are for its screens.

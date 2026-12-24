@@ -92,6 +92,8 @@ export interface Clip {
   readonly date: string | null;
   /** Made wide (16:9), not upright: the big screen turns to show it. */
   readonly wide: boolean;
+  /** Frames that tell what it goes through, in order, each with its second: only on the films a sketch's notebook shows. */
+  readonly moments?: readonly { readonly at: number; readonly image: string }[];
 }
 
 /**
@@ -118,6 +120,28 @@ export function tintAt(clip: Clip, time: number): [number, number, number] | nul
   return [0, 1, 2].map((channel) => a[channel]! + (b[channel]! - a[channel]!) * k) as [number, number, number];
 }
 
+/**
+ * A film that can be walked through on the media floor (tools/content/films.ts, WALKS): an excerpt of
+ * it, and what was measured of that excerpt from its file.
+ */
+export interface Walk {
+  readonly slug: string;
+  /** The excerpt, in seconds into the film. */
+  readonly from: number;
+  readonly to: number;
+  /** Its frames on one sheet, evenly through it, row after row; and the frame the main screen rests on. */
+  readonly sheet: string;
+  readonly still: string;
+  readonly frames: number;
+  readonly columns: number;
+  readonly rows: number;
+  /** What runs along the strip, a base-36 figure a column: how loud the film is, or — for one with no sound — how much its picture moves. */
+  readonly trace: string;
+  readonly traces: "sound" | "motion";
+  /** The hard cuts inside the excerpt, each looked at (seconds into the film); none for a film that is one take. */
+  readonly cuts: readonly number[];
+}
+
 /** What the light site's page of the films says of them, and its call under them. */
 export interface FilmWords {
   /** "Made of code," */
@@ -128,8 +152,8 @@ export interface FilmWords {
   /** "Made with" */
   readonly madeWith: Localized;
   readonly call: { readonly title: Localized; readonly message: Localized; readonly button: Localized };
-  /** The films with a poster in the foyer, in the order they hang. */
-  readonly foyer: readonly string[];
+  /** The films that can be walked through on the media floor, the first the one the room opens on. */
+  readonly walks: readonly Walk[];
   /**
    * The video wall over the Content Wall: one picture holding `frames` frames of each film, in
    * `order` (the programme's), row after row of `columns` upright cells. Null where no film is.
@@ -215,8 +239,13 @@ export const FILMS: FilmWords = PORTFOLIO.films;
 
 export const clipBySlug = (slug: string): Clip | undefined => CLIPS.find((clip) => clip.slug === slug);
 
-/** The films with a poster in the foyer, in the order they hang: the rest is chosen from the programme. */
-export const FOYER: readonly Clip[] = FILMS.foyer.flatMap((slug) => clipBySlug(slug) ?? []);
+/** The films that can be walked through on the media floor's strip, each with its film: the first is the one the room opens on. */
+export const WALKS: readonly (Walk & { readonly clip: Clip })[] = FILMS.walks.flatMap((walk) => {
+  const clip = clipBySlug(walk.slug);
+  return clip ? [{ ...walk, clip }] : [];
+});
+
+export const walkBySlug = (slug: string | null): (Walk & { readonly clip: Clip }) | undefined => WALKS.find((walk) => walk.slug === slug);
 
 /** The film `step` places after `slug` in the floor's programme (before it, for a negative step), round again at the ends. */
 export function clipAfter(slug: string | null, step: number): Clip | undefined {

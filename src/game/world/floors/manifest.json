@@ -37,6 +37,16 @@
       0.345,
       0.32
     ],
+    "wood": [
+      0.155,
+      0.082,
+      0.043
+    ],
+    "felt": [
+      0.078,
+      0.073,
+      0.068
+    ],
     "asphalt": [
       0.03,
       0.03,
@@ -79,46 +89,46 @@
     "projects": {
       "level": 60,
       "model": {
-        "url": "/models/environments/floor-projects.glb?v=c9c9c222bd",
-        "bytes": 25464,
-        "triangles": 614,
-        "primitives": 10
+        "url": "/models/environments/floor-projects.glb?v=44946c9add",
+        "bytes": 45908,
+        "triangles": 1466,
+        "primitives": 12
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-projects-lightmap.exr?v=69110c4f6f",
-          "bytes": 885985,
+          "url": "/models/environments/floor-projects-lightmap.exr?v=c45fac9eda",
+          "bytes": 1060953,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-projects-lightmap-half.exr?v=fc76bc7d80",
-          "bytes": 344376,
+          "url": "/models/environments/floor-projects-lightmap-half.exr?v=aa94f2e7bf",
+          "bytes": 414029,
           "size": 512
         },
-        "texelsPerMetre": 24.82,
+        "texelsPerMetre": 22.77,
         "samples": 192
       }
     },
     "media": {
       "level": 72,
       "model": {
-        "url": "/models/environments/floor-media.glb?v=c75da20a93",
-        "bytes": 26412,
-        "triangles": 642,
-        "primitives": 10
+        "url": "/models/environments/floor-media.glb?v=ec42d2a976",
+        "bytes": 73952,
+        "triangles": 2632,
+        "primitives": 14
       },
       "lightmap": {
         "full": {
-          "url": "/models/environments/floor-media-lightmap.exr?v=f17e1c43e3",
-          "bytes": 668369,
+          "url": "/models/environments/floor-media-lightmap.exr?v=d450267c2c",
+          "bytes": 1067293,
           "size": 1024
         },
         "half": {
-          "url": "/models/environments/floor-media-lightmap-half.exr?v=18aeda89eb",
-          "bytes": 258409,
+          "url": "/models/environments/floor-media-lightmap-half.exr?v=1fc9bc206f",
+          "bytes": 403977,
           "size": 512
         },
-        "texelsPerMetre": 28.04,
+        "texelsPerMetre": 29.39,
         "samples": 192
       }
     },

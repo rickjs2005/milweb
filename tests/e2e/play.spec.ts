@@ -344,13 +344,26 @@ test.describe("playing", () => {
     await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.default, 1);
 
     // Back along the front of the terrace (the foot of the arch stands between the slab and the
-    // doors), then inside, beside the doorway: the fixed pane is now between camera and character.
-    expect((await walkTo(page, { x: 0, z: 4 }, { run: true })).reached).toBe(true);
-    expect((await walkTo(page, { x: 0, z: 1 })).reached).toBe(true);
+    // lobby), with the lobby's tall glass behind: the camera goes in through it as if it were not there.
+    expect((await walkTo(page, { x: 9, z: 4 }, { run: true })).reached).toBe(true);
+    expect((await walkTo(page, { x: 7.6, z: 1.7 })).reached).toBe(true);
+    await dragView(page, -halfTurn);
+    await page.waitForTimeout(1_500);
+    expect((await camera(page)).distance).toBeCloseTo(CAMERA.default, 1);
+    await dragView(page, halfTurn);
+
+    // Inside, beside the doorway, the posts of the glass would stand between the two: there the camera stays in
+    // with the visitor, nearer but not against them, and has its distance back further in (23 Dec 2026).
+    expect((await walkTo(page, { x: 0, z: 2 }, { run: true })).reached).toBe(true);
     expect((await walkTo(page, { x: 0, z: -5.2 })).reached).toBe(true);
     const beside = await walkTo(page, { x: 3, z: -5.2 });
     expect(beside.reached).toBe(true);
     expect(beside.at.zone).toBe("reception");
+    await page.waitForTimeout(1_200);
+    const near = await camera(page);
+    expect(near.distance).toBeGreaterThan(1.7);
+    expect(beside.at.z + near.distance).toBeLessThan(GLAZING_Z);
+    expect((await walkTo(page, { x: 3, z: -9.6 })).reached).toBe(true);
     await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.default, 1);
   });
 

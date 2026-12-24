@@ -62,8 +62,22 @@ export const PROJECT_FILMS: Readonly<Record<string, readonly string[]>> = {
   "aurex-timepieces": ["aurex-timepieces-filme"],
   "aurex-motors": ["aurex-motors-filme"],
   rockverse: ["rockverse-filme"],
-  "loja-de-iphone": ["loja-iphone-filme", "iphone-vinheta"],
+  "loja-de-iphone": ["iphone-vinheta"],
+  // Its own film (22 Dec 2026): it shows this shop and its back office, not the Premium one it had been put with.
+  "loja-iphone": ["loja-iphone-filme"],
   milweb: ["fala-comigo"],
+  // 21 Dec 2026: the sketch room's pieces, each filmed for a minute from its site running locally.
+  "imperio-cafe": ["imperio-cafe-60s"],
+  "panico-de-estado": ["panico-de-estado-60s"],
+  "one-piece": ["one-piece-60s"],
+  "age-of-dragons": ["age-of-dragons-60s"],
+  "spiderman-bnd": ["spiderman-bnd-60s"],
+  "vingadores-doutor-destino": ["vingadores-60s"],
+  "as-copas": ["as-copas-60s"],
+  "real-madrid-legacy": ["real-madrid-60s"],
+  "atlas-politico": ["atlas-politico-60s"],
+  akatsuki: ["akatsuki-60s"],
+  "nexus-geek": ["nexus-geek-60s"],
 };
 
 /**

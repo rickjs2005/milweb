@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, type Texture, type Vector3 } from "three";
+import { BoxGeometry, CanvasTexture, Group, MathUtils, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type Vector3 } from "three";
 import { HQ } from "@/game/world/layout";
 import { cabinAt, CABINS, floorLevel, type PlaceId } from "@/game/world/places";
 
@@ -7,6 +7,35 @@ import { cabinAt, CABINS, floorLevel, type PlaceId } from "@/game/world/places";
  * and the doors are what the hand looks for.
  */
 const LEAF_COLOUR = 0x5a5753;
+/**
+ * In the lobby they are of a paler metal, with a satin finish (23 Dec 2026): the desk's joint, the bar in the floor and
+ * these are one family. On the floors they are as they were.
+ */
+const SATIN_COLOUR = 0xa8957a;
+
+/** Metal brushed upright: fine lines, and a breadth of light across the middle of each leaf. */
+function satin(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [256, 256];
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser gave no 2D canvas to brush the doors on.");
+  const across = ctx.createLinearGradient(0, 0, 0, 256);
+  for (const [at, value] of [[0, 150], [0.28, 178], [0.5, 232], [0.7, 186], [1, 132]] as const) across.addColorStop(at, `rgb(${value} ${value} ${value})`);
+  ctx.fillStyle = across;
+  ctx.fillRect(0, 0, 256, 256);
+  let state = 11;
+  const random = () => (state = (state * 9301 + 49297) % 233280) / 233280;
+  for (let x = 0; x < 256; x += 1) {
+    const value = random();
+    ctx.fillStyle = value > 0.5 ? `rgb(255 255 255 / ${(value - 0.5) * 0.16})` : `rgb(0 0 0 / ${(0.5 - value) * 0.2})`;
+    ctx.fillRect(x, 0, 1, 256);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
 /** A body this close to a doorway (on the plan) is waited for. */
 const OPEN_RADIUS = 3.2;
 const CLOSE_RADIUS = 3.9;
@@ -36,6 +65,8 @@ export class LiftDoors {
   readonly root = new Group();
   private readonly doors: Door[] = [];
   private readonly material: MeshStandardMaterial;
+  /** The lobby's own finish of the same leaves; made where there is a page to paint it on. */
+  private readonly satin: MeshStandardMaterial | null;
   private readonly geometry: BoxGeometry;
   private locked = false;
   private level = floorLevel("ground");
@@ -45,6 +76,7 @@ export class LiftDoors {
     const { lifts } = HQ;
     this.root.name = "LiftDoors";
     this.material = new MeshStandardMaterial({ name: "lift-door", color: LEAF_COLOUR, metalness: 0.5, roughness: 0.42, dithering: true });
+    this.satin = typeof document === "undefined" ? null : new MeshStandardMaterial({ name: "lift-door-lobby", color: SATIN_COLOUR, map: satin(), metalness: 0.72, roughness: 0.4, dithering: true });
     const leafWidth = lifts.doorWidth / 2;
     this.geometry = new BoxGeometry(0.05, lifts.doorHeight, leafWidth);
     this.geometry.translate(0, lifts.doorHeight / 2, 0);
@@ -57,6 +89,7 @@ export class LiftDoors {
       this.root.add(left, right);
       this.doors.push({ centre, left, right, wantsOpen: false, openness: 0 });
     }
+    this.finish();
     this.place();
   }
 
@@ -64,6 +97,7 @@ export class LiftDoors {
   moveTo(place: PlaceId): void {
     this.level = floorLevel(place);
     this.onGround = place === "ground";
+    this.finish();
     this.place();
   }
 
@@ -73,7 +107,17 @@ export class LiftDoors {
    */
   reflect(lobby: Texture | null): void {
     const environment = this.onGround ? lobby : null;
+    if (this.satin && this.satin.envMap !== lobby) {
+      this.satin.envMap = lobby;
+      this.satin.needsUpdate = true;
+    }
     if (this.material.envMap !== environment) this.material.envMap = environment;
+  }
+
+  /** The finish of the stop they stand at. */
+  private finish(): void {
+    const material = this.onGround && this.satin ? this.satin : this.material;
+    for (const { left, right } of this.doors) left.material = right.material = material;
   }
 
   /** Height of the floor the doors stand on. */
@@ -132,5 +176,7 @@ export class LiftDoors {
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();
+    this.satin?.map?.dispose();
+    this.satin?.dispose();
   }
 }

@@ -28,6 +28,7 @@ const physical = (): PatchableShader => ({
 const uniforms = (): ArchUniforms => ({
   uArchAmbient: { value: 0.01 },
   uArchTime: { value: 0 },
+  uArchMoon: { value: null },
   tArchPlanar: { value: null },
   uArchPlanarMatrix: { value: null },
   uArchPlanarMix: { value: 0 },

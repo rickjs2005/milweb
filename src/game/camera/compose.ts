@@ -25,6 +25,8 @@ export interface Volume {
   readonly z: number;
   readonly radius: number;
   readonly top: number;
+  /** How much nearer than its middle its top comes, at the most (metres): most of its radius, when not given. */
+  readonly crown?: number;
 }
 
 /**
@@ -138,7 +140,7 @@ export function compose(volume: Volume, input: ComposeInput): Composition {
           const { over: sides, reach } = sidesAt(yaw);
           if (keep && !keep(input.feet.x + Math.sin(yaw) * back, input.feet.z + Math.cos(yaw) * back)) continue;
           // Up to the volume's top at its nearest, and down to the feet.
-          const toTop = Math.atan2(volume.top - height, Math.max(0.5, reach - volume.radius * 0.72));
+          const toTop = Math.atan2(volume.top - height, Math.max(0.5, reach - (volume.crown ?? volume.radius * 0.72)));
           const toFeet = Math.atan2(-height, back);
           const lowest = toTop - upRoom;
           const highest = toFeet + downRoom;

@@ -4,6 +4,10 @@
 // Geometry positions stay float32 on purpose: the ground plane makes the bounding box huge,
 // and quantizing against it would move walls by millimetres — enough to sink the luminaires
 // that sit 6 mm proud of them. Normals and lightmap UVs are quantized (losslessly enough).
+//
+//   node tools/world/pack.mjs                          from the build's cache into the site
+//   node tools/world/pack.mjs --from <dir> --to <dir>  a trial: from another build, into another
+//                                                      folder (the manifest too), the site untouched
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -15,9 +19,11 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
-const cache = join(here, ".cache");
-const publicDir = join(root, "public/models/environments");
-const manifestPath = join(root, "src/game/world/exterior/manifest.json");
+const option = (name) => (process.argv.includes(name) ? resolve(process.argv[process.argv.indexOf(name) + 1]) : null);
+const trial = option("--to");
+const cache = option("--from") ?? join(here, ".cache");
+const publicDir = trial ?? join(root, "public/models/environments");
+const manifestPath = trial ? join(trial, "manifest.json") : join(root, "src/game/world/exterior/manifest.json");
 
 /** The contract between the 3D asset and the runtime. A replacement asset must honour it. */
 const REQUIRED_NODES = ["HQ_Static", "HQ_Lights", "HQ_Glass", "HQ_Frames", "HQ_Sign", "Door_L", "Door_R"];
@@ -28,6 +34,7 @@ const REQUIRED_MATERIALS = [
   "light_interior",
   "light_line",
   "light_ground",
+  "light_base",
   "light_window",
   "metal",
   "glass",

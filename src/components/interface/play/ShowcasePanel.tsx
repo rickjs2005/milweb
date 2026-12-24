@@ -9,6 +9,7 @@ import { gallerySurface, type Rect } from "@/game/world/floors/lab/galleryView";
 import { panelHead } from "@/game/world/floors/lab/galleryWords";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
+import { useNeural } from "@/store/neural";
 import { Academy } from "./showcase/Academy";
 import { Clip } from "./showcase/Clip";
 import { Clone } from "./showcase/Clone";
@@ -62,7 +63,9 @@ const px = (rect: Rect, box: { width: number; height: number }) => ({
  * is mounted: leaving it ends whatever it was doing.
  */
 export function ShowcasePanel() {
-  const { showcase, walls } = useDictionary();
+  const { showcase, walls, neural } = useDictionary();
+  // Come to from a light of the Neural Core, the gallery closes back to it: the same light, the core as it was left.
+  const fromCore = useNeural((state) => state.away !== null);
   const locale = useLocale();
   const works = worksOf("lab");
   const slug = useInteraction((state) => state.experiment);
@@ -159,9 +162,9 @@ export function ShowcasePanel() {
   };
 
   const exit = (
-    <button type="button" className="gx-exit" onClick={close} data-testid="showcase-exit">
+    <button type="button" className="gx-exit" onClick={() => useNeural.getState().fromGallery() || close()} data-testid="showcase-exit" data-back={fromCore ? "core" : "hall"}>
       <span>Esc</span>
-      <span>{showcase.exit}</span>
+      <span>{fromCore ? neural.back : showcase.exit}</span>
     </button>
   );
   const says = own && (
@@ -179,7 +182,7 @@ export function ShowcasePanel() {
       layout="surface"
       scene
       onEscape={() => {
-        if (!reading) return false;
+        if (!reading) return useNeural.getState().fromGallery();
         closeHow();
         return true;
       }}

@@ -28,6 +28,8 @@ sys.path.insert(0, HERE)
 
 import build_exterior as hq  # noqa: E402  (the palette and the scene set-up are the building's)
 import lightmap  # noqa: E402
+import studio  # noqa: E402  (the media floor's room: what floors.json calls `studio`)
+import stage  # noqa: E402  (the Projects floor's stage and bench: what floors.json calls `show`)
 from kit import Piece, assemble, diffuse_material, emission_material, placeholder_material  # noqa: E402
 
 ALBEDO, LIGHT_COLOR, LIFT = hq.ALBEDO, hq.LIGHT_COLOR, hq.LIFT
@@ -94,21 +96,30 @@ def design_floor(L, F, spec):
         static.append(piece)
         return piece
 
-    def light(role, strength, color=None):
+    def light(role, strength, color=None, unseen=False):
         piece = Piece(role, emit=strength)
+        # Light with nothing to show for it: a screen's, whose picture the runtime puts in front of it.
+        piece.unseen = unseen
         piece.color = color or LIGHT_COLOR[role]
         lights.append(piece)
         return piece
 
     # -- the room -----------------------------------------------------------------------
     terrace = surface("terrace", 0.8)
-    terrace.rect("+y", Y, w, e, back, front)
-    surface("plaster", 0.35).rect("-y", top, w, e, back, front)
-    walls = surface(wall_material, 0.7)
-    walls.rect("+x", w, back, front, Y, top)
-    walls.rect("+z", back, w, e, Y, top)
+    ST = spec.get("studio")
+    if ST:
+        walls = studio.shell(ST, Y, top, w, e, back, front, surface, light)
+        studio.design_studio(ST, spec, Y, top, w, e, back, front, surface, light, Piece, glass, frames)
+    else:
+        terrace.rect("+y", Y, w, e, back, front)
+        surface("plaster", 0.35).rect("-y", top, w, e, back, front)
+        walls = surface(wall_material, 0.7)
+        walls.rect("+x", w, back, front, Y, top)
+        walls.rect("+z", back, w, e, Y, top)
 
-    if spec.get("window"):
+    if ST:
+        pass
+    elif spec.get("window"):
         # The whole front is glass: the city is the picture on this floor's wall.
         pane = Piece("glass")
         pane.rect("-z", front, w, e, Y, top)
@@ -262,6 +273,9 @@ def design_floor(L, F, spec):
 
     # -- furniture: benches that float on a line of light, tables that are a slab on two legs --
     for block in spec.get("blocks", []):
+        # A block that is only what a body walks round: what is seen of it is built elsewhere (the studio's desk).
+        if block.get("built"):
+            continue
         x0, x1, z0, z1, height = block["x0"], block["x1"], block["z0"], block["z1"], block["height"]
         if block.get("seats"):
             # A row of a cinema's seats, facing the screen (the west wall: -x), x0 its front and
@@ -568,6 +582,9 @@ def design_floor(L, F, spec):
     #    makes it a chair and not a block. `facing` is the way the sitter looks. ------------------
     CH = spec.get("chair")
     for chair in spec.get("chairs", []):
+        # A chair that turns with whoever sits in it is the runtime's (the media floor's two).
+        if chair.get("live"):
+            continue
         cx, cz, facing = chair["x"], chair["z"], chair["facing"]
         sign = 1 if facing[0] == "+" else -1
         hw, hd, hb = CH["width"] / 2, CH["depth"] / 2, CH["base"] / 2
@@ -622,9 +639,10 @@ def design_floor(L, F, spec):
         screen = prop.get("screen")
         if screen:
             sign = 1 if screen["face"][0] == "+" else -1
-            at = (prop["z1"] if sign > 0 else prop["z0"]) + sign * LIFT
-            light("light_interior", screen["strength"]).rect(
-                screen["face"], at, prop["x0"] + 0.02, prop["x1"] - 0.02, Y + prop["y0"] + 0.03, Y + prop["y1"] - 0.02
+            across, along = ("z", "x") if screen["face"][1] == "z" else ("x", "z")
+            at = prop[f"{across}1" if sign > 0 else f"{across}0"] + sign * LIFT
+            light("light_interior", screen["strength"], unseen=bool(ST)).rect(
+                screen["face"], at, prop[f"{along}0"] + 0.02, prop[f"{along}1"] - 0.02, Y + prop["y0"] + 0.03, Y + prop["y1"] - 0.02
             )
 
     # -- the table the tokens float over: under each, set into its top, a square of light — the
@@ -706,7 +724,9 @@ def design_floor(L, F, spec):
     #    runtime's — a sentence on the fin that faces the lifts, what is delivered on the wall —
     #    and each is washed from the ceiling as a screen's panel is. -------------------------------
     pitch = spec.get("pitch")
-    if pitch:
+    if spec.get("show"):
+        stage.design_stage(spec["show"], spec, Y, top, back, surface, light)
+    elif pitch:
         for field in (pitch["statement"], pitch["delivers"]):
             face, half, wash = field["face"], field["width"] / 2, field["wash"]
             sign = 1 if face[0] == "+" else -1
@@ -732,7 +752,9 @@ def design_floor(L, F, spec):
     # -- the big screen of the media floor: a field of steel for it, and a dark room. The
     #    runtime dims what is lit here while a film plays: at rest the room is dim, not dark --
     screen = spec.get("bigScreen")
-    if screen:
+    if ST:
+        pass
+    elif screen:
         s0, s1 = screen["z"] - screen["width"] / 2 - 0.45, screen["z"] + screen["width"] / 2 + 0.45
         sy0 = Y + screen["centre"] - screen["height"] / 2 - 0.36
         sy1 = Y + screen["centre"] + screen["height"] / 2 + 0.36
@@ -788,6 +810,12 @@ def render_previews(out_dir, name, level, exposure):
         ("arrive", (12.6, level + 1.9, -8.5), (-14.4, level + 1.9, -8.5), 15),
         ("back", (-12.2, level + 1.9, -2.0), (9.0, level + 1.6, -14.0), 15),
     ]
+    if name == "media":
+        shots = [
+            ("arrive", (13.2, level + 2.1, -7.0), (-14.4, level + 1.7, -8.3), 17),
+            ("desk", (5.6, level + 1.9, -7.6), (0.2, level + 1.0, -5.0), 24),
+            ("set", (2.6, level + 1.75, -14.4), (-4.4, level + 1.1, -15.6), 20),
+        ]
     for shot, position, target, lens in shots:
         camera = hq.add_camera(f"preview_{shot}", position, target, lens)
         scene.camera = camera
@@ -860,7 +888,8 @@ def build_floor(L, F, spec, args, out_dir):
         "metal": placeholder_material("metal", (0.72, 0.56, 0.32), metallic=1.0, roughness=0.35),
         "glass": placeholder_material("glass", (0.8, 0.85, 0.85), roughness=0.05, alpha=0.2),
     }
-    exported = [static, assemble("Floor_Lights", pieces["lights"], lambda p: light_materials[p.material])]
+    seen = [piece for piece in pieces["lights"] if not piece.unseen]
+    exported = [static, assemble("Floor_Lights", seen, lambda p: light_materials[p.material])]
     if pieces["glass"]:
         exported.append(assemble("Floor_Glass", pieces["glass"], lambda p: named[p.material]))
     if pieces["frames"]:

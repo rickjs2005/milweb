@@ -2,7 +2,9 @@ import type { GuideFloor, StaffId } from "@/data/characters";
 import type { SeatFit } from "@/game/characters/seat";
 import { interactablesAt } from "@/game/interaction/interactables";
 import { CRYSTALS, GALLERY, GALLERY_SIDE, stationStand } from "@/game/world/floors/lab/plan";
-import { floorById } from "@/game/world/places";
+import { CHAIRS, SET_DOOR, STUDIO } from "@/game/world/floors/studio/plan";
+import { PLACES as SHOW_PLACES } from "@/game/world/floors/projects/views";
+import { floorById, ROOM } from "@/game/world/places";
 import type { PlanPoint } from "./navigation";
 
 /**
@@ -34,6 +36,12 @@ export interface StaffSpot {
   readonly activity: SpotActivity;
   /** Sat down on what is behind the feet (a desk's chair, a bench): how high it is, how far back. */
   readonly sits?: SeatFit;
+  /** The middle of a chair that turns: seated there, they turn with it, their feet going round it. */
+  readonly swivel?: PlanPoint;
+  /** A second thing the eyes go to there, now and then: the screen the work is shown on. */
+  readonly also?: { readonly x: number; readonly y: number; readonly z: number };
+  /** They say hello from here to a visitor this near (metres), without leaving what they do: whoever comes in is seen from the desk. */
+  readonly hails?: number;
   /**
    * Somewhere the place is reached from, and left by: beside a desk's chair, in front of a bench.
    * The last step between it and the place itself goes where a route cannot (between the chair
@@ -68,14 +76,14 @@ export interface FloorRoutine {
   readonly spots: readonly StaffSpot[];
   /** Corners of open ground a route may go by (the places themselves are among them too). */
   readonly waypoints: readonly PlanPoint[];
+  /** Either side of a narrow place of the floor (the door of the media floor's set): where somebody who meets the visitor in it steps to. */
+  readonly refuges?: readonly PlanPoint[];
   /** Where each of the floor's people is when the floor comes: the director at its place by the lifts. */
   readonly homes: Readonly<Partial<Record<StaffId, string>>>;
 }
 
 /** A desk's chair: the seat's top, and how far behind the feet the hips come to rest. */
 const DESK_SEAT: SeatFit = { seat: 0.5, back: 0.36 };
-/** The benches of the Projects floor's nave. */
-const BENCH_SEAT: SeatFit = { seat: 0.45, back: 0.45 };
 
 /** The director's own place: the floor's guide spot, by the lifts, from the layout. */
 function post(floor: GuideFloor, who: StaffId, meet: PlanPoint): StaffSpot {
@@ -99,166 +107,194 @@ function post(floor: GuideFloor, who: StaffId, meet: PlanPoint): StaffSpot {
 function routine(floor: GuideFloor): FloorRoutine {
   switch (floor) {
     case "projects":
+      // The exhibition (floors/projects): Sofia presents from beside the stage, in sight of whoever comes out of the
+      // lifts, and goes to the works at her side of it; Caio keeps the bench, and goes little further than its screens.
+      // Neither crosses the ground before the stage: that is the visitor's.
       return {
         floor,
         homes: { sofia: "post", caio: "bench" },
         spots: [
-          post("projects", "sofia", { x: 9.6, z: -9.45 }),
-          // Behind the counter where a quote is asked for, the blotter under her eyes.
+          // From there she goes over the caption on the plinth, and looks up at the room again.
+          (() => {
+            const { panel, plinth } = floorById("projects").show!;
+            return { ...post("projects", "sofia", { x: 6.3, z: -12.7 }), dwell: [34, 60], who: { sofia: 6 }, also: { x: plinth.x1, y: 0.57, z: panel.z - 1.6 }, asides: [{ x: 8.6, z: -11.4 }, { x: 3.4, z: -12.4 }] } satisfies StaffSpot;
+          })(),
+          // Where they are only ever sent, by what the visitor asks for (floors/projects/conduct.ts): `who` is nobody.
+          ...(() => {
+            const { bench, panel, plinth } = floorById("projects").show!;
+            const only = { activity: "observe", dwell: [20, 30], gestures: null, who: {} } as const;
+            const desk = { x: (bench.x0 + bench.x1) / 2, z: (bench.z0 + bench.z1) / 2 };
+            return [
+              { ...only, id: "demo", ...SHOW_PLACES.caioAtStage, faces: { x: 7.4, z: -9.3 }, looks: { x: plinth.x1 - 0.5, y: 1.05, z: panel.z - 0.9 } },
+              { ...only, id: "aside", ...SHOW_PLACES.sofiaAside, faces: { x: 4.6, z: -10.4 }, looks: { x: panel.x, y: 1.7, z: panel.z - 1 } },
+              { ...only, id: "duet-left", ...SHOW_PLACES.sofiaAtBench, faces: { x: desk.x - 0.1, z: desk.z + 0.6 }, looks: { x: desk.x - 0.9, y: 1.7, z: bench.z0 } },
+              { ...only, id: "duet-aside", ...SHOW_PLACES.sofiaAsideBench, faces: { x: desk.x, z: desk.z + 0.3 }, looks: { x: desk.x, y: 1.7, z: bench.z0 } },
+              { ...only, id: "duet-right", ...SHOW_PLACES.caioAtBench, faces: { x: desk.x + 0.4, z: desk.z + 0.7 }, looks: { x: desk.x + 0.2, y: 1.0, z: desk.z } },
+            ] satisfies StaffSpot[];
+          })(),
+          (() => {
+            const { bench } = floorById("projects").show!;
+            return {
+              id: "bench",
+              x: bench.keeper.x,
+              z: bench.keeper.z,
+              // At the end of the bench, half turned to whoever comes up to it: the screens under his eyes.
+              faces: { x: bench.stand.x, z: bench.stand.z - 0.9 },
+              looks: { x: bench.x0 + 0.7, y: 1.15, z: bench.z0 + 0.5 },
+              activity: "work",
+              hails: 3.4,
+              meet: { x: 9.4, z: -14.2 },
+              dwell: [50, 80],
+              gestures: [6, 11],
+              who: { caio: 8 },
+            } satisfies StaffSpot;
+          })(),
+          // The work on the fin by the lifts, whose caption she reads over: Sofia's, when nobody is at the stage.
           {
-            id: "counter",
-            x: 11,
-            z: -15.7,
-            faces: { x: 11, z: -14 },
-            looks: { x: 11, y: 0.95, z: -14.58 },
-            activity: "work",
-            via: { x: 13, z: -15.7 },
-            meet: { x: 12.9, z: -16.2 },
-            dwell: [16, 28],
-            gestures: [5, 9],
-            who: { sofia: 3 },
-          },
-          // A step back from the featured project's station, its screen on the fin.
-          {
-            id: "featured",
-            x: 9.3,
-            z: -6.3,
+            id: "pair",
+            x: 9.5,
+            z: -5.1,
             faces: { x: 7.61, z: -3.6 },
             looks: { x: 7.61, y: 1.45, z: -3.6 },
             activity: "observe",
-            meet: { x: 10.2, z: -6.9 },
-            dwell: [10, 18],
+            meet: { x: 10.4, z: -5.7 },
+            asides: [{ x: 11.2, z: -7.4 }, { x: 9.3, z: -8 }],
+            dwell: [10, 16],
             gestures: [8, 14],
-            who: { sofia: 2, caio: 1 },
+            who: { sofia: 1 },
           },
+          // The board of the archive, on the other side of the same fin: Caio, between two things at the bench.
           {
-            id: "gallery-back",
-            x: 4,
-            z: -11.3,
-            faces: { x: 7.07, z: -13.5 },
-            looks: { x: 7.07, y: 1.45, z: -13.5 },
+            id: "board",
+            x: 11.1,
+            z: -11.2,
+            faces: { x: 7.61, z: -14.4 },
+            looks: { x: 7.61, y: 1.95, z: -14.4 },
             activity: "observe",
-            meet: { x: 3, z: -10.5 },
+            meet: { x: 12.4, z: -10.6 },
+            dwell: [8, 13],
+            gestures: [9, 15],
+            who: { caio: 1 },
+          },
+          // A screen of the archive behind the bench, looked over.
+          {
+            id: "archive",
+            x: 5.6,
+            z: -15.3,
+            faces: { x: 5.3, z: -17.1 },
+            looks: { x: 5.3, y: 1.45, z: -17.1 },
+            activity: "observe",
+            meet: { x: 6.3, z: -14.9 },
+            asides: [{ x: 3.65, z: -15.1 }, { x: 3.65, z: -12.3 }],
             dwell: [10, 16],
             gestures: [9, 15],
-            who: { sofia: 1, caio: 2 },
-          },
-          {
-            id: "gallery-front",
-            x: 3.7,
-            z: -5.7,
-            faces: { x: 5.3, z: 0 },
-            looks: { x: 5.3, y: 1.45, z: 0 },
-            activity: "observe",
-            meet: { x: 2.7, z: -6.3 },
-            dwell: [10, 16],
-            gestures: [9, 15],
-            who: { caio: 2, sofia: 1 },
-          },
-          // Caio's place: the east bench of the nave, the tablet on his knees.
-          {
-            id: "bench",
-            x: 3.66,
-            z: -7.85,
-            faces: { x: 3.66, z: -3 },
-            looks: { x: 3.66, y: 0.55, z: -7.35 },
-            activity: "work",
-            sits: BENCH_SEAT,
-            via: { x: 3.66, z: -7.45 },
-            meet: { x: 4.9, z: -7.1 },
-            dwell: [20, 34],
-            gestures: [10, 16],
-            who: { caio: 4 },
+            who: { caio: 1, sofia: 1 },
           },
         ],
         waypoints: [
           { x: 8.6, z: -6.4 },
-          { x: 8.6, z: -10.7 },
-          { x: 13, z: -12.6 },
-          { x: 6.4, z: -6.6 },
-          { x: 6.4, z: -10.6 },
+          { x: 8.6, z: -11.6 },
+          { x: 9.2, z: -12.6 },
+          { x: 13, z: -12.2 },
+          // Round somebody who stands before the bench, to its other end.
+          { x: 11.1, z: -11.4 },
+          { x: 13.7, z: -12.25 },
+          { x: 6.2, z: -4.8 },
+          { x: 6.2, z: -12.6 },
+          { x: 1.6, z: -12.4 },
+          { x: 1.6, z: -4.8 },
           { x: 0, z: -6.6 },
           { x: 0, z: -10.6 },
         ],
       };
     case "media":
+      // The studio (floors/studio/plan.ts): Andre edits at the desk in the middle of the room, his eyes
+      // going from the monitor to the big screen, his chair turned to whoever comes to him, and stays at
+      // it. Lara directs (Rick's brief of 22 Dec 2026, "Direção dos personagens"): she checks the frame on
+      // her tablet at the set's door, in profile to whoever comes out of the lifts, and says hello from
+      // there; she sets the camera and the light, and goes nowhere else — never across the strip or
+      // before the screen, except to take something to him.
       return {
         floor,
-        homes: { andre: "post", lara: "desk" },
+        homes: { andre: "desk", lara: "door" },
+        // Along the back of the room, inside the set and out of it: every way in or out goes the other side.
+        refuges: [{ x: 6.6, z: -16.2 }, { x: 3.9, z: -16.5 }, { x: 2.7, z: -16.4 }],
         spots: [
-          post("media", "andre", { x: 9.6, z: -9.45 }),
-          // Lara's place: the technology desk, where the editing skill is shown.
+          (() => {
+            const media = floorById("media");
+            const guide = media.guide!;
+            const { andre } = CHAIRS;
+            const { desk } = STUDIO;
+            return {
+              id: "desk",
+              x: guide.x,
+              z: guide.z,
+              faces: { x: desk.x0, z: guide.z },
+              looks: { x: desk.x0 + 0.34, y: 1.18, z: desk.monitor.z + 0.25 },
+              also: { x: ROOM.west, y: media.bigScreen!.centre - 0.6, z: media.bigScreen!.z },
+              activity: "work",
+              sits: DESK_SEAT,
+              swivel: { x: andre.x, z: andre.z },
+              via: { x: 2.5, z: -5.32 },
+              meet: { x: 3.6, z: -3.6 },
+              dwell: [40, 70],
+              gestures: [6, 11],
+              who: { andre: 5 },
+            } satisfies StaffSpot;
+          })(),
           {
-            id: "desk",
-            x: -4.85,
-            z: -0.94,
-            faces: { x: -4.85, z: 0 },
-            looks: { x: -4.55, y: 1.03, z: -0.42 },
+            id: "door",
+            ...SET_DOOR.keeper,
+            // At the glass, the tablet under her eyes: seen from the side by whoever comes in.
+            faces: { x: SET_DOOR.keeper.x, z: ROOM.back },
+            looks: { x: SET_DOOR.keeper.x, y: 1.05, z: SET_DOOR.keeper.z - 0.5 },
             activity: "work",
-            sits: DESK_SEAT,
-            via: { x: -3.85, z: -1.25 },
-            exits: [{ x: -5.5, z: -1.15 }],
-            meet: { x: -3.7, z: -2 },
-            asides: [{ x: -3.2, z: -3 }, { x: -7.6, z: -2.6 }],
-            dwell: [22, 38],
-            gestures: [5, 9],
+            hails: 13.5,
+            meet: { x: SET_DOOR.keeper.x + 1.1, z: SET_DOOR.keeper.z + 0.5 },
+            dwell: [24, 40],
+            gestures: [7, 12],
             who: { lara: 5 },
           },
-          {
-            id: "categories",
-            x: 7.1,
-            z: -4.7,
-            faces: { x: 7.1, z: 0 },
-            looks: { x: 7.1, y: 1.6, z: 0 },
-            activity: "observe",
-            meet: { x: 8.2, z: -5.3 },
-            dwell: [10, 18],
-            gestures: [8, 14],
-            who: { andre: 3, lara: 1 },
-          },
-          {
-            id: "posters-east",
-            x: 4.5,
-            z: -12.6,
-            faces: { x: 4.5, z: -17.1 },
-            looks: { x: 4.5, y: 1.6, z: -17.1 },
-            activity: "observe",
-            meet: { x: 5.6, z: -12.1 },
-            dwell: [10, 16],
-            gestures: [9, 15],
-            who: { andre: 2, lara: 1 },
-          },
-          {
-            id: "posters-west",
-            x: -1.2,
-            z: -12.6,
-            faces: { x: -1.2, z: -17.1 },
-            looks: { x: -1.2, y: 1.6, z: -17.1 },
-            activity: "observe",
-            meet: { x: -0.1, z: -12.1 },
-            dwell: [10, 16],
-            gestures: [9, 15],
-            who: { andre: 1, lara: 2 },
-          },
-          // From behind the cinema's seats and its camera, the screen at the end of the room.
-          {
-            id: "screen",
-            x: -1.6,
-            z: -6.2,
-            faces: { x: -14.4, z: -8.55 },
-            looks: { x: -14.4, y: 3.2, z: -8.55 },
-            activity: "observe",
-            meet: { x: -0.6, z: -6.8 },
-            dwell: [8, 14],
-            gestures: null,
-            who: { andre: 2 },
-          },
+          (() => {
+            const { camera, stool } = STUDIO.set;
+            return {
+              id: "set",
+              x: camera.x + 0.85,
+              z: camera.z - 0.3,
+              faces: { x: stool.x, z: stool.z },
+              looks: { x: camera.x + 0.14, y: 1.4, z: camera.z },
+              activity: "work",
+              hails: 13.5,
+              meet: { x: camera.x + 1.9, z: camera.z + 0.4 },
+              asides: [{ x: 3.9, z: -16.5 }, { x: 5.6, z: -16.0 }],
+              dwell: [18, 30],
+              gestures: [5, 9],
+              who: { lara: 4 },
+            } satisfies StaffSpot;
+          })(),
+          (() => {
+            const { softbox } = STUDIO.set;
+            return {
+              id: "light",
+              x: softbox.x + 1.0,
+              z: softbox.z - 0.35,
+              faces: { x: softbox.x, z: softbox.z },
+              looks: { x: softbox.x + 0.1, y: softbox.y, z: softbox.z },
+              activity: "work",
+              hails: 13.5,
+              dwell: [12, 20],
+              gestures: [4, 7],
+              who: { lara: 3 },
+            } satisfies StaffSpot;
+          })(),
         ],
         waypoints: [
-          { x: 8, z: -8.55 },
-          { x: 0, z: -6.5 },
-          { x: 0, z: -10.6 },
-          { x: -3, z: -4 },
+          { x: 8, z: -6.3 },
+          { x: 6.0, z: -11.6 },
+          { x: 5.7, z: -14.5 },
+          { x: 3.6, z: -14.5 },
+          { x: 1.2, z: -14.4 },
+          { x: 4.4, z: -1.8 },
         ],
       };
     case "lab":
@@ -374,79 +410,103 @@ function routine(floor: GuideFloor): FloorRoutine {
         ],
       };
     case "sketches":
+      // The atelier (floors/atelier/plan.ts): Maya draws at her bench in the corner, out of the
+      // macaw's line of sight, and looks up for whoever comes; Theo works at the bench of concepts, from
+      // behind it, under the clothesline. They go and look at the room's things: the coffee farm's
+      // book, the wave, the paper city, the macaw.
       return {
         floor,
-        homes: { maya: "post", theo: "table-south" },
+        homes: { maya: "drawing", theo: "concepts" },
         spots: [
-          post("sketches", "maya", { x: 9.6, z: -9.45 }),
+          post("sketches", "maya", { x: -9.6, z: -4.6 }),
           {
-            id: "table-north",
-            x: -4.6,
-            z: -7.15,
-            faces: { x: -4.6, z: -9 },
-            looks: { x: -4.6, y: 0.92, z: -8.2 },
+            id: "drawing",
+            x: -10.8,
+            z: -3.6,
+            faces: { x: -10.8, z: -2.2 },
+            looks: { x: -10.8, y: 1.05, z: -2.6 },
             activity: "work",
-            meet: { x: -3.4, z: -6.6 },
-            dwell: [14, 26],
+            meet: { x: -9.4, z: -4.4 },
+            dwell: [24, 40],
             gestures: [4, 7],
-            who: { maya: 3, theo: 1 },
+            who: { maya: 6 },
           },
-          // Theo's place: the far side of the long table.
           {
-            id: "table-south",
-            x: -1.6,
-            z: -9.95,
-            faces: { x: -1.6, z: -8 },
-            looks: { x: -1.6, y: 0.92, z: -8.9 },
+            id: "concepts",
+            // Behind the bench, under the clothesline, facing the room over his studies: never where a
+            // visitor stands to open a sheet, nor on their way to one.
+            x: 1.9,
+            z: -1.3,
+            faces: { x: 1.9, z: -2.6 },
+            looks: { x: 1.9, y: 1.0, z: -2.45 },
             activity: "work",
-            meet: { x: -0.4, z: -10.6 },
+            // In and out by the gap between his bench and the coffee farm's, away from the sheets' places.
+            via: { x: 4.85, z: -1.5 },
+            meet: { x: 4.85, z: -1.5 },
             dwell: [20, 34],
             gestures: [4, 7],
             who: { theo: 5 },
           },
           {
-            id: "mural",
-            x: -3.6,
-            z: -4.7,
-            faces: { x: -3.6, z: -8.55 },
-            looks: { x: -3.6, y: 2.25, z: -8.55 },
+            id: "coffee",
+            x: 9.4,
+            z: -4.4,
+            faces: { x: 7.6, z: -2.7 },
+            looks: { x: 7.2, y: 1.0, z: -2.75 },
             activity: "observe",
-            meet: { x: -2.5, z: -5.2 },
-            dwell: [10, 16],
-            gestures: [8, 14],
-            who: { maya: 2, theo: 1 },
-          },
-          {
-            id: "concepts-back",
-            x: 4.5,
-            z: -12.3,
-            faces: { x: 4.5, z: -17.1 },
-            looks: { x: 4.5, y: 1.6, z: -17.1 },
-            activity: "observe",
-            meet: { x: 5.6, z: -11.8 },
+            meet: { x: 10.2, z: -5.0 },
             dwell: [10, 16],
             gestures: [9, 15],
             who: { maya: 1, theo: 2 },
           },
           {
-            id: "concepts-front",
-            x: 6.75,
-            z: -4.6,
-            faces: { x: 6.75, z: 0 },
-            looks: { x: 6.75, y: 1.6, z: 0 },
+            id: "wave",
+            x: 8.3,
+            z: -13.2,
+            faces: { x: 6.6, z: -15 },
+            looks: { x: 6.6, y: 1.6, z: -15 },
             activity: "observe",
-            meet: { x: 7.8, z: -5.1 },
+            meet: { x: 9.0, z: -12.4 },
+            dwell: [10, 16],
+            gestures: [9, 15],
+            who: { maya: 1, theo: 2 },
+          },
+          {
+            // From the middle of the room, the far wall's benches of stories and archives, the paper city's old place.
+            id: "far-wall",
+            x: -10.2,
+            z: -8.7,
+            faces: { x: -14.4, z: -8.7 },
+            looks: { x: -14.4, y: 2.4, z: -8.7 },
+            activity: "observe",
+            meet: { x: -9.6, z: -10.0 },
             dwell: [10, 16],
             gestures: [9, 15],
             who: { maya: 2, theo: 1 },
           },
+          {
+            id: "macaw",
+            // A step further from the clothesline than it was: clear of where one stands for its sheets.
+            x: 3.0,
+            z: -6.5,
+            faces: { x: 0.9, z: -9.5 },
+            looks: { x: 0.9, y: 4.0, z: -9.5 },
+            activity: "observe",
+            meet: { x: 3.6, z: -6.4 },
+            dwell: [8, 14],
+            gestures: [8, 14],
+            who: { maya: 1, theo: 1 },
+          },
         ],
         waypoints: [
           { x: 8.6, z: -8.55 },
-          { x: 1.2, z: -6.6 },
-          { x: 1.2, z: -10.6 },
-          { x: -8.6, z: -6.6 },
-          { x: -8.6, z: -10.6 },
+          // Out of the gap between the bench of concepts and the coffee farm's, into the room.
+          { x: 5.1, z: -4.9 },
+          { x: 4.0, z: -5.0 },
+          { x: 4.0, z: -12.2 },
+          { x: -4.0, z: -5.0 },
+          { x: -4.0, z: -12.2 },
+          { x: -8.0, z: -5.0 },
         ],
       };
   }
@@ -472,6 +532,8 @@ export const SHARE_RANGE = 1.9;
  * way when a visitor comes for one of them. The lifts and the people themselves do not count.
  */
 export function sharesOf(floor: GuideFloor, spot: StaffSpot): readonly PlanPoint[] {
+  // Somebody at a desk of their own is part of what is there: a visitor who sits beside them does not send them away.
+  if (spot.swivel) return [];
   return interactablesAt(floor)
     .filter((item) => item.kind !== "lift" && item.kind !== "guide")
     .map((item) => ({ x: item.position[0], z: item.position[2] }))

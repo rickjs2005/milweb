@@ -48,6 +48,12 @@ export const GUIDE_PLATE = { width: 1.05, height: 0.36, over: 0.2, pixels: 520 }
 /** How near the camera a plate starts to go, and is gone (metres): talking, the camera stands further off than both. */
 const PLATE_CLEAR = { whole: 2.25, gone: 1.7 } as const;
 
+/**
+ * A plate kept small where it would cover the room's work (the atelier, Rick's brief of 21 Dec 2026):
+ * this much of its size and its light far off, at most `most` of its size and all its light from `near` metres in, past `far` the least.
+ */
+const PLATE_SMALL = { size: 0.5, light: 0.55, near: 3.0, far: 7, most: 0.8 } as const;
+
 /** The same for the figure itself, from the camera to its head: nearer still. */
 const FIGURE_CLEAR = { whole: 2.6, gone: 1.9 } as const;
 
@@ -103,6 +109,9 @@ export class StaffFigure {
   private readonly plate: Sprite;
   /** How far the plate is put away for a picture of something else, 0 to 1. */
   private unnamed = 0;
+  /** Whether the plate is kept small far off, and full only near (setCompact). */
+  private compact = false;
+  private onlyNear = false;
   private readonly signal = new Color(INK.signal);
   /** Whether their skeleton could be taught to sit (on the seat their places have). */
   readonly canSit: boolean;
@@ -158,6 +167,16 @@ export class StaffFigure {
     this.root.add(this.plate);
   }
 
+  /**
+   * Keeps the plate small and dim far off, and whole only near (a floor whose work it would cover) — or, `onlyNear`,
+   * not there at all until somebody comes near enough to speak to them (the exhibition of the Projects floor).
+   */
+  setCompact(on: boolean, onlyNear = false): void {
+    this.compact = on;
+    this.onlyNear = onlyNear;
+    if (!on) this.plate.scale.set(GUIDE_PLATE.width, GUIDE_PLATE.height, 1);
+  }
+
   /** The gesture being made, or null: tests and tools read it. */
   get gesturing(): string | null {
     return this.avatar.gesturing;
@@ -181,7 +200,12 @@ export class StaffFigure {
     // A plate is read from across a room: next to the camera it would be a wall of letters, so it goes.
     if (eye) {
       const near = Math.hypot(eye.x - x, eye.y - (this.floorY + this.plate.position.y), eye.z - z);
-      this.plate.material.opacity = MathUtils.smoothstep(near, PLATE_CLEAR.gone, PLATE_CLEAR.whole) * (1 - this.unnamed);
+      // Kept small where it would cover the room's work: whole only as the camera comes near.
+      const close = this.compact ? 1 - MathUtils.smoothstep(near, PLATE_SMALL.near, PLATE_SMALL.far) : 1;
+      const size = this.compact ? PLATE_SMALL.size + (PLATE_SMALL.most - PLATE_SMALL.size) * close : 1;
+      this.plate.scale.set(GUIDE_PLATE.width * size, GUIDE_PLATE.height * size, 1);
+      const light = this.onlyNear ? close : this.compact ? PLATE_SMALL.light + (1 - PLATE_SMALL.light) * close : 1;
+      this.plate.material.opacity = MathUtils.smoothstep(near, PLATE_CLEAR.gone, PLATE_CLEAR.whole) * (1 - this.unnamed) * light;
       this.plate.visible = this.plate.material.opacity > 0.01;
       // And somebody the camera has backed into goes out of its way, as the visitor's own figure does.
       const head = Math.hypot(eye.x - x, eye.y - (this.floorY + this.definition.height * 0.92), eye.z - z);

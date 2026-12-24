@@ -42,6 +42,22 @@ export const WING_GLASS: readonly Point2[] = [
   [wing.apexX, wing.apexY - wing.roof],
 ];
 
+/** How thick the steel of the porch is, round its mouth. */
+const PORCH_SHELL = 0.18;
+/**
+ * The pane of that glass as it stands in the plane of the lobby's own: all of it but the mouth of the porch, which is
+ * across its east end. Until 23 Dec 2026 it went on over the mouth, nearly two metres of it: whoever came in from that
+ * side walked through the pane, and it stood between them and their own camera.
+ */
+export const WING_PANE: readonly Point2[] = [
+  [wing.west, H],
+  [-portal.halfWidth - PORCH_SHELL, H],
+  [-portal.halfWidth - PORCH_SHELL, portal.top + PORCH_SHELL],
+  [wing.east, portal.top + PORCH_SHELL],
+  [wing.east, wing.eastY - wing.roof],
+  [wing.apexX, wing.apexY - wing.roof],
+];
+
 export const SLAB: readonly Point2[] = [
   [slab.footX, H],
   [slab.east, H],

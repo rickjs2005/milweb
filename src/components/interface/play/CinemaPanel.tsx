@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CLIPS, clipBySlug, FILM_SECTIONS, FILMS, OFFICE, type Clip } from "@/data/portfolio";
-import { filmClock, frameAt, frameNumber, runtime, timecode } from "@/game/world/floors/Cinema";
+import { filmClock, frameAt, frameNumber, runtime, timecode } from "@/game/world/floors/film";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { useInteraction } from "@/store/interaction";
 import { useSettings } from "@/store/settings";
+import { useCrew } from "@/store/crew";
+import { Answers, Saying } from "./CrewParts";
 import { PanelShell } from "./PanelShell";
 
 const two = (value: number) => String(value).padStart(2, "0");
@@ -128,6 +130,48 @@ function Programme({ current, onChoose, words }: { current: string; onChoose: (s
 }
 
 /**
+ * What Andre has to say over a film that is held, and what is heard of it twice: nothing while it plays.
+ * And, where the browser would not play it, that — so that nothing looks as if it were playing.
+ */
+function FilmTalk() {
+  const { crew: words } = useDictionary().studio;
+  const hearing = useCrew((state) => state.hearing);
+  const test = useCrew((state) => state.test);
+  const blocked = useCrew((state) => state.blocked);
+  const { startTest, refuseSound, endTest } = useCrew.getState();
+  if (blocked)
+    return (
+      <p className="mb-4 border-l-2 border-signal pl-3 text-sm text-paper" role="status" data-testid="film-blocked">
+        {words.blocked}
+      </p>
+    );
+  if (test)
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-4 border-l-2 border-signal pl-3" data-testid="sound-test" data-phase={test.phase}>
+        <p className="text-base font-semibold text-paper" aria-live="polite">
+          {words.test[test.phase]}
+        </p>
+        <Answers answers={[{ id: "stop", label: words.options.stop, onChoose: endTest }]} testId="sound" />
+      </div>
+    );
+  if (!hearing) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3 border-l-2 border-signal pl-3" data-testid="sound-offer">
+      <Saying who="andre" testId="sound-line">
+        {words.lines.sound}
+      </Saying>
+      <Answers
+        answers={[
+          { id: "hear", label: words.options.hear, onChoose: startTest },
+          { id: "no", label: words.options.notNow, onChoose: refuseSound },
+        ]}
+        testId="sound"
+      />
+    </div>
+  );
+}
+
+/**
  * Whoever sits in the cinema of the media floor: a bar along the foot of the screen, under the
  * big screen and its boards. What is on, and what it is; how far into it, frame by frame; the
  * film before and after, holding it, its sound; and the light site's own call under these films.
@@ -142,7 +186,8 @@ export function CinemaPanel() {
   const setPaused = useInteraction((state) => state.setPaused);
   const sound = useSettings((state) => state.sound);
   const setSound = useSettings((state) => state.setSound);
-  const { film: words, sound: soundWords, walls } = useDictionary();
+  const { film: words, sound: soundWords, walls, studio } = useDictionary();
+  const testing = useCrew((state) => state.test !== null);
   const locale = useLocale();
   const clip = film ? clipBySlug(film) : undefined;
 
@@ -176,6 +221,7 @@ export function CinemaPanel() {
       layout="bar"
       scene
     >
+      <FilmTalk />
       <div
         className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.75fr)] md:gap-8"
         data-testid="film-caption"
@@ -195,6 +241,15 @@ export function CinemaPanel() {
             </p>
           )}
           {!clip.sound && <p className="hq-label mt-1 text-smoke">{words.silent}</p>}
+          {/* Whoever works here, over the film: it is held, and goes on from there. */}
+          <div className="mt-2 flex flex-wrap gap-x-5">
+            <button type="button" className="hq-label hq-link min-h-11" onClick={() => useCrew.getState().askMade(clip.slug)} data-testid="film-made">
+              {studio.crew.options.made}
+            </button>
+            <button type="button" className="hq-label hq-link min-h-11" onClick={() => useCrew.getState().callTeam()} data-testid="film-team">
+              {studio.crew.call}
+            </button>
+          </div>
         </div>
 
         <div>
@@ -229,6 +284,7 @@ export function CinemaPanel() {
               type="button"
               className={`${control} hq-label`}
               aria-pressed={sound}
+              disabled={testing}
               onClick={() => setSound(!sound)}
               data-testid="film-sound"
             >

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { CHARACTERS, crewOf, GUIDE_FLOORS, GUIDES, HOST, isGuideFloor, RECEPTIONIST } from "@/data/characters";
 import { worksOf } from "@/data/portfolio";
 import { CHARACTER_MODEL_IDS } from "@/game/characters/contract";
-import { guideWays } from "@/game/interaction/guideWays";
+import { guideWays, specialistWays } from "@/game/interaction/guideWays";
 import { facingOf, GUIDE_REACH, interactablesAt, withinReach } from "@/game/interaction/interactables";
 import { floorColliders, overlapsBody, STAFF_BODY } from "@/game/physics/colliders";
 import { STAFF_BODIES } from "@/game/staff/link";
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
+import { talkView } from "@/game/staff/talkView";
+import { STAFF_REACH } from "@/game/staff/reach";
 import { guideView } from "@/game/world/floors/study";
 import { GUIDE_NOTICING } from "@/game/world/floors/Guide";
 import { HQ } from "@/game/world/layout";
@@ -60,6 +62,13 @@ describe("the guides of the departments", () => {
       expect(z, floor.id).toBeGreaterThan(ROOM.back + 1);
       expect(z, floor.id).toBeLessThan(ROOM.front - 1);
       const mine = colliders.filter((collider) => collider.id.startsWith(`${floor.id}-`));
+      // Andre sits at the studio's desk (22 Dec 2026): what is about him is his desk and his chair; he is come to from beside it.
+      const { stand } = floor.guide!;
+      if (stand) {
+        expect(mine.filter((collider) => overlapsBody(collider, stand.x, floor.y, stand.z, CHARACTER_CAPSULE.radius, CHARACTER_CAPSULE.height)).map((collider) => collider.id), floor.id).toEqual([]);
+        expect(Math.hypot(stand.x - x, stand.z - z), floor.id).toBeLessThan(STAFF_REACH);
+        continue;
+      }
       const inside = mine.filter((collider) => overlapsBody(collider, x, floor.y, z, CHARACTER_CAPSULE.radius, CHARACTER_CAPSULE.height));
       expect(inside.map((collider) => collider.id), floor.id).toEqual([]);
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -83,7 +92,11 @@ describe("the guides of the departments", () => {
   });
 
   it("greet a visitor who has stepped out of the lift, not one still in its cabin", () => {
-    for (const floor of kept) {
+    // The atelier's artist draws at a bench in the far corner and looks up for whoever comes to it
+    // (the brief of 20 Dec 2026): nobody waits by the lifts there; the first picture is the macaw. Andre
+    // says hello from his desk, his chair turned (tests/unit/studio.test.ts); Sofia, from beside her stage, in a
+    // line of the exhibition's own (tests/unit/stage.test.ts).
+    for (const floor of kept.filter((each) => !each.atelier && !each.studio && !each.show)) {
       const { x, z } = floor.guide!;
       for (let cabin = 0; cabin < CABINS; cabin += 1) {
         const [cx, , cz] = cabinSpot(floor.id, cabin);
@@ -104,7 +117,15 @@ describe("the guides of the departments", () => {
         const [dx, , dz] = doorSpot(floor.id, cabin);
         expect(Math.hypot(dx - x, dz - z), `${floor.id} door ${cabin}`).toBeGreaterThan(GUIDE_REACH);
       }
-      // Talking, the camera stands in the room, in front of them.
+      // Talking, the camera stands in the room, in front of them (in front of Andre is his desk: his chair is turned to whoever talks to him).
+      if (floor.studio) {
+        const at = { x: floor.guide!.x, z: floor.guide!.z };
+        const seen = talkView("media", at, Math.atan2(x - at.x, z - at.z))!;
+        expect(seen).not.toBeNull();
+        expect(seen.position[0]).toBeLessThan(HQ.lifts.wallX - 0.3);
+        expect(seen.position[0]).toBeGreaterThan(floor.guide!.x + 1.5);
+        continue;
+      }
       const view = guideView(floor.id)!;
       expect(view.position[0]).toBeLessThan(HQ.lifts.wallX - 0.3);
       expect(view.position[0]).toBeGreaterThan(floor.guide!.x);
@@ -118,7 +139,13 @@ describe("the guides of the departments", () => {
       expect(new Set(ways.map((way) => way.id)).size).toBe(ways.length);
       const things = interactablesAt(floor);
       for (const way of ways) {
-        if (way.kind === "index") continue;
+        // The index opens from where it is asked; exploring alone goes nowhere.
+        if (way.kind === "index" || way.kind === "alone") continue;
+        // Kavita's two pages open on the bench of the exhibition; Caio is called where he is.
+        if (way.kind === "want") {
+          expect(things.some((thing) => thing.kind === "inspect"), way.id).toBe(true);
+          continue;
+        }
         // An experiment of the Lab is shown at its gallery, chosen there: the gallery is the thing.
         const found = things.find(
           (thing) => thing.id === way.match || (thing.kind === "exhibit" && thing.slug === way.match) || (thing.kind === "showcase" && way.kind === "piece" && floor === "lab"),
@@ -126,22 +153,28 @@ describe("the guides of the departments", () => {
         expect(found, `${floor} ${way.id}`).toBeDefined();
       }
     }
-    // Sofia leads with the featured project; Andre has every category of film; Leon the core and
+    // Sofia with a client's work, and then three short ways, Caio, the archive; Andre has every category of film; Leon the core and
     // every station; Maya every concept of her room.
     const sofia = guideWays("projects");
-    expect(sofia[0]).toMatchObject({ kind: "featured", match: worksOf("projects").find((work) => work.featured)!.slug });
-    expect(sofia.map((way) => way.kind)).toEqual(["featured", "index", "quote"]);
+    expect(sofia[0]).toMatchObject({ kind: "want", want: "client" });
+    expect(sofia.map((way) => way.kind)).toEqual(["want", "route", "route", "route", "want", "index", "alone", "quote"]);
+    expect(sofia.filter((way) => way.kind === "route").map((way) => way.match)).toContain(worksOf("projects").find((work) => work.featured)!.slug);
+    expect(specialistWays("projects").map((way) => way.id)).toEqual(["page", "object", "system", "screens", "index"]);
     expect(guideWays("media").filter((way) => way.kind === "category")).toHaveLength(5);
     // The Lab as a cavern has no stations: Leon offers the core, the gallery and each experiment in it.
     const stations = floorById("lab").stations;
     expect(guideWays("lab").map((way) => way.kind)).toEqual(["hole", "core", ...(stations.length > 0 ? stations.map(() => "station") : ["gallery", ...worksOf("lab").map(() => "piece")])]);
-    expect(guideWays("sketches").filter((way) => way.kind === "piece")).toHaveLength(worksOf("sketches").length);
+    // Maya, the atelier's artist (the brief of 20 Dec 2026): concepts, a skill to try, or the room alone.
+    expect(guideWays("sketches").map((way) => way.id)).toEqual(["concepts", "skill", "alone"]);
   });
 
   it("stand a visitor they take somewhere facing what they came to see", () => {
     for (const floor of GUIDE_FLOORS) {
       for (const thing of interactablesAt(floor).filter((candidate) => candidate.kind === "exhibit")) {
-        const [nx, nz] = faceVector(floorById(floor).exhibits[thing.index]!.face);
+        // The atelier hangs no screen (its sketches are opened from their benches' sheets: kind draft).
+        const spot = floorById(floor).exhibits[thing.index];
+        if (!spot) expect(floorById(floor).atelier, thing.id).toBe(true);
+        const [nx, nz] = spot ? faceVector(spot.face) : faceVector("-z");
         const facing = facingOf(thing, 0);
         expect(Math.abs(Math.sin(facing) + nx), thing.id).toBeLessThan(1e-6);
         expect(Math.abs(Math.cos(facing) + nz), thing.id).toBeLessThan(1e-6);
@@ -163,13 +196,17 @@ describe("the guides of the departments", () => {
         const where = `${locale} ${floor}`;
         for (const line of [guides.roles[floor], guides.departments[floor], guides.intro[floor]]) expect(line.trim().length, where).toBeGreaterThan(3);
         expect(guides.talk[floor], where).toContain(name);
-        expect(guides.hello(floor, "Ana"), where).toContain("Ana");
-        expect(guides.hello(floor, "Ana"), where).toContain(name);
-        expect(guides.hello(floor, ""), where).not.toContain("undefined");
+        // On the media floor the hello is a question with its answers, and nobody's name is in it (studio.crew: crew.test.ts).
+        if (floor !== "media") {
+          expect(guides.hello(floor, "Ana"), where).toContain("Ana");
+          expect(guides.hello(floor, "Ana"), where).toContain(name);
+          expect(guides.hello(floor, ""), where).not.toContain("undefined");
+          expect(guides.hello(floor, "Ana"), where).not.toMatch(/[—–]/);
+        }
         // Nobody is told of a person who is not there: the panel says what the guide is.
         expect(guides.note[floor].toLowerCase(), where).toContain(locale === "en" ? "ai agent" : "agente de ia");
         // No dashes in the copy (Rick's rule).
-        for (const line of [guides.hello(floor, "Ana"), guides.intro[floor], guides.note[floor], guides.roles[floor]]) expect(line, where).not.toMatch(/[—–]/);
+        for (const line of [guides.intro[floor], guides.note[floor], guides.roles[floor]]) expect(line, where).not.toMatch(/[—–]/);
       }
     }
   });

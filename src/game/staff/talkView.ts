@@ -19,7 +19,8 @@ const KEEP = 0.3;
 
 export function talkView(floor: GuideFloor, at: PlanPoint, heading: number): SeatView | null {
   const spec = floorById(floor);
-  const obstacles = obstaclesOf(floor);
+  // What they are at themselves (the chair they are in) is not in the way of seeing them.
+  const obstacles = obstaclesOf(floor).filter((box) => pointClear(at, box, 0.45) || box.x1 - box.x0 > 1);
   const [fx, fz] = [Math.sin(heading), Math.cos(heading)];
   const [rx, rz] = [fz, -fx];
   const inside = (p: PlanPoint) =>

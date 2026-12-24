@@ -2,11 +2,17 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useState } from "react";
-import { Color, DirectionalLight, LinearSRGBColorSpace, Object3D, PointLight, type Camera } from "three";
+import { Color, DirectionalLight, LinearSRGBColorSpace, Object3D, PointLight, Vector3, type Camera } from "three";
 import { CASTING_SPOT } from "@/game/camera/shots";
 import { playerLink } from "@/game/player/link";
 import { HQ } from "@/game/world/layout";
 import { FLOORS } from "@/game/world/places";
+import { staffLink } from "@/game/staff/link";
+import { receptionLink } from "@/game/world/lobby/link";
+import { MODEL } from "@/game/world/lobby/plan";
+import { SET_SEAT } from "@/game/world/floors/studio/views";
+import { useCrew } from "@/store/crew";
+import { useShow } from "@/store/show";
 import { useExperience } from "@/store/experience";
 import { useWorld } from "@/store/world";
 import manifest from "./exterior/manifest.json";
@@ -62,14 +68,22 @@ class CameraFill {
 class Companion {
   readonly light = new PointLight(color(manifest.lightColor.light_interior), 0, 0, 2);
 
-  update(on: boolean): void {
-    this.light.intensity = on ? COMPANION_GLOW : 0;
-    this.light.position.set(playerLink.position.x - 0.6, playerLink.position.y + COMPANION_HEIGHT, playerLink.position.z);
+  update(on: boolean, posing: boolean): void {
+    this.light.intensity = on ? (posing ? SET_LAMP.glow : COMPANION_GLOW) : 0;
+    // On the media floor's set the character is on its stool, wherever its body waits: the lamp goes with what is seen, from the camera's side.
+    if (posing) this.light.position.set(SET_SEAT.position[0] + SET_LAMP.front, playerLink.position.y + SET_LAMP.height, SET_SEAT.position[2] + SET_LAMP.aside);
+    else this.light.position.set(playerLink.position.x - 0.6, playerLink.position.y + COMPANION_HEIGHT, playerLink.position.z);
   }
 }
 
+/** Where that lamp is while a scene is directed: before whoever sits on the stool, over them, a little to one side. */
+const SET_LAMP = { front: 1.35, height: 2.55, aside: 0.7, glow: 19 } as const;
+
 /** The floor somebody keeps, and where the lamp over them hangs. */
 const KEPT = FLOORS.find((floor) => floor.host !== null) ?? null;
+/** The floor with an editing desk (the media floor), and the edge of light on whoever works at it: high, from the archive's side, warm. */
+const EDITED = FLOORS.find((floor) => floor.studio !== null) ?? null;
+const DESK_LAMP = { back: 0.5, height: 2.8, aside: 2.1, color: [1, 0.6, 0.3] as const, glow: 44 };
 
 /**
  * The lamp of a floor's host. Always there, like the others (a light that came and went would
@@ -77,12 +91,34 @@ const KEPT = FLOORS.find((floor) => floor.host !== null) ?? null;
  */
 class HostLamp {
   readonly light = new PointLight(color(manifest.lightColor.light_line), 0, 0, 2);
+  private readonly plain = color(manifest.lightColor.light_line);
 
   constructor() {
     if (KEPT?.host) this.light.position.set(KEPT.host.x, KEPT.y + HOST_LAMP.height, KEPT.host.z - HOST_LAMP.towardRoom);
   }
 
-  update(on: boolean): void {
+  /** Off the office it is the lamp of the exhibition's bench. */
+  lendToBench(): void {
+    if (!STAGED?.show) return;
+    const { bench } = STAGED.show;
+    this.light.position.set((bench.x0 + bench.x1) / 2 + BENCH_LAMP.aside, STAGED.y + BENCH_LAMP.height, bench.z1 + BENCH_LAMP.out);
+    this.light.color.copy(this.plain);
+    this.light.intensity = BENCH_LAMP.glow;
+  }
+
+  update(on: boolean, desk: boolean): void {
+    if (desk && EDITED?.guide) {
+      // The media floor's desk borrows it: a warm lamp behind and over Andre, for the edge of light on him.
+      const { x, z } = EDITED.guide;
+      this.light.position.set(x + DESK_LAMP.back, EDITED.y + DESK_LAMP.height, z + DESK_LAMP.aside);
+      this.light.color.setRGB(...DESK_LAMP.color);
+      this.light.intensity = DESK_LAMP.glow;
+      return;
+    }
+    if (on && KEPT?.host) {
+      this.light.position.set(KEPT.host.x, KEPT.y + HOST_LAMP.height, KEPT.host.z - HOST_LAMP.towardRoom);
+      this.light.color.copy(this.plain);
+    }
     this.light.intensity = on ? HOST_GLOW : 0;
   }
 }
@@ -107,10 +143,44 @@ class AlcoveLamp {
     }
   }
 
+  private readonly home = new Vector3();
+
   update(on: boolean): void {
+    if (this.lent) {
+      this.light.position.copy(this.home);
+      this.light.distance = ALCOVE_LAMP.reach;
+      this.lent = false;
+    }
     this.light.intensity = on ? ALCOVE_GLOW : 0;
   }
+
+  /** Off the office it is the key light of the exhibition's stage: over the plinth's front, on whatever stands there. */
+  lendToStage(): void {
+    if (!STAGED?.show) return;
+    if (!this.lent) this.home.copy(this.light.position);
+    this.lent = true;
+    const { plinth } = STAGED.show;
+    this.light.position.set(plinth.x1 + STAGE_LAMP.out, STAGED.y + STAGE_LAMP.height, (plinth.z0 + plinth.z1) / 2 + STAGE_LAMP.aside);
+    this.light.distance = STAGE_LAMP.reach;
+    this.light.intensity = STAGE_LAMP.glow;
+  }
+  private lent = false;
+
+  /** On the ground it hangs over the lobby's miniature of the building, and lights nothing else. */
+  lendToModel(looked: boolean): void {
+    if (!this.lent) this.home.copy(this.light.position);
+    this.lent = true;
+    this.light.position.set(MODEL.origin.x + MODEL_LAMP.out, MODEL.top + MODEL_LAMP.height, MODEL.origin.z + MODEL_LAMP.aside);
+    this.light.distance = MODEL_LAMP.reach;
+    this.light.intensity = looked ? MODEL_LAMP.looked : MODEL_LAMP.glow;
+  }
 }
+
+/** The floor with a stage (the Projects floor), and the lamp over it: before the plinth, high, a little to one side. */
+const STAGED = FLOORS.find((floor) => floor.show !== null) ?? null;
+const STAGE_LAMP = { out: 1.5, height: 3.3, aside: 0.9, reach: 8, glow: 13 } as const;
+/** And the one over Caio's bench: his, and the screens' stands. */
+const BENCH_LAMP = { height: 3.0, out: 1.5, aside: -0.7, glow: 22 } as const;
 
 /** The floor whose networks float over a table, and the lamp that hangs over them. */
 const NETWORKED = FLOORS.find((floor) => floor.icons.length > 0) ?? null;
@@ -122,8 +192,11 @@ const NETWORKED = FLOORS.find((floor) => floor.icons.length > 0) ?? null;
 const TOKEN_GLOW = 20;
 const TOKEN_LAMP = { over: 1.9, towardRoom: 1.3, reach: 6.5 };
 
+const KEEPER_LAMP = { towardLifts: 1.0, height: 2.6, towardRoom: 1.1, glow: 24 } as const;
+
 class TokenLamp {
   readonly light = new PointLight(color(manifest.lightColor.light_line), 0, TOKEN_LAMP.reach, 2);
+  private readonly home = new Vector3();
 
   constructor() {
     const icons = NETWORKED?.icons ?? [];
@@ -131,13 +204,26 @@ class TokenLamp {
     if (NETWORKED && first) {
       const middle = icons.reduce((sum, icon) => sum + icon.x, 0) / icons.length;
       this.light.position.set(middle, NETWORKED.y + first.y + TOKEN_LAMP.over, first.z - TOKEN_LAMP.towardRoom);
+      this.home.copy(this.light.position);
     }
   }
 
   update(on: boolean): void {
+    if (on) this.light.position.copy(this.home);
     this.light.intensity = on ? TOKEN_GLOW : 0;
   }
+
+  /** Off the office it is lent to the media floor: over whoever keeps the set, wherever they are, so that they are seen from the lifts. */
+  lend(to: { readonly x: number; readonly y: number; readonly z: number }, lamp: typeof KEEPER_LAMP | typeof RECEPTION_LAMP = KEEPER_LAMP): void {
+    this.light.position.set(to.x + lamp.towardLifts, to.y + lamp.height, to.z + lamp.towardRoom);
+    this.light.intensity = lamp.glow;
+  }
 }
+
+/** Over whoever receives in the lobby, from the doors' side: her face is what a visitor looks for as they come in. */
+const RECEPTION_LAMP = { towardLifts: 0.75, height: 2.45, towardRoom: 1.35, glow: 15 } as const;
+/** And over the miniature, a little before it: brighter while somebody looks into it. */
+const MODEL_LAMP = { out: 1.5, height: 2.15, aside: 0.7, reach: 5, glow: 6.5, looked: 9 } as const;
 
 /** Where the casting spot aims: chest height on the mark. */
 function castingAim(): Object3D {
@@ -178,10 +264,20 @@ export function CharacterLights() {
   useFrame(({ camera }) => {
     fill.update(camera, playing);
     const { place, zone } = useWorld.getState();
-    companion.update(playing && (place !== "ground" || zone === "lift"));
-    hostLamp.update(playing && KEPT !== null && place === KEPT.id);
-    alcoveLamp.update(playing && SHOWN !== null && place === SHOWN.id);
-    tokenLamp.update(playing && NETWORKED !== null && place === NETWORKED.id);
+    const directed = playing && place === "media" && useCrew.getState().take !== null;
+    companion.update(playing && (place !== "ground" || zone === "lift"), directed);
+    if (playing && STAGED !== null && place === STAGED.id) hostLamp.lendToBench();
+    else hostLamp.update(playing && KEPT !== null && place === KEPT.id, playing && EDITED !== null && place === EDITED.id);
+    const lobby = place === "ground" && receptionLink.on;
+    if (playing && STAGED !== null && place === STAGED.id) alcoveLamp.lendToStage();
+    else if (lobby) alcoveLamp.lendToModel(receptionLink.model);
+    else alcoveLamp.update(playing && SHOWN !== null && place === SHOWN.id);
+    // Whoever has the word in the exhibition has it over them too: Sofia, or Caio when he is asked over.
+    const { turn } = useShow.getState();
+    const keeper = place === "media" ? staffLink.bodies[1] : place === "projects" ? staffLink.bodies[turn.voice === "caio" && turn.phase === "demo" ? 1 : 0] : undefined;
+    if (playing && keeper?.on) tokenLamp.lend(keeper);
+    else if (lobby) tokenLamp.lend({ x: receptionLink.x, y: podium.height, z: receptionLink.z }, RECEPTION_LAMP);
+    else tokenLamp.update(playing && NETWORKED !== null && place === NETWORKED.id);
   }, -1);
 
   return (

@@ -1,6 +1,7 @@
 import { ShaderChunk } from "three";
 import { LOBBY_FACE_REACH } from "@/game/world/layout";
 import type { SurfaceName } from "./contract";
+import { REVEAL_PARS, WALL_PARS } from "./wall";
 
 /**
  * Shader patch for every lightmapped surface. On top of MeshStandardMaterial it
@@ -14,7 +15,12 @@ import type { SurfaceName } from "./contract";
  *  3. keeps the environment for reflections, replaced on the plaza by a mirror pass;
  *  4. on the building, takes those reflections from one of two probes, fragment by fragment:
  *     what is inside the lobby reflects the lobby, everything else the plaza. Nothing is ever
- *     switched, so there is no moment at the door when the floor changes what it shows.
+ *     switched, so there is no moment at the door when the floor changes what it shows;
+ *  5. outdoors, lays the Moon's light on what shines (world/night): long and broken on the wet
+ *     pavers and the pools, wide and soft on the honed stone of the terrace.
+ *
+ * The wall that carries the monogram is one more surface, that the asset does not name: it is cut
+ * out of the steel as the building is put up (see wall.ts), and has a finish and lamps of its own.
  *
  * The glass and the metal of its frames are not lightmapped and keep three's shader, but they
  * take the fourth point too (patchBoundaryShader): they stand in the wall between the two, and
@@ -41,7 +47,12 @@ export const SURFACE_KIND: Record<SurfaceName, number> = {
   asphalt: 6,
   water: 7,
   rug: 8,
+  wood: 9,
+  felt: 10,
 };
+
+/** The wall with the monogram: a kind of its own, after the asset's surfaces (see wall.ts). */
+export const WALL_KIND = 11;
 
 const VERTEX_PARS = /* glsl */ `
 varying vec3 vArchPos;
@@ -112,6 +123,8 @@ varying vec3 vArchPos;
 varying vec3 vArchNormal;
 uniform float uArchAmbient;
 uniform float uArchTime;
+// Where the Moon is, and how much of it this place sees: 0 indoors, and on every floor.
+uniform vec4 uArchMoon;
 #ifdef ARCH_PLANAR
 	uniform sampler2D tArchPlanar;
 	uniform mat4 uArchPlanarMatrix;
@@ -149,6 +162,12 @@ float archGrid( vec2 local, vec2 cell, float w, vec2 px ) {
 	vec2 edge = min( local, cell - local );
 	return max( archJoint( edge.x, w, px.x ), archJoint( edge.y, w, px.y ) );
 }
+
+#if ARCH_KIND == 11
+${WALL_PARS}
+#elif ARCH_KIND == 0 || ARCH_KIND == 1
+${REVEAL_PARS}
+#endif
 
 // tone multiplies the albedo, rough is added to the material's roughness.
 void archSurface( out float tone, out float rough ) {
@@ -253,6 +272,32 @@ void archSurface( out float tone, out float rough ) {
 		tone = 1.0 + ( pile - 0.5 ) * 0.10 + ( rib - 0.5 ) * 0.16 * ribFade;
 		rough = 0.0;
 
+	#elif ARCH_KIND == 9
+		// Walnut: long grain along the length of the piece (down a slat, across a desk), its rings
+		// drifting, and a finer figure that fades out before it would shimmer.
+		vec2 along = n.y > 0.5 ? vec2( vArchPos.x, vArchPos.z ) : vec2( st.x, st.y );
+		float drift = archNoise( vec2( along.x * 2.3, along.y * 0.35 ) ) * 2.0;
+		float ring = 0.5 + 0.5 * sin( ( along.x * 34.0 + drift * 5.0 ) );
+		float ringFade = clamp( 1.4 - px.x / 0.05, 0.0, 1.0 );
+		float fine = archNoise( vec2( along.x * 190.0, along.y * 5.0 ) );
+		float fineFade = clamp( 0.004 / max( px.x, 1e-5 ), 0.0, 1.0 );
+		tone = 1.0 + ( archNoise( along * vec2( 1.1, 0.4 ) + 3.0 ) - 0.5 ) * 0.34 + ( ring - 0.5 ) * 0.22 * ringFade + ( fine - 0.5 ) * 0.2 * fineFade;
+		rough = ( ring - 0.5 ) * 0.06 * ringFade;
+
+	#elif ARCH_KIND == 10
+		// Acoustic felt: upright grooves four fingers apart on walls, plain overhead; the nap uneven.
+		float groove = 0.0;
+		if ( n.y < 0.5 ) {
+			float at = abs( fract( st.x / 0.075 ) - 0.5 ) * 0.075;
+			groove = 1.0 - smoothstep( 0.003, 0.003 + max( px.x, 0.004 ), at );
+			groove *= clamp( 1.6 - px.x / 0.03, 0.0, 1.0 );
+		}
+		tone = 1.0 + ( archNoise( st * 1.7 ) - 0.5 ) * 0.1 - 0.5 * groove;
+		rough = 0.0;
+
+	#elif ARCH_KIND == 11
+		archWall( st, px, tone, rough );
+
 	#else
 		#error ARCH_KIND names no surface
 	#endif
@@ -263,6 +308,16 @@ const FRAGMENT_SURFACE = /* glsl */ `
 float archTone;
 float archRough;
 archSurface( archTone, archRough );
+#if ARCH_KIND == 3
+	// The lobby's floor is the same stone, polished: darker than the terrace's, and it gives back more
+	// of the room, softly. On the floors above uArchLobbyMix is 0, and nothing of this is theirs.
+	bool archHall = vArchNormal.y > 0.5 && archInLobby();
+	if ( archHall ) {
+		archTone *= 0.58;
+		// Its slabs are of one polish: what tells them apart is the joint.
+		archRough = archRough * 0.35 - 0.02;
+	}
+#endif
 diffuseColor.rgb *= archTone;
 `;
 
@@ -281,6 +336,13 @@ const FRAGMENT_NO_REALTIME_LIGHTS = /* glsl */ `
 #include <lights_fragment_begin>
 #if defined( RE_IndirectDiffuse )
 	irradiance = vec3( 0.0 );
+	#if ARCH_KIND == 11 && defined( USE_LIGHTMAP )
+		// The lamps at the foot of the wall. In the lightmap's own measure, so that they come up and
+		// go down with the rest of the building's light.
+		irradiance += archWallLight( vArchPos ) * lightMapIntensity;
+	#elif ( ARCH_KIND == 0 || ARCH_KIND == 1 ) && defined( USE_LIGHTMAP )
+		irradiance += archReveal( vArchPos, vArchNormal ) * lightMapIntensity;
+	#endif
 #endif
 `;
 
@@ -325,6 +387,54 @@ const FRAGMENT_REFLECTION = /* glsl */ `
 			float archKeep = uArchPlanarMix * ( 1.0 - smoothstep( 0.45, 0.75, material.roughness ) );
 			iblRadiance = mix( iblRadiance, archMirror, archKeep );
 		}
+	#endif
+	#if ARCH_KIND == 2 || ARCH_KIND == 3 || ARCH_KIND == 7
+		if ( uArchMoon.w > 0.001 && vArchNormal.y > 0.5
+			#if ARCH_KIND == 3
+				&& vArchPos.z > 0.0
+			#endif
+		) {
+			// The Moon in stone and water that are not quite smooth: the mirror's own picture of it is
+			// drawn out towards whoever looks, narrow across and long along. How far this fragment's
+			// reflected ray passes from the Moon, to its side and in height, says how much it shows.
+			vec3 archRay = reflect( normalize( vArchPos - cameraPosition ), vec3( 0.0, 1.0, 0.0 ) );
+			vec2 archWay = normalize( archRay.xz );
+			vec2 archMoon = normalize( uArchMoon.xz );
+			float archAside = dot( archWay, archMoon ) > 0.0 ? archWay.x * archMoon.y - archWay.y * archMoon.x : 1.0;
+			float archOver = archRay.y - uArchMoon.y;
+			float archGleam = 0.0;
+			#if ARCH_KIND == 3
+				archGleam = 0.135 * exp( - archAside * archAside / 0.040 - archOver * archOver / 0.075 );
+				archGleam *= 0.75 + 0.5 * archNoise( vArchPos.xz * vec2( 1.7, 0.9 ) );
+			#else
+				#if ARCH_KIND == 7
+					vec2 archRipple = vArchPos.xz * vec2( 0.9, 5.2 ) + vec2( uArchTime * 0.07, uArchTime * 0.23 );
+					float archWide = 0.0018;
+				#else
+					// Damp stone: the film of water on it lies in ridges, across the way one looks.
+					vec2 archRipple = vArchPos.xz * vec2( 1.5, 1.9 );
+					float archWide = 0.0012;
+				#endif
+				float archStep = 1.1 * max( fwidth( archRipple.x ), fwidth( archRipple.y ) );
+				// Only along the strip it lies on: the rest of the plaza, most of the picture, asks no more.
+				if ( archAside * archAside < archWide * 9.0 ) {
+					// Far off the ridges are finer than a pixel: there the trail is their average, unbroken.
+					float archFine = clamp( 1.3 - archStep, 0.0, 1.0 );
+					float archBroken = archNoise( archRipple ) * 0.6 + archNoise( archRipple * vec2( 2.3, 2.7 ) + 7.0 ) * 0.4;
+					archAside += ( archBroken - 0.5 ) * 0.03 * archFine;
+					archGleam = 0.46 * exp( - archAside * archAside / archWide - archOver * archOver / 0.012 );
+					archGleam *= mix( 0.55, smoothstep( 0.16, 0.86, archBroken ) * 1.1, archFine );
+					#ifndef ARCH_PLANAR
+						// With no mirror pass this is all there is of the Moon on the ground, on a duller stone.
+						archGleam *= 2.8;
+					#endif
+				}
+			#endif
+			iblRadiance += vec3( 1.0, 0.95, 0.84 ) * archGleam * uArchMoon.w;
+		}
+	#endif
+	#if ARCH_KIND == 3
+		if ( archHall ) iblRadiance *= 1.25;
 	#endif
 	#ifdef USE_LIGHTMAP
 		// A surface that receives less than open-sky ambient is enclosed: it cannot be
@@ -406,6 +516,8 @@ export interface ArchUniforms extends LobbyUniforms {
   uArchAmbient: { value: number };
   /** Seconds, for the little that moves: the water of the pools. */
   uArchTime: { value: number };
+  /** The Moon's direction, and how much of it the stone sees (night.ts); 0 for a floor's room. */
+  uArchMoon: { value: unknown };
   tArchPlanar: { value: unknown };
   uArchPlanarMatrix: { value: unknown };
   uArchPlanarMix: { value: number };

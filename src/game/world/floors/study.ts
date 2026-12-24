@@ -1,6 +1,4 @@
 import type { SeatView } from "@/game/camera/seatView";
-import { worksOf } from "@/data/portfolio";
-import { FEATURED } from "./Featured";
 import { faceVector, floorById, type FloorId } from "@/game/world/places";
 
 /**
@@ -46,30 +44,6 @@ export function coreView(place: FloorId): SeatView | null {
   const z = core.z - nx * aside;
   const y = floor.y + core.centre + CORE_VIEW.rise;
   return { position: [x + nx * CORE_VIEW.distance, y, z + nz * CORE_VIEW.distance], target: [x, y, z], fov: CORE_VIEW.fov };
-}
-
-/**
- * Where the camera stands while a project of the Projects floor is open (its presentation): square
- * to its screen, this far back, a little over the screen's middle. For the featured project the
- * view takes in its plate too: its middle moves that far to the left, between screen and plate.
- * The presentation covers most of the picture; what is seen through it is the station, still lit.
- */
-export const PROJECT_VIEW = { distance: 4.4, rise: 0.12, fov: 46 } as const;
-
-/** The view of the screen at `index` of the Projects floor's list, for a project that is open; null where there is none. */
-export function projectView(place: FloorId, index: number): SeatView | null {
-  const floor = floorById(place);
-  const spot = floor.exhibits[index];
-  if (!spot || place !== "projects") return null;
-  const [nx, nz] = faceVector(spot.face);
-  const featured = worksOf("projects")[index]?.featured === true;
-  // To the left of whoever faces the screen: (-nz, nx).
-  // Halfway between the screen's middle and the plate's.
-  const shift = featured ? (floor.screen.panelWidth / 2 + FEATURED.plate.gap + FEATURED.plate.width / 2) / 2 : 0;
-  const x = spot.x - nz * shift;
-  const z = spot.z + nx * shift;
-  const y = floor.y + floor.screen.centre + PROJECT_VIEW.rise;
-  return { position: [x + nx * PROJECT_VIEW.distance, y, z + nz * PROJECT_VIEW.distance], target: [x, y, z], fov: PROJECT_VIEW.fov };
 }
 
 /**

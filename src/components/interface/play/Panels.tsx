@@ -1,28 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { GUIDES, isGuideFloor, RECEPTIONIST } from "@/data/characters";
 import { CASE_LABELS, isGallery, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import { pieceBySlug, TECH, techByName, techId } from "@/data/tech";
 import { SOCIAL } from "@/data/social";
 import type { Interactable } from "@/game/interaction/interactables";
-import { isSentenceId } from "@/game/world/lobby/sentences";
-import { FLOORS, isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
+import { playerLink } from "@/game/player/link";
+import { cabinFor } from "@/game/world/lobby/plan";
+import { isFloorId, levelNumber, PLACES, type PlaceId } from "@/game/world/places";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { SITE } from "@/data/site";
-import { type DeskAnswer, useInteraction } from "@/store/interaction";
+import { useInteraction } from "@/store/interaction";
+import { useLobby } from "@/store/lobby";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
 import { CinemaPanel } from "./CinemaPanel";
 import { LoungePanel } from "./LoungePanel";
+import { ModelPanel, ReceptionPanel, ReflectionsPanel } from "./LobbyPanels";
 import { Devices, Seals } from "./CaseParts";
 import { ProjectExperience, ProjectIndex } from "./ProjectPanels";
 import { PanelShell } from "./PanelShell";
+import { ComparePanel } from "./DeskPanels";
+import { ScenePanel } from "./ScenePanel";
 import { CategoryPanel, SkillPanel } from "./StudioPanels";
 import { GuidePanel } from "./GuidePanel";
+import { BenchPanel, DuetPanel, StagePanel } from "./ShowPanels";
 import { HolePanel } from "./HolePanel";
+import { NeuralPanel } from "./NeuralPanel";
 import { GenesisPanel } from "./GenesisPanel";
 import { ShowcasePanel } from "./ShowcasePanel";
+import { BookPanel, CityPanel, DraftPanel, MacawPanel, SketchIndexPanel, WavePanel } from "./AtelierPanels";
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -34,11 +40,28 @@ export function Panels() {
     case "lift":
       return <LiftPanel cabin={panel.index} />;
     case "exhibit":
-      return <ExhibitPanel target={panel} />;
+      // A work of the Projects floor goes up on its stage (ShowPanels.tsx); its whole sheet is a step behind it.
+      return panel.place === "projects" ? <StagePanel /> : <ExhibitPanel target={panel} />;
+    case "dossier": {
+      const work = worksOf("projects").find((item) => item.slug === panel.slug);
+      return work ? <ProjectExperience key={work.slug} target={panel} work={work} /> : null;
+    }
+    case "inspect":
+      return <BenchPanel />;
+    case "duet":
+      return <DuetPanel />;
+    // The stage opens the work that stands on it (WorldDirector).
+    case "stage":
+      return null;
     case "reception":
       return <ReceptionPanel />;
+    // The miniature of the building, and the panel the lifts are called from: the same floors, the same choice.
+    case "model":
+      return <ModelPanel />;
+    case "call":
+      return <LiftPanel cabin={null} />;
     case "memorial":
-      return <MemorialPanel sentence={panel.slug} />;
+      return <ReflectionsPanel />;
     case "contact":
       return <ContactPanel />;
     case "lounge":
@@ -50,6 +73,13 @@ export function Panels() {
     case "clip":
     case "cinema":
       return <CinemaPanel />;
+    case "compare":
+      return <ComparePanel />;
+    case "set":
+      return <ScenePanel />;
+    // The strip opens no panel: it is walked (WorldDirector).
+    case "walk":
+      return null;
     case "category":
       return <CategoryPanel target={panel} />;
     case "skill":
@@ -57,11 +87,29 @@ export function Panels() {
     case "projects":
       return <ProjectIndex />;
     case "guide":
-      return <GuidePanel target={panel} />;
+      return <GuidePanel key={panel.id} target={panel} />;
+    // The atelier (the sketch room): its macaw, a sketch's notebook on its bench, the coffee farm's book, the wave, the paper city, the notebook of every sketch.
+    case "macaw":
+      return <MacawPanel />;
+    case "draft":
+      return <DraftPanel target={panel} />;
+    // Turning a bench's page opens nothing: the scene turns it (WorldDirector).
+    case "leaf":
+      return null;
+    case "book":
+      return <BookPanel target={panel} />;
+    case "wave":
+      return <WavePanel />;
+    case "city":
+      return <CityPanel target={panel} />;
+    case "sketchIndex":
+      return <SketchIndexPanel />;
     case "aquarium":
       return <AquariumPanel />;
     case "showcase":
       return <ShowcasePanel />;
+    case "neural":
+      return <NeuralPanel />;
     case "hole":
       return <HolePanel />;
     case "genesis":
@@ -88,8 +136,15 @@ function AquariumPanel() {
 /** The stops of the lifts, top floor first, as the buttons of a cabin are. */
 const STOPS: readonly PlaceId[] = [...PLACES].reverse();
 
-function LiftPanel({ cabin }: { cabin: number }) {
+/**
+ * The floors, as the buttons of a lift. In a cabin, one of them is the ride. At the panel between the two lifts
+ * (`cabin` null) it decides on a floor and calls a lift for it: the one that answers is said, and stepping into it is
+ * the ride. A floor decided on already is the one with the focus.
+ */
+function LiftPanel({ cabin }: { cabin: number | null }) {
   const { lift, floors } = useDictionary();
+  const destination = useLobby((state) => state.destination);
+  const close = useInteraction((state) => state.close);
   const place = useWorld((state) => state.place);
   const failed = useWorld((state) => state.travelFailed);
   const requestTravel = useWorld((state) => state.requestTravel);
@@ -121,10 +176,17 @@ function LiftPanel({ cabin }: { cabin: number }) {
               <button
                 type="button"
                 className="group flex min-h-16 w-full items-center gap-5 px-1 py-3 text-left disabled:cursor-default"
-                onClick={() => requestTravel(stop, cabin)}
+                onClick={() => {
+                  if (cabin !== null) return requestTravel(stop, cabin);
+                  if (stop === "ground") return;
+                  const at = { x: playerLink.position.x, z: playerLink.position.z };
+                  useLobby.getState().confirm(stop, "call", at);
+                  useLobby.getState().callLift(cabinFor(at));
+                  close();
+                }}
                 disabled={here}
                 aria-current={here ? "location" : undefined}
-                data-autofocus={!here && (index === 0 || STOPS[index - 1] === place) ? "" : undefined}
+                data-autofocus={!here && (destination && place === "ground" ? stop === destination : index === 0 || STOPS[index - 1] === place) ? "" : undefined}
                 data-testid={`lift-stop-${stop}`}
               >
                 <span
@@ -574,6 +636,17 @@ function QuotePanel() {
         <Seals />
       </div>
 
+      {/* What is delivered, each as what the client gets out of it. */}
+      <h3 className="hq-label mt-8 text-smoke">{contact.delivers}</h3>
+      <ul className="mt-4 space-y-3" data-testid="quote-delivers">
+        {OFFICE.deliverables.map((item) => (
+          <li key={item.title.en}>
+            <span className="block font-display text-base font-semibold text-paper">{item.title[locale]}</span>
+            <span className="mt-0.5 block text-sm leading-relaxed text-ash">{item.description[locale]}</span>
+          </li>
+        ))}
+      </ul>
+
       <h3 className="hq-label mt-8 text-smoke">{quote.process}</h3>
       <ol className="mt-4 space-y-4" data-testid="quote-process">
         {OFFICE.process.map((step) => (
@@ -603,181 +676,6 @@ function QuotePanel() {
       </div>
 
       <p className="mt-8 border-l border-signal-deep pb-1 pl-4 text-sm leading-relaxed text-ash">{quote.office}</p>
-    </PanelShell>
-  );
-}
-
-/**
- * The desk. The receptionist asks first: does the visitor want to see the building, or are they
- * in a hurry? (Rick, 18 Dec 2026.) Seeing the building, she says what is on each floor and who
- * receives there; in a hurry, she says in a few lines how Rick works — his own words, the ones he
- * answers with in the office's lounge — and where to talk to him, for the visitor to choose. The
- * answer may have been given from her hello already (`desk`); either way the other one is a click
- * away.
- */
-function ReceptionPanel() {
-  const { reception, floors, lift, brand, guides } = useDictionary();
-  const visitor = useSettings((state) => state.visitorName).trim();
-  const given = useInteraction((state) => state.desk);
-  const [answer, setAnswer] = useState<DeskAnswer | null>(given);
-  const body = useRef<HTMLDivElement>(null);
-  // Answered here, in the panel: the part it opens has the focus, as the question had.
-  const answeredHere = useRef(false);
-  useEffect(() => {
-    if (!answeredHere.current) return;
-    body.current?.querySelector<HTMLElement>("[data-desk-focus]")?.focus({ preventScroll: true });
-  }, [answer]);
-  const choose = (next: DeskAnswer) => {
-    answeredHere.current = true;
-    setAnswer(next);
-  };
-
-  return (
-    <PanelShell label={`${brand.place} · ${reception.title}`} title={RECEPTIONIST.name} testId="reception-panel">
-      <div ref={body} data-answer={answer ?? "ask"} data-testid="reception-body">
-        <p className="text-base leading-relaxed text-paper" data-testid="reception-greeting">
-          {reception.greeting(RECEPTIONIST.name, visitor)}
-        </p>
-
-        {answer === null && (
-          <>
-            <p className="mt-6 font-display text-lg font-semibold tracking-tight text-paper" data-testid="reception-ask">
-              {reception.ask}
-            </p>
-            <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row">
-              <button type="button" className="hq-action" data-autofocus="" onClick={() => choose("tour")} data-testid="reception-tour">
-                {reception.tour}
-              </button>
-              <button type="button" className="hq-action" onClick={() => choose("hurry")} data-testid="reception-hurry">
-                {reception.hurry}
-              </button>
-            </div>
-          </>
-        )}
-
-        {answer === "tour" && (
-          <>
-            <p className="mt-4 text-sm leading-relaxed text-ash">{reception.way}</p>
-
-            <h3 className="hq-label mt-8 text-smoke">{reception.directory}</h3>
-            <ol className="mt-4 border-t border-line" data-testid="reception-directory">
-              {[...FLOORS].reverse().map((floor, index) => (
-                <li key={floor.id} className="flex gap-5 border-b border-line py-4">
-                  <span className="w-9 shrink-0 font-mono text-lg tabular-nums text-signal" aria-hidden="true">
-                    {two(floor.level)}
-                  </span>
-                  <span>
-                    <span
-                      className="block font-display text-lg font-semibold tracking-tight text-paper outline-none"
-                      tabIndex={index === 0 ? -1 : undefined}
-                      {...(index === 0 ? { "data-desk-focus": "" } : {})}
-                    >
-                      <span className="sr-only">{lift.level(two(floor.level))}: </span>
-                      {floors[floor.id].name}
-                    </span>
-                    <span className="mt-1 block text-sm text-ash">{floors[floor.id].line}</span>
-                    {/* Who receives there: each department has its guide. */}
-                    {isGuideFloor(floor.id) && (
-                      <span className="hq-label mt-2 block text-signal" data-testid={`reception-guide-${floor.id}`}>
-                        {GUIDES[floor.id].name} · {guides.roles[floor.id]}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <button type="button" className="hq-label hq-link mt-6 inline-flex min-h-11 items-center" onClick={() => choose("hurry")} data-testid="reception-switch-hurry">
-              {reception.hurry} →
-            </button>
-          </>
-        )}
-
-        {answer === "hurry" && (
-          <>
-            <QuickWay />
-            <button type="button" className="hq-label hq-link mt-6 inline-flex min-h-11 items-center" onClick={() => choose("tour")} data-testid="reception-switch-tour">
-              {reception.tour} →
-            </button>
-          </>
-        )}
-      </div>
-    </PanelShell>
-  );
-}
-
-/** For a visitor in a hurry: how Rick works, in his own words, and the ways to talk to him. */
-function QuickWay() {
-  const { reception, contact, social } = useDictionary();
-  const locale = useLocale();
-  const visitor = useSettings((state) => state.visitorName).trim();
-  // The message starts with who is writing, if they said: it goes nowhere unless they send it.
-  const whatsapp = `https://wa.me/${OFFICE.whatsapp}?text=${encodeURIComponent(contact.message(visitor))}`;
-  const { answers } = OFFICE;
-  // His words only: a topic he has not answered is left out, not filled in.
-  const topics = [
-    ["process", OFFICE.process.length ? OFFICE.process.map((step) => step.title[locale]).join(" → ") : null],
-    ["time", answers.time?.[locale] ?? null],
-    ["budget", answers.payment?.[locale] ?? null],
-    ["support", answers.support?.[locale] ?? null],
-  ] as const;
-
-  return (
-    <div data-testid="reception-quick">
-      <p className="mt-6 text-base leading-relaxed text-paper">{reception.hurryLead}</p>
-      <dl className="mt-4 border-t border-line">
-        {topics.map(([topic, said]) =>
-          said ? (
-            <div key={topic} className="border-b border-line py-4" data-topic={topic}>
-              <dt className="hq-label text-signal">{reception.topics[topic]}</dt>
-              <dd className="mt-2 text-sm leading-relaxed text-ash">{said}</dd>
-            </div>
-          ) : null,
-        )}
-      </dl>
-
-      <h3 className="hq-label mt-8 text-smoke">{reception.channels}</h3>
-      <div className="mt-4 flex flex-col items-start gap-3">
-        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hq-action" data-desk-focus="" data-testid="reception-whatsapp">
-          {contact.whatsapp} <span aria-hidden="true">↗</span>
-        </a>
-        <a href={`mailto:${OFFICE.email}`} className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-email">
-          {contact.email} · {OFFICE.email}
-        </a>
-        <div className="flex flex-wrap gap-x-6">
-          {SOCIAL.instagram && (
-            <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-instagram">
-              {social.networks.instagram.name} ↗
-            </a>
-          )}
-          <a href={OFFICE.linkedin} target="_blank" rel="noopener noreferrer" className="hq-label hq-link inline-flex min-h-11 items-center" data-testid="reception-linkedin">
-            {contact.linkedin} ↗
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** A sentence from one of the lobby's walls: the memorial's own, or one of the three others. */
-function MemorialPanel({ sentence }: { sentence?: string }) {
-  const { memorial, sentences } = useDictionary();
-  const words = isSentenceId(sentence) ? sentences[sentence] : memorial;
-  return (
-    <PanelShell label={memorial.title} title={words.author} testId="memorial-panel">
-      <blockquote className="border-l border-signal pl-5" data-sentence={isSentenceId(sentence) ? sentence : "jobs"}>
-        <p className="text-lg leading-relaxed text-paper">“{words.quote}”</p>
-        {words.original && (
-          <p className="mt-4 text-sm italic leading-relaxed text-ash" lang="en">
-            “{words.original}”
-          </p>
-        )}
-        <footer className="hq-label mt-5 leading-relaxed text-signal">
-          <cite className="not-italic">
-            {words.author} — {words.source}
-          </cite>
-        </footer>
-      </blockquote>
-      <p className="mt-7 text-sm leading-relaxed text-ash">{words.note}</p>
     </PanelShell>
   );
 }

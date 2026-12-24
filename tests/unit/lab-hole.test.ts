@@ -385,18 +385,19 @@ describe("a run of the exercise, in the scene", () => {
     expect(points.uGather!.value).toBeLessThan(1);
     expect(hole.presence).toBe(0);
     expect(disc.visible).toBe(false);
-    // They close on the sight, and the light with them: at its most just before the dark.
-    step(hole, ten, FORMING.dark - FORMING.converge - 0.1);
+    // They close on the sight, and the light with them: at its most just before the dark (the brief of the
+    // Neural Core has the orbits close as the middle goes dark: there is no wait between the two).
+    step(hole, ten, FORMING.dark - FORMING.converge + 0.05);
     expect(points.uFlash!.value).toBeGreaterThan(0.7);
     expect(hole.presence).toBe(0);
     // The dark, and the disc out of it; its copper is on the hall only after.
-    step(hole, ten, 0.4);
+    step(hole, ten, 0.25);
     expect(hole.presence).toBeGreaterThan(0);
     expect(hole.presence).toBeLessThan(0.5);
     expect(hole.light).toBeLessThan(0.05);
     expect(disc.visible).toBe(true);
     // Born, at the size of the radius it was given, its light on the railing and the arms.
-    step(hole, ten, FORMING.born - FORMING.dark - 0.3 + 0.1);
+    step(hole, ten, FORMING.born - FORMING.dark - 0.2);
     expect(hole.presence).toBeCloseTo(1, 6);
     expect(hole.ready).toBe(true);
     expect(hole.drawn).toBeCloseTo(holeSize(29.5), 9);
@@ -409,7 +410,7 @@ describe("a run of the exercise, in the scene", () => {
     expect(matter.visible).toBe(false);
     expect(disc.visible).toBe(true);
     expect(FORMING.pulse).toBeLessThan(FORMING.converge);
-    expect(FORMING.converge).toBeLessThan(FORMING.dark);
+    expect(FORMING.converge).toBeLessThanOrEqual(FORMING.dark);
     expect(FORMING.dark).toBeLessThan(FORMING.born);
     expect(FORMING.born).toBeLessThan(FORMING.result);
     hole.dispose();
@@ -595,12 +596,15 @@ describe("the exercise, in the building", () => {
     useInteraction.getState().close();
   });
 
-  it("is what the key does at the railing of the pit, where the copper ends", () => {
+  it("is asked for at the railing of the pit, where the copper ends — of the core, which is what the key opens there", () => {
     const things = interactablesAt("lab");
     const thing = things.find((item) => item.kind === "hole")!;
     expect(thing.id).toBe("hole:lab");
     expect(thing.position).toEqual([CORE_STAND.x, lab.y, CORE_STAND.z]);
-    expect(withinReach("lab", CORE_STAND.x, CORE_STAND.z)?.id).toBe("hole:lab");
+    // The exercise has no reach of its own since the Neural Core hangs over the pit: it is one of the core's six forms
+    // (tests/unit/neural.test.ts), and still what the floor's people and the gallery take a visitor to at once.
+    expect(thing.radius).toBe(0);
+    expect(withinReach("lab", CORE_STAND.x, CORE_STAND.z)?.id).toBe("neural:lab");
     // Nothing of what it replaced is left within reach.
     expect(things.some((item) => (item.kind as string) === "fusion")).toBe(false);
     // The technologies are still a panel of the floor, opened by its people and never within reach here.

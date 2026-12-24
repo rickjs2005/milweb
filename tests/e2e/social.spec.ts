@@ -245,7 +245,7 @@ test.describe("the tokens of Rick's networks, over their table", () => {
     await expect(hello).toBeVisible();
     await expect(hello).toContainText("Rick");
     await expect(hello).toContainText("Olá, Ana Clara!");
-    await expect(page.getByTestId("greeter-hello")).toHaveCount(0);
+    await expect(page.getByTestId("lobby-says")).toHaveCount(0);
     // Nobody walks through him: straight at where he stands, the body stops short.
     const stopped = await walkTo(page, { x: -7.65, z: -2.16 }, { timeout: 15_000, tolerance: 0.2 });
     expect(stopped.reached).toBe(false);
@@ -328,9 +328,8 @@ test.describe("the tokens of Rick's networks, over their table", () => {
     expect((await walkTo(page, { x: 2.21, z: -11.75 })).reached).toBe(true);
     await page.waitForTimeout(600);
     await expect(card(page)).toHaveCount(0);
-    // In front of the receptionist it is her the key talks to, as before.
-    expect((await walkTo(page, { x: 0, z: -11.2 })).reached).toBe(true);
-    await expect(prompt(page)).toHaveAttribute("data-kind", "reception");
+    // Nor does the key do anything there: whoever receives is at the other end, and is spoken to by who looks at her (reception.spec.ts).
+    await expect(prompt(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

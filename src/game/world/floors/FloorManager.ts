@@ -11,10 +11,13 @@ import { fontsReady, siteFonts } from "@/game/world/text";
 import type { Locale } from "@/i18n/config";
 import { loadFloor } from "./assets";
 import type { HoleState } from "./lab/Hole";
+import type { CoreAsk } from "./lab/neural/NeuralCore";
 import type { Host } from "@/game/world/office/Host";
 import type { StaffFigure } from "./Guide";
 import { loadTokens, type NetworkTokens } from "@/game/world/office/Tokens";
-import { FloorRuntime, type FilmRoute, type FloorWords } from "./FloorRuntime";
+import type { Shot } from "@/store/crew";
+import { FloorRuntime, type FilmRoute, type FloorWords, type StudioAsk } from "./FloorRuntime";
+import type { ExhibitionAsk } from "./projects/Exhibition";
 import type { DoorEvent } from "./lab/genesisDoor";
 
 export interface FloorManagerOptions {
@@ -28,6 +31,8 @@ export interface FloorManagerOptions {
   readonly routeFilm?: FilmRoute;
   /** A film on the big screen has played to its end: whoever keeps the programme puts the next on. */
   readonly onFilmEnd?: () => void;
+  /** The browser would not play a film at all: whoever keeps what is on says so. */
+  readonly onFilmRefused?: () => void;
   /** The building's one mirror pass: a floor that shines draws with it while it is on stage. */
   readonly mirror: PlanarReflection;
 }
@@ -82,10 +87,10 @@ export class FloorManager {
     opened = false,
     chosen: number | null = null,
     tech: string | null = null,
-    poster: string | null = null,
     watching = false,
+    walk: StudioAsk | null = null,
   ): boolean {
-    return this.current?.tick(delta, visitor, conversing, looking, opened, chosen, tech, poster, watching) ?? false;
+    return this.current?.tick(delta, visitor, conversing, looking, opened, chosen, tech, watching, walk) ?? false;
   }
 
   /** The quality the visitor's machine runs at. Remembered across floors. */
@@ -95,8 +100,8 @@ export class FloorManager {
   }
 
   /** On the floor on stage: what its cinema is doing (the media floor; nothing anywhere else). */
-  get cinema(): { film: string | null; lights: "up" | "down" | "going"; poster: string | null } {
-    return this.current?.cinemaState ?? { film: null, lights: "up", poster: null };
+  get cinema(): { film: string | null; lights: "up" | "down" | "going" } {
+    return this.current?.cinemaState ?? { film: null, lights: "up" };
   }
 
   /** On the floor on stage: what its core is lighting because somebody asked, or "". */
@@ -109,6 +114,16 @@ export class FloorManager {
     this.current?.make(state);
   }
 
+  /** What the visitor asks of the Lab's Neural Core, for the frame to come (the Lab on stage; nothing elsewhere). */
+  think(ask: CoreAsk): void {
+    this.current?.think(ask);
+  }
+
+  /** The Neural Core as the scene has it, or "": tests and tools read it. */
+  get neural(): string {
+    return this.current?.neural ?? "";
+  }
+
   /** The black hole as the scene of the floor on stage has it: how much of itself, how big as drawn, how many runs begun. */
   get hole(): { presence: number; drawn: number; formations: number; forming: boolean; ready: boolean; settled: number } {
     return this.current?.hole ?? { presence: 0, drawn: 0, formations: 0, forming: false, ready: false, settled: 0 };
@@ -117,6 +132,11 @@ export class FloorManager {
   /** The Lab's gallery shows another experiment, when the Lab is the floor on stage. */
   showExperiment(slug: string, from: "bench" | "core", quiet = false): void {
     this.current?.showExperiment(slug, from, quiet);
+  }
+
+  /** The sketch room as an atelier, when it is on stage (null otherwise). */
+  get atelier(): import("./atelier/Atelier").Atelier | null {
+    return this.current?.atelierScene ?? null;
   }
 
   /** The visitor asks the Lab's Genesis door to open (the Lab on stage). @returns whether it was taken */
@@ -155,8 +175,42 @@ export class FloorManager {
   }
 
   /** One frame of the people of the floor on stage (FloorRuntime.stepStaff). */
-  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null): void {
-    this.current?.stepStaff(delta, visitor, talkingWith, busy, eye);
+  stepStaff(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, eye: Vector3 | null, from: { x: number; z: number } | null = null): void {
+    this.current?.stepStaff(delta, visitor, talkingWith, busy, eye, from);
+  }
+
+  /** One frame of the exhibition on the Projects floor (FloorRuntime.exhibit), and what of it only a renderer can make. */
+  exhibit(delta: number, ask: ExhibitionAsk): void {
+    this.current?.exhibit(delta, ask);
+  }
+  develop(gl: WebGLRenderer): void {
+    this.current?.develop(gl);
+  }
+  get duetLost(): readonly string[] {
+    return this.current?.duetLost ?? [];
+  }
+  /** The two pages the bench compares are there, on that device. */
+  duetReady(device: "desktop" | "phone"): boolean {
+    return this.current?.duetReady(device) ?? false;
+  }
+  /** What its stage has up: tests and tools read it. */
+  get exhibited(): FloorRuntime["exhibited"] {
+    return this.current?.exhibited ?? null;
+  }
+
+  /** Whether pictures are taken of the set on this device: not at its lightest quality, where the two framings are looked at directly. */
+  get photographs(): boolean {
+    return this.tier !== "low";
+  }
+
+  /** The media floor's set, both framings of one instant, for its big screen. @returns whether the device took them */
+  takeScene(gl: WebGLRenderer, scene: Scene, crown: number): boolean {
+    return this.photographs && (this.current?.takeScene(gl, scene, crown) ?? false);
+  }
+
+  /** The framing just chosen, on the set's camera's own little screen. */
+  previewScene(gl: WebGLRenderer, scene: Scene, shot: Shot, crown: number): void {
+    if (this.photographs) this.current?.previewScene(gl, scene, shot, crown);
   }
 
   /** Whoever receives on the floor on stage, or null. */
@@ -246,8 +300,10 @@ export class FloorManager {
         locale: this.options.locale,
         words: this.options.words[place],
         fonts: this.fonts,
+        tier: this.tier,
         routeFilm: this.options.routeFilm,
         onFilmEnd: this.options.onFilmEnd,
+        onFilmRefused: this.options.onFilmRefused,
       },
       host,
       tokens,
@@ -277,6 +333,7 @@ export class FloorManager {
     // the plaza's probe (or nothing), and a room must not mirror the street it is not in.
     const before = scene.environment;
     scene.environment = null;
+    const show = next.hideForProbe();
     try {
       const probe = pmrem.fromScene(scene, PROBE_BLUR, 0.25, 400, {
         size: this.options.probeSize,
@@ -288,10 +345,13 @@ export class FloorManager {
       scene.environment = before;
       throw error;
     } finally {
+      show();
       pmrem.dispose();
     }
     onProgress(0.92);
     await gl.compileAsync(scene, camera);
+    // Lit, reflecting and still empty of visitors: what the room keeps a photograph of is taken.
+    next.photograph(gl, scene);
     onProgress(1);
   }
 
@@ -312,9 +372,14 @@ export class FloorManager {
   }
 
   /** The film the big screen of the media floor plays, or null. Remembered across floors. */
-  setFilm(slug: string | null): void {
+  setFilm(slug: string | null, from = 0): void {
     this.film = slug;
-    this.current?.setFilm(slug);
+    this.current?.setFilm(slug, from);
+  }
+
+  /** Whether the lights of the media floor go down while a film plays: for whoever watches, not at the editing desk. */
+  setDims(dims: boolean): void {
+    this.current?.setDims(dims);
   }
 
   /** Holds the film on the big screen where it is, or lets it go on. */

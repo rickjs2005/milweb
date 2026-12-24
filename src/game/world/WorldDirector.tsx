@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MathUtils, type PerspectiveCamera } from "three";
+import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import type gsap from "gsap";
 import { cameraCompose, composeClearOf, turnTowards } from "@/game/camera/compose";
 import { curtain, dipSeconds } from "@/game/camera/curtain";
@@ -28,18 +28,47 @@ import type { FloorManager } from "./floors/FloorManager";
 import type { LiftDoors } from "./lifts/LiftDoors";
 import type { LiftSigns } from "./lifts/LiftSigns";
 import type { Greeter } from "./lobby/Greeter";
+import type { Fittings } from "./lobby/fittings";
+import type { FloorWay } from "./lobby/floorWay";
+import type { LabWave } from "./lobby/labWave";
+import type { Miniature } from "./lobby/Miniature";
+import { callReception } from "./lobby/call";
+import { LobbyConduct } from "./lobby/conduct";
+import { LOW_SCREEN } from "./lobby/plan";
+import { receptionLink } from "./lobby/link";
+import { cabinFor, doorwayReach } from "./lobby/plan";
+import { useLobby } from "@/store/lobby";
 import { ARRIVAL_PITCH } from "@/game/camera/follow";
-import { coreView, guideView, projectView, studyView } from "./floors/study";
+import { coreView, guideView, studyView } from "./floors/study";
+import { ShowConduct } from "./floors/projects/conduct";
+import { APPROACH, approaching, benchView as showBenchView, duetView, inBenchPicture, inDuetPicture, inStagePicture, SHOW_ARRIVAL, STAGE_STAND, stageView } from "./floors/projects/views";
 import { holeCover, holeLink, holeView, inHolePicture } from "./floors/lab/holeView";
 import { galleryView, inGalleryPicture } from "./floors/lab/galleryView";
+import { corePieces, madeWith, TECHNOLOGIES } from "./floors/lab/neural/catalog";
+import { handled, neuralLink } from "./floors/lab/neural/link";
+import { neuralCover, neuralView } from "./floors/lab/neural/neuralView";
+import { CORE, REST_SHAPE } from "./floors/lab/neural/plan";
 import { ARRIVAL, CLOSE_FADE, CORE_STAND, coreVolume, GALLERY, GALLERY_SIDE, GENESIS, GENESIS_CAMERA, inGenesis, POST_STAND } from "./floors/lab/plan";
+import { ARRIVAL as ATELIER_ARRIVAL, collection, MACAW } from "./floors/atelier/plan";
+import type { BenchId } from "@/data/atelier";
+import { atelierLink } from "./floors/atelier/link";
+import { atelierView, benchView, pencilView, type AtelierThing } from "./floors/atelier/views";
 import { genesisLink } from "./floors/lab/genesisDoor";
 import { audio } from "@/game/audio/AudioEngine";
+import { useNeural } from "@/store/neural";
 import { GENESIS_GAZE, GENESIS_SIDE, genesisView, inGenesisPicture } from "./floors/lab/genesisView";
 import { HQ } from "./layout";
 import { worksOf } from "@/data/portfolio";
+import { MEDIA_ARRIVAL, onStrip, sees, SET_DOOR, STRIP } from "./floors/studio/plan";
+import { speakerLink, walkLink } from "./floors/studio/link";
+import { StudioConduct } from "./floors/studio/conduct";
+import { NO_SCENE, type SceneAsk } from "./floors/studio/Studio";
+import { boardView, CROWN, deskView, handoffView, inSetPicture, offerView, resultView, setView, SET_SEAT } from "./floors/studio/views";
+import { stepsShown } from "@/data/recommend";
+import { useCrew } from "@/store/crew";
+import { useShow } from "@/store/show";
 import { aquariumView } from "./office/aquarium/frame";
-import { cabinSpot, floorById, LIFT_HEADING, ROOM, type PlaceId } from "./places";
+import { cabinSpot, floorById, levelNumber, LIFT_HEADING, ROOM, type PlaceId } from "./places";
 import type { PlaceStage } from "./PlaceStage";
 
 /** After the player has moved for this frame, before the camera looks at it. */
@@ -55,6 +84,11 @@ export interface DirectedStage {
   readonly signs: LiftSigns;
   readonly floors: FloorManager;
   readonly greeter: Greeter;
+  /** The lobby's miniature of the building, its fittings and the way lit in its floor. */
+  readonly miniature: Miniature | null;
+  readonly fittings: Fittings;
+  readonly way: FloorWay;
+  readonly wave: LabWave | null;
 }
 
 interface Props {
@@ -70,12 +104,30 @@ interface Props {
  */
 const DOORWAY_TURN = 1.6;
 
-/** The picture composed at the Lab's command post: how much of it is kept under the visitor's feet for the hint, and how high the camera may stand. */
-const POST_PICTURE = { foot: 0.2, pitches: [0.24, 0.2, 0.14, 0.09] } as const;
+/** The picture composed at the Lab's command post: how much of it is kept under the visitor's feet for the hint, how near the camera may come and how high it may stand. */
+const POST_PICTURE = { foot: 0.165, nearest: 4.6, pitches: [0.24, 0.2, 0.14, 0.09] } as const;
+/** How far from where they stand at it the visitor has to be to have left the command post (metres): come back to, the picture is composed again. */
+const POST_LEFT = 2.4;
 /** How far in from the lifts (the plan's x) a visitor is given the nearest thing to the hall composed, when it has not been had whole. */
 const LAST_CHANCE = 7;
+/** From how far off the Lab's core knows of the visitor (metres from the command post), and how long after anybody has spoken there Leon says his line at it (seconds). */
+const CORE_NEAR = 6.5;
+const CORE_SAID = { after: 7.4, standing: 0.7 } as const;
+/** The six projects as the scene needs them: what each was made with. No language is asked for. */
+const PIECES = corePieces("pt", { pieces: {} });
 /** How near the railing of the Lab's pit the visitor is (metres from where they stand at it) when the Lab's Python is begun. */
 const PYTHON_NEAR = 5.5;
+
+/** Whether a camera still in a lift's cabin sees a point of the floor through its doorway; one out of it always may. */
+function outOfTheLift(eye: { readonly x: number; readonly z: number }, to: { readonly x: number; readonly z: number }): boolean {
+  const { wallX, centersZ, doorWidth } = HQ.lifts;
+  if (eye.x <= wallX) return true;
+  const z = eye.z + ((to.z - eye.z) * (wallX - eye.x)) / (to.x - eye.x);
+  return centersZ.some((middle) => Math.abs(z - middle) < doorWidth / 2 - 0.15);
+}
+
+/** Where a head is on the visitor's screen: worked out in place. */
+const HEAD = new Vector3();
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const pause = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
@@ -94,6 +146,7 @@ async function until(condition: () => boolean, limit: number): Promise<void> {
 export function WorldDirector({ stage, places }: Props) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
+  const sceneOf = scene;
   const camera = useThree((state) => state.camera);
   const phase = useExperience((state) => state.phase);
   const film = useInteraction((state) => state.film);
@@ -125,15 +178,36 @@ export function WorldDirector({ stage, places }: Props) {
   const saidGenesis = useRef(false);
   // Where the visitor stood when it was last tried.
   const tried = useRef({ x: Infinity, z: Infinity });
+  /** What a sketch's sheet in the atelier was opened from (the coffee book, the paper city, the index), to go back to it. */
+  /** Whether a panel was open last frame: closing one goes back to what it was opened from (atelier/link.ts, trail). */
+  const hadPanel = useRef(false);
+  // The media floor: who speaks and when, and how high the visitor's head is on the set's stool (measured there), with the framing last put on the camera's little screen.
+  const [conduct] = useState(() => new StudioConduct());
+  // The exhibition of the Projects floor: who speaks there, and when.
+  const [showing_] = useState(() => new ShowConduct());
+  const onSet = useRef<{ crown: number | null; framed: string | null }>({ crown: null, framed: null });
+  /** Lara is leading the visitor to the set, and the camera has been turned to its door: from which way, to be put back if the scene is opened from where they stand. */
+  const led = useRef(false);
+  const turnedFrom = useRef<{ yaw: number; pitch: number } | null>(null);
   // Whether the Lab's command post was within reach on the last frame.
   const atPost = useRef(false);
+  /** The Lab's core: whether Leon has said what can be done with it (once a visit), how long since anybody spoke on the floor, and how long the visitor has been at the post. */
+  const saidCore = useRef(false);
+  const sinceSaid = useRef(0);
+  const standing = useRef(0);
+  /** The projects made with the technology asked about on the helix: worked out when it changes. */
+  const madeOf = useRef<{ readonly name: string | null; readonly made: { readonly technology: number; readonly projects: readonly number[] } | null }>({ name: null, made: null });
+  // The lobby: whoever receives there, the miniature, and the way to the lifts.
+  const [reception] = useState(() => new LobbyConduct());
+  // Asked once and read every frame: it follows the setting by itself.
+  const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"));
 
-  // The receptionist waves; the interface says her hello.
   useEffect(() => {
-    stage.greeter.listen(() => useWorld.getState().hail());
-    return () => stage.greeter.listen(() => {});
-  }, [stage]);
-  useEffect(() => stage.floors.setFilm(film), [film, stage]);
+    // Where it starts was said by whoever put it on (the strip, the desk); otherwise at its start.
+    const from = walkLink.start ?? 0;
+    walkLink.start = null;
+    stage.floors.setFilm(film, from);
+  }, [film, stage]);
   useEffect(() => stage.floors.setPaused(paused), [paused, stage]);
   useEffect(() => stage.floors.setSound(sound), [sound, stage]);
 
@@ -154,7 +228,12 @@ export function WorldDirector({ stage, places }: Props) {
   // The phase changes behind the curtain, so nobody sees the floor go.
   useEffect(() => {
     if (phase === "playing") return;
+    // The exhibition first: closing what was opened over its stage would give the stage back.
+    useShow.getState().leave();
     useInteraction.getState().reset();
+    useCrew.getState().leave();
+    useLobby.getState().leave();
+    useNeural.getState().leave();
     const world = useWorld.getState();
     if (world.place === "ground" && !world.travel && stage.floors.floor === null) return;
     void stage.floors.show("ground", gl, scene, camera, new AbortController().signal, () => {});
@@ -168,6 +247,8 @@ export function WorldDirector({ stage, places }: Props) {
   const riding = useRef<AbortController | null>(null);
   // The dip of a visit from the index, while it runs: one at a time.
   const visitDip = useRef<gsap.core.Timeline | null>(null);
+  /** The atelier's artist drawing the way to a bench: the visit waits for her line (until, in ms). */
+  const guiding = useRef<{ match: string; until: number; from: { x: number; z: number }; to: { x: number; z: number } } | null>(null);
   useEffect(() => {
     if (!ride || riding.current) return;
     const travel = useWorld.getState().travel;
@@ -179,7 +260,13 @@ export function WorldDirector({ stage, places }: Props) {
 
     void (async () => {
       const world = useWorld.getState;
+      if (travel.from === "projects") useShow.getState().leave();
       useInteraction.getState().close();
+      useInteraction.getState().setExploring(false);
+      // Off the media floor nothing of its conversation goes on, nor comes back late. Nor off the ground: the way that was lit is done.
+      useCrew.getState().leave();
+      useLobby.getState().depart();
+      useNeural.getState().leave();
       stage.lifts.lock(true);
       await until(() => stage.lifts.shut, 1600);
       await curtain.close(dipSeconds(reduced, 0.5));
@@ -194,16 +281,28 @@ export function WorldDirector({ stage, places }: Props) {
         stage.floors.host?.listen(() => useWorld.getState().hail("host"));
         // On a floor nobody receives on, its director waves a step out of the lifts; the interface says the hello.
         stage.floors.crew?.listen((id) => {
-          if (isGuideFloor(travel.to) && GUIDES[travel.to].id === id) useWorld.getState().hail("guide");
+          // On the media floor the words are the conversation's own (floors/studio/conduct.ts): one line at a time, by whoever it is for.
+          // So in the exhibition of the Projects floor (floors/projects/conduct.ts).
+          if (travel.to !== "media" && travel.to !== "projects" && isGuideFloor(travel.to) && GUIDES[travel.to].id === id) {
+            sinceSaid.current = 0;
+            useWorld.getState().hail("guide");
+          }
         });
         if (travel.from === "media") useInteraction.getState().stopFilm();
         const cavernTo = travel.to !== "ground" && floorById(travel.to).cavern === true;
+        const atelierTo = travel.to !== "ground" && floorById(travel.to).atelier === true;
         const cabin = cabinSpot(travel.to, travel.cabin);
         // On the Lab the doors open on the visitor already out on the hall's floor, the camera with
-        // room behind them and a little higher (lab/plan.ts, ARRIVAL); every other floor, in the cabin.
-        const spot: typeof cabin = cavernTo ? [ARRIVAL.x, cabin[1], cabin[2]] : cabin;
+        // room behind them and a little higher (lab/plan.ts, ARRIVAL); so in the atelier, where the
+        // first picture is the macaw over its table (atelier/plan.ts, ARRIVAL); and on the media floor, where it
+        // is the room at work (studio/plan.ts, MEDIA_ARRIVAL); on the Projects floor, the work on its stage; every other floor, in the cabin.
+        const spot: typeof cabin = cavernTo ? [ARRIVAL.x, cabin[1], cabin[2]] : atelierTo ? [ATELIER_ARRIVAL.x, cabin[1], cabin[2]] : travel.to === "media" ? [MEDIA_ARRIVAL.x, cabin[1], cabin[2]] : travel.to === "projects" ? [SHOW_ARRIVAL, cabin[1], cabin[2]] : cabin;
         stage.player.place(spot, LIFT_HEADING, true);
-        playerLink.cameraSnapPitch = cavernTo ? ARRIVAL.pitch : ARRIVAL_PITCH;
+        playerLink.cameraSnapPitch = cavernTo ? ARRIVAL.pitch : atelierTo ? ATELIER_ARRIVAL.pitch : ARRIVAL_PITCH;
+        // Out of either cabin the camera is turned to the macaw: its wings across the picture.
+        if (atelierTo) playerLink.cameraSnapTurn = turnTowards({ x: MACAW.x, z: MACAW.z, radius: 0, top: 0 }, { x: spot[0], z: spot[2] }, LIFT_HEADING);
+        // Out of either cabin the work on the stage is ahead: the way forward goes to it.
+        if (travel.to === "projects") playerLink.cameraSnapTurn = turnTowards({ x: STAGE_STAND.x, z: floorById("projects").show!.stand.z, radius: 0, top: 0 }, { x: spot[0], z: spot[2] }, LIFT_HEADING);
         // The Lab's intelligence is not straight out of either cabin: the camera is put a little
         // round the visitor, so that the doorway frames it whole — both arms, not one and a half.
         if (travel.to !== "ground" && floorById(travel.to).cavern) {
@@ -216,6 +315,7 @@ export function WorldDirector({ stage, places }: Props) {
       } catch (error) {
         if (signal.aborted) return;
         console.error("[hq] the lift could not reach the floor:", error);
+        useLobby.getState().miss(travel.to);
         // A ride that fails ends where it began — if that is still on stage. A failure that comes
         // after the old floor has been let go (the new one would not go to the GPU) has nowhere
         // to go back to: it ends in the lobby, which is always there.
@@ -268,7 +368,7 @@ export function WorldDirector({ stage, places }: Props) {
     return talk.current.view;
   };
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const playing = useExperience.getState().phase === "playing";
     const world = useWorld.getState();
     const interaction = useInteraction.getState();
@@ -279,6 +379,8 @@ export function WorldDirector({ stage, places }: Props) {
     // behind a short dip, stood facing it and it opened. The request stays until the middle of
     // the dip: a dip cut short (by another curtain) is tried again.
     const visit = interaction.visit;
+    // A visit given up (or done) takes the artist's line's camera with it.
+    if (!visit && !visitDip.current?.isActive()) guiding.current = null;
     if (visit && onStage && !world.travel && !riding.current && !visitDip.current?.isActive()) {
       if (world.place !== visit.place) {
         interaction.close();
@@ -287,27 +389,57 @@ export function WorldDirector({ stage, places }: Props) {
         const things = interactablesAt(visit.place);
         // An experiment of the Lab is shown at its gallery: it is chosen there, and the gallery opened.
         const experiment = visit.place === "lab" && worksOf("lab").some((work) => work.slug === visit.match);
-        const item = things.find((thing) => thing.id === visit.match || (thing.kind === "exhibit" && thing.slug === visit.match)) ?? (experiment ? things.find((thing) => thing.kind === "showcase") : undefined);
+        const item =
+          things.find((thing) => thing.id === visit.match || ((thing.kind === "exhibit" || thing.kind === "draft") && thing.slug === visit.match)) ??
+          (experiment ? things.find((thing) => thing.kind === "showcase") : undefined);
+        // Taken somewhere, the visitor leaves behind whatever the atelier's panels were opened from.
+        atelierLink.trail = [];
+        // The atelier's artist draws the way first (the brief of 20 Dec 2026): the visitor turns to the
+        // bench she sends them to, her pencil line runs there along the floor, and then they are taken.
+        const atelier = stage.floors.atelier;
+        let waiting = false;
+        if (item && atelier && visit.place === "sketches" && visit.escort && (item.kind === "draft" || item.kind === "wave")) {
+          const now = performance.now();
+          if (guiding.current?.match !== visit.match) {
+            interaction.close();
+            const from = { x: playerLink.position.x, z: playerLink.position.z };
+            // They turn to it; the camera rises and looks along the floor (atelier/views.ts, pencilView).
+            stage.player.place([from.x, playerLink.position.y, from.z], Math.atan2(item.position[0] - from.x, item.position[2] - from.z), true);
+            const to = { x: item.position[0], z: item.position[2] };
+            guiding.current = { match: visit.match, until: now + atelier.guide(from, to) * 1000 + 450, from, to };
+          }
+          waiting = now < guiding.current!.until;
+        }
         if (!item) interaction.clearVisit();
-        else {
+        else if (!waiting) {
           const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           interaction.close();
           visitDip.current = curtain.dip(() => {
             const now = useInteraction.getState();
             now.clearVisit();
-            // Stood where the prompt for it comes up, facing it.
-            stage.player.place(item.position, facingOf(item, LIFT_HEADING), true);
+            guiding.current = null;
+            // Stood where the prompt for it comes up, facing it — or, for a work of the Projects floor, before the stage it goes up on.
+            const staged = visit.place === "projects" && item.kind === "exhibit" ? things.find((thing) => thing.kind === "stage" && !thing.slug) : undefined;
+            stage.player.place((staged ?? item).position, facingOf(staged ?? item, LIFT_HEADING), true);
             playerLink.cameraSnap = true;
             // Chosen from somewhere else (the technologies' panel, somebody of the floor, the index). Only the black hole runs the copper, pit to bench: lab/plan.ts, copperRun.
             if (item.kind === "showcase") now.chooseExperiment(visit.match, "core");
-            now.use(item);
+            // The strip opens nothing: whoever is taken to it goes through the film from its start.
+            if (item.kind === "walk") now.setExploring(true);
+            // The core opens as it is at rest, or as it was left for the gallery.
+            else if (item.kind === "neural") useNeural.getState().open();
+            // The way to the Genesis room leads to its door, which is asked to open there.
+            else if (item.kind === "genesisDoor") now.setTarget(null);
+            else now.use(item);
             // Brought there by somebody of the floor, they come along and present it — the gallery
             // from its end, out of the picture of whoever looks at its panel.
             if (visit.escort && item.kind === "showcase") {
               stage.floors.crew?.present(visit.escort, { x: item.position[0], z: item.position[2] }, { x: GALLERY.x, y: GALLERY.bottom + GALLERY.height * 0.45, z: GALLERY.z }, GALLERY_SIDE);
-            } else if (visit.escort && item.looks) {
+            } else if (visit.escort && item.looks && visit.place !== "projects") {
               const [tx, tz] = item.looks;
-              stage.floors.crew?.present(visit.escort, { x: item.position[0], z: item.position[2] }, { x: tx, y: 1.45, z: tz });
+              // A sheet of the atelier's benches hangs higher than a screen's middle: shown where it is.
+              const high = item.kind === "draft" && item.slug ? stage.floors.atelier?.sheetAt(item.slug)?.y : undefined;
+              stage.floors.crew?.present(visit.escort, { x: item.position[0], z: item.position[2] }, { x: tx, y: high ?? 1.45, z: tz });
             }
           }, dipSeconds(reduced, 0.35));
         }
@@ -319,8 +451,20 @@ export function WorldDirector({ stage, places }: Props) {
     // She notices a visitor who is walking about her lobby: not the tour's camera, not a ride.
     // Upstairs, whoever keeps the floor does the same.
     const visitor = onStage && !world.travel ? playerLink.position : null;
-    if (world.place === "ground") stage.greeter.update(delta, visitor);
-    else {
+    if (world.place === "ground") {
+      const lobby = stage.exterior.lobbyEnvironment;
+      stage.miniature?.reflect(lobby);
+      stage.fittings.reflect(lobby);
+      reception.update(delta, stage, {
+        visitor,
+        camera: camera as PerspectiveCamera,
+        panel: interaction.panel,
+        target: interaction.target,
+        calm: calm.matches,
+        short: state.size.height <= LOW_SCREEN,
+      });
+    } else {
+      reception.leave(stage);
       stage.floors.host?.update(delta, visitor);
       // The people of the floor: whoever the visitor has a panel open with talks with them; the
       // others go on with their work. Somebody called over by a colleague comes to the visitor.
@@ -393,15 +537,19 @@ export function WorldDirector({ stage, places }: Props) {
           shownTo.current = null;
         } else {
           // A black hole being made: nobody of the floor stands between its camera and the pit.
-          const joined = interaction.panel?.kind === "hole" ? cameraSeat.view : null;
+          // So while the core is looked into.
+          const joined = interaction.panel?.kind === "hole" || interaction.panel?.kind === "neural" ? cameraSeat.view : null;
           if (joined) {
             const eye = { x: joined.position[0], z: joined.position[2] };
             crew.keepClear((x, z) => inHolePicture(eye, x, z));
-          } else crew.keepClear(null);
+          } else if (world.place === "projects" && interaction.panel) crew.keepClear(interaction.panel.kind === "inspect" ? inBenchPicture : interaction.panel.kind === "duet" ? inDuetPicture : interaction.panel.kind === "exhibit" || interaction.panel.kind === "dossier" ? inStagePicture : null);
+          else crew.keepClear(interaction.panel?.kind === "set" && useCrew.getState().take?.stage === "frame" ? inSetPicture : null);
           shownTo.current = null;
         }
       }
-      stage.floors.stepStaff(delta, visitor, talkingWith, interaction.panel !== null && talkingWith === null, camera.position);
+      // Andre called from across the room turns to where one comes to speak to him, and the camera stands there.
+      const desk = talkingWith === GUIDES.media.id && world.place === "media" ? (floorById("media").guide?.stand ?? null) : null;
+      stage.floors.stepStaff(delta, visitor, talkingWith, interaction.panel !== null && talkingWith === null, camera.position, desk);
     }
     // Their bodies, for the physics: the visitor walks into them, not through them.
     {
@@ -416,6 +564,16 @@ export function WorldDirector({ stage, places }: Props) {
           body.z = brain.where.z;
         }
       });
+      // In the lobby, whoever receives: she stands on the visitors' side of her desk, and is walked round.
+      const her = staffLink.bodies[0]!;
+      if (receptionLink.on && !world.travel) {
+        her.on = true;
+        her.x = receptionLink.x;
+        her.y = HQ.podium.height;
+        her.z = receptionLink.z;
+      }
+      // The lobby's doorway counts for the camera, on the ground and nowhere else.
+      playerLink.passage = world.place === "ground" ? doorwayReach : null;
       // What they are doing, for tests and tools: a few times a second is enough.
       reported.current += delta;
       if (reported.current > 0.2) {
@@ -453,15 +611,19 @@ export function WorldDirector({ stage, places }: Props) {
       const due = !composed.current && !cameraCompose.touched && out && Math.hypot(feet.x - tried.current.x, feet.z - tried.current.z) > 0.3;
       // Come to the command post with the camera still as it was given: the machine is put in
       // the middle, whole, over the visitor — the picture the exercise is asked for from.
-      const reached = cavern === true && interaction.target?.kind === "hole";
+      const reached = cavern === true && interaction.target?.kind === "neural";
       const arrived = reached && !atPost.current && !cameraCompose.touched;
-      atPost.current = reached;
+      // Still there while something is open over it: closed, the camera goes back to where it was, and is not composed anew.
+      if (reached) atPost.current = true;
+      else if (!cavern || Math.hypot(feet.x - CORE_STAND.x, feet.z - CORE_STAND.z) > POST_LEFT) atPost.current = false;
       if (free && (asked || due || arrived)) {
         tried.current = feet;
         const ask = {
           feet,
           yaw: playerLink.cameraYaw,
-          distance: playerLink.cameraWanted,
+          // At the post it may come nearer than it was: the core is to be large in it. So it may at the
+          // lifts, where the wall behind it is what kept the core's crown out of the first picture.
+          distance: arrived ? Math.min(playerLink.cameraWanted, POST_PICTURE.nearest) : due ? Math.min(playerLink.cameraWanted, ARRIVAL.nearest) : playerLink.cameraWanted,
           aspect: (camera as PerspectiveCamera).aspect,
           fov: FOLLOW_FOV,
           pivot: FOLLOW_CAMERA.pivotHeight,
@@ -488,8 +650,121 @@ export function WorldDirector({ stage, places }: Props) {
     }
     // Whether that piece's panel is open, and not just its screen stood at.
     const reading = looking !== null && interaction.panel !== null;
-    // The poster of the cinema's foyer the visitor stands at: it plays its film for them.
-    const poster = onStage && !world.travel && !interaction.panel && interaction.target?.kind === "clip" ? (interaction.target.slug ?? null) : null;
+    // The media floor's strip: gone through with the feet until they step off it, or open something.
+    const studio = world.place === "ground" ? null : floorById(world.place).studio;
+    if (interaction.exploring && (!onStage || world.travel || !studio || interaction.panel || !onStrip(playerLink.position, STRIP.leave))) interaction.setExploring(false);
+    const exploring = useInteraction.getState().exploring;
+    stage.floors.setDims(interaction.panel?.kind === "clip" || interaction.panel?.kind === "cinema");
+    // Who speaks there, and when; and what the conversation asks of the room.
+    let scene: SceneAsk = NO_SCENE;
+    if (world.place === "media") {
+      const staff = stage.floors.crew;
+      const lara = staff?.specialist ?? null;
+      const about = onStage && !world.travel ? { x: playerLink.position.x, z: playerLink.position.z } : null;
+      const level = floorById("media").y;
+      const cue = useCrew.getState().cue;
+      const speaker = cue ? staff?.brainOf(cue.who) : lara;
+      if (speaker) {
+        // Over their head, where it is on the visitor's screen.
+        HEAD.set(speaker.where.x, level + speaker.eyes + 0.42, speaker.where.z).project(camera);
+        speakerLink.on = HEAD.z < 1 && Math.abs(HEAD.x) < 0.96 && Math.abs(HEAD.y) < 0.9;
+        speakerLink.x = (HEAD.x * 0.5 + 0.5) * gl.domElement.clientWidth;
+        speakerLink.y = (0.5 - HEAD.y * 0.5) * gl.domElement.clientHeight;
+      } else speakerLink.on = false;
+      const upright = (camera as PerspectiveCamera).aspect < 1;
+      conduct.tick(
+        delta,
+        {
+          at: about,
+          speed: playerLink.speed,
+          panel: interaction.panel?.kind ?? null,
+          film: interaction.film,
+          paused: interaction.paused,
+          exploring: useInteraction.getState().exploring,
+          onStrip: about !== null && onStrip(about),
+          // A phone held upright sees a slice of the room: there, near and not hidden is enough.
+          inSight: about !== null && lara !== null && (speakerLink.on || upright) && outOfTheLift(camera.position, lara.where) && Math.hypot(lara.where.x - about.x, lara.where.z - about.z) < 15 && sees(about, lara.where),
+        },
+        staff,
+      );
+      const now = useCrew.getState();
+      // Taken up on it, the visitor is turned to the lit door: it is seen, and the key to go forward goes there. Once; the camera stays theirs.
+      if (now.guiding && !led.current && about && now.cue?.id === "way") {
+        turnedFrom.current = { yaw: playerLink.cameraYaw, pitch: playerLink.cameraPitch };
+        cameraCompose.touched = false;
+        cameraCompose.request = { yaw: Math.atan2(about.x - SET_DOOR.x, about.z - (SET_DOOR.z0 + SET_DOOR.z1) / 2), pitch: playerLink.cameraPitch, distance: playerLink.cameraWanted, lift: 0, whole: true };
+      }
+      led.current = now.guiding;
+      if (turnedFrom.current && !now.guiding) {
+        // Opened from here, with the camera as it was put: behind the scene's own view it goes back to how they had it.
+        if (now.take && !cameraCompose.touched && playerLink.speed < 0.1) cameraCompose.request = { ...turnedFrom.current, distance: playerLink.cameraWanted, lift: 0, whole: true };
+        turnedFrom.current = null;
+      } else if (turnedFrom.current && playerLink.speed > 0.5) turnedFrom.current = null;
+      // The set photographed, once the visitor's character sits there whole: the same instant, both ways.
+      const { take } = now;
+      if (take && interaction.panel?.kind === "set") {
+        if (stage.player.seated) onSet.current.crown ??= stage.player.crown() - level;
+        const crown = onSet.current.crown;
+        if (take.stills === "none" && !stage.floors.photographs) now.stillsTaken(false);
+        else if (take.stills === "asked" && crown !== null) now.stillsTaken(stage.floors.takeScene(gl, sceneOf, crown));
+        else if (take.stage === "frame" && take.shot && crown !== null && onSet.current.framed !== take.shot) {
+          onSet.current.framed = take.shot;
+          stage.floors.previewScene(gl, sceneOf, take.shot, crown);
+        }
+      } else onSet.current = { crown: null, framed: null };
+      const after = useCrew.getState();
+      const { making } = after;
+      scene = {
+        pick: after.pick,
+        door: after.guiding || after.cue?.id === "way",
+        rolling: after.take !== null,
+        shown: after.take?.stills === "ready" && (after.take.stage === "result" || after.take.stage === "compare") ? after.take.shown : null,
+        steps: making ? (making.what === "edition" ? stepsShown(making.slug) : null) : null,
+      };
+    }
+    // The exhibition of the Projects floor: who speaks there and when, and what the visitor does on its stage and its bench.
+    if (world.place === "projects") {
+      const staff = stage.floors.crew;
+      const about = onStage && !world.travel ? { x: playerLink.position.x, z: playerLink.position.z } : null;
+      const show = useShow.getState();
+      const speaker = staff?.brainOf(show.cue?.who ?? "sofia") ?? null;
+      if (speaker) {
+        HEAD.set(speaker.where.x, floorById("projects").y + speaker.eyes + 0.42, speaker.where.z).project(camera);
+        speakerLink.on = HEAD.z < 1 && Math.abs(HEAD.x) < 0.96 && Math.abs(HEAD.y) < 0.9;
+        speakerLink.x = (HEAD.x * 0.5 + 0.5) * gl.domElement.clientWidth;
+        speakerLink.y = (0.5 - HEAD.y * 0.5) * gl.domElement.clientHeight;
+      } else speakerLink.on = false;
+      const kind = interaction.panel?.place === "projects" ? interaction.panel.kind : null;
+      const sofia = staff?.director.where ?? null;
+      const upright = (camera as PerspectiveCamera).aspect < 1;
+      const paired = onStage && kind === "duet";
+      if (paired && stage.floors.duetLost.length !== show.duet.lost.length) show.reportDuet(stage.floors.duetLost);
+      const ready = paired ? stage.floors.duetReady(show.duet.device) : show.applied !== "";
+      showing_.tick(delta, { at: about, speed: playerLink.speed, panel: interaction.panel?.kind ?? null, ready, inSight: about !== null && sofia !== null && (speakerLink.on || upright) && outOfTheLift(camera.position, sofia) }, staff);
+      stage.floors.develop(gl);
+      stage.floors.exhibit(delta, {
+        slug: show.slug,
+        step: show.step,
+        progress: show.progress,
+        sim: show.sim,
+        plan: show.plan,
+        part: show.part,
+        open: onStage && (kind === "exhibit" || kind === "dossier"),
+        atBench: onStage && kind === "inspect",
+        bench: show.bench,
+        device: show.device,
+        spread: show.spread,
+        paints: show.paints,
+        duet: { open: paired, at: show.duet.at, device: show.duet.device, upright },
+        lead: about !== null && !interaction.panel ? (show.lead?.to ?? show.hint) : null,
+      });
+      // What is really up, told back: a choice is done when its picture is there, and undone if it never comes.
+      const up = stage.floors.exhibited;
+      if (up && up.slug === show.slug) {
+        const lost = up.lost.has(`step:${show.step}`) ? `step:${show.step}` : null;
+        if (up.showing !== show.applied || lost) show.report(up.showing, lost);
+      }
+    }
     // Somebody looking into the office's aquarium: the fish come to see them.
     const tank = world.place === "ground" ? null : floorById(world.place).aquarium;
     const lookingIn = onStage && !world.travel && tank !== null && interaction.panel?.kind === "aquarium";
@@ -508,14 +783,53 @@ export function WorldDirector({ stage, places }: Props) {
       const inRoom = feet.z < GENESIS.z1 - GENESIS.face && inGenesis(feet.x, feet.z) && (feet.x > GENESIS.entry.x1 || feet.z < GENESIS.buttress.z0 + 0.3);
       const east = Math.abs(Math.atan2(Math.sin(yaw + Math.PI / 2), Math.cos(yaw + Math.PI / 2))) < 0.9;
       const doorTouch = (camera as PerspectiveCamera).aspect < 1 ? GENESIS_CAMERA.doorUpright : GENESIS_CAMERA.door;
-      playerLink.cameraLocal = free && atDoor && Math.abs(yaw) < 0.8 ? doorTouch : free && inRoom && east ? GENESIS_CAMERA.room : null;
+      // Coming up to the exhibition's stage, the character goes to the picture's left and the work has its middle.
+      const coming = world.place === "projects" && onStage && !world.travel && !interaction.panel && (camera as PerspectiveCamera).aspect >= 1 && approaching(feet.x, feet.z, yaw);
+      // In the lobby, looking at whoever receives: a step to one side, so that the visitor's own head is not over hers.
+      const hall = world.place === "ground" && onStage && !world.travel && !interaction.panel && world.zone === "reception" ? reception.beside((camera as PerspectiveCamera).aspect < 1) : null;
+      playerLink.cameraLocal = hall ? hall : coming ? APPROACH : free && atDoor && Math.abs(yaw) < 0.8 ? doorTouch : free && inRoom && east ? GENESIS_CAMERA.room : null;
     }
     const making = onStage && !world.travel && interaction.panel?.kind === "hole" && inCavern;
+    // The Neural Core over the same pit: what it is asked to be, how the hand has it turned, and what of it is asked about.
+    const thinking = onStage && !world.travel && interaction.panel?.kind === "neural" && inCavern;
+    if (inCavern) {
+      const core = useNeural.getState();
+      // Nobody at it, on their way back to it, or in the gallery it sent them to: it is at rest, a brain as it stands.
+      const sent = core.away !== null && interaction.panel?.kind === "showcase";
+      const left = core.shape !== REST_SHAPE || core.behind || core.picked !== null || core.layer !== null || core.away !== null || handled();
+      if (left && !thinking && !making && !visit && !sent) core.leave();
+      if (madeOf.current.name !== core.technology) madeOf.current = { name: core.technology, made: core.technology ? { technology: TECHNOLOGIES.indexOf(core.technology), projects: madeWith(PIECES, core.technology) } : null };
+      const far = onStage && !world.travel ? Math.hypot(playerLink.position.x - CORE_STAND.x, playerLink.position.z - CORE_STAND.z) : Infinity;
+      const here = interaction.target?.kind === "neural";
+      stage.floors.think({
+        shape: core.shape,
+        falling: false,
+        hole: 0,
+        open: thinking || (making && core.behind),
+        yaw: neuralLink.yaw,
+        pitch: neuralLink.pitch,
+        picked: core.picked ? PIECES.findIndex((piece) => piece.id === core.picked) : -1,
+        made: madeOf.current.made,
+        storey: core.storey ? levelNumber(core.storey) : null,
+        near: thinking || making ? 1 : Math.max(0, Math.min(1, 1 - (far - 0.8) / CORE_NEAR)),
+        atPost: here || thinking,
+      });
+      neuralLink.report = stage.floors.neural;
+      // Come to the post, once a visit and never over what somebody else is saying: Leon says what can be done with it.
+      sinceSaid.current += delta;
+      standing.current = here && !interaction.panel ? standing.current + delta : 0;
+      if (!saidCore.current && standing.current > CORE_SAID.standing && sinceSaid.current > CORE_SAID.after) {
+        saidCore.current = true;
+        world.hail("core");
+      }
+    }
     {
       const { radius, runs } = interaction.hole;
       stage.floors.make({ active: making, radius, runs });
       // While the line is written the character stands beside the post, a step from where it was.
-      stage.player.stand(making ? POST_STAND : null);
+      // So does it before the exhibition's stage while a work is open: at the picture's left.
+      const staged = onStage && !world.travel && world.place === "projects" && (interaction.panel?.kind === "exhibit" || interaction.panel?.kind === "dossier");
+      stage.player.stand(making ? POST_STAND : staged ? STAGE_STAND : null);
       const report = stage.floors.hole;
       holeLink.presence = report.presence;
       holeLink.drawn = report.drawn;
@@ -529,7 +843,9 @@ export function WorldDirector({ stage, places }: Props) {
         if (python.status === "idle" && Math.hypot(playerLink.position.x - CORE_STAND.x, playerLink.position.z - CORE_STAND.z) < PYTHON_NEAR) python.warm();
       } else if (python.status !== "idle" && !inCavern) python.release();
     }
-    interaction.setHosted(stage.floors.tick(delta, visitor, conversing, looking, reading, interaction.frame, interaction.tech, poster, lookingIn));
+    // Whoever watches a film, or compares cuts, is in the desk's second chair: it is turned as they are.
+    const seated = onStage && !world.travel && (interaction.panel?.kind === "clip" || interaction.panel?.kind === "cinema" || interaction.panel?.kind === "compare");
+    interaction.setHosted(stage.floors.tick(delta, visitor, conversing, looking, reading, interaction.frame, interaction.tech, lookingIn, studio ? { slug: interaction.walk, exploring, seat: seated ? (floorById("media").cinema?.heading ?? null) : null, scene } : null));
     // The Genesis door: the latch as its reader grants access, the leaves as they part or meet — as
     // near as the visitor is to it, and not at all with the sound off (the engine keeps to that).
     {
@@ -545,9 +861,9 @@ export function WorldDirector({ stage, places }: Props) {
     interaction.setStation(stage.floors.station);
     interaction.setScreen(stage.floors.screening.frame);
     const showing = stage.floors.cinema;
-    interaction.setCinema(showing.lights, showing.poster);
-    // The cinema of the media floor: while somebody watches, their character sits in its seat in
-    // the rows and the camera sits behind it, the screen and the boards before them.
+    interaction.setCinema(showing.lights);
+    // The big screen of the media floor: while somebody watches, their character sits in the desk's
+    // second chair and the camera sits behind it, the whole screen before them.
     const cinema = world.place === "ground" ? null : floorById(world.place).cinema;
     const watching = onStage && !world.travel && (interaction.panel?.kind === "clip" || interaction.panel?.kind === "cinema");
     if (watching && cinema) {
@@ -556,6 +872,26 @@ export function WorldDirector({ stage, places }: Props) {
       const { position, target, fov } = (camera as PerspectiveCamera).aspect < 1 ? cinema.upright : cinema.camera;
       cameraSeat.view = { position: [position[0], level + position[1], position[2]], target: [target[0], level + target[1], target[2]], fov };
       stage.player.sit({ position: [cinema.seat.x, level, cinema.seat.z], heading: cinema.heading, fit: cinema.fit });
+      stage.player.stepAside(false);
+    } else if (seated && cinema) {
+      // At the editing desk: the same chair, and the camera between the two, the monitor before the big screen.
+      const level = playerLink.position.y;
+      cameraSeat.view = deskView((camera as PerspectiveCamera).aspect);
+      stage.player.sit({ position: [cinema.seat.x, level, cinema.seat.z], heading: cinema.heading, fit: cinema.fit });
+      stage.player.stepAside(false);
+    } else if (onStage && !world.travel && studio && interaction.panel?.kind === "set") {
+      // Before the set's camera: the visitor's character on the stool, seen through the lens.
+      const level = playerLink.position.y;
+      const { take } = useCrew.getState();
+      const aspect = (camera as PerspectiveCamera).aspect;
+      const crown = onSet.current.crown ?? CROWN;
+      const lara = stage.floors.crew?.specialist.where;
+      // Framed through the lens; handed over with whoever directs it in the picture; then the big screen, Andre before it.
+      // Without pictures the two framings are compared through the lens itself.
+      if (!take || take.stage === "frame" || take.stills === "unavailable") cameraSeat.view = setView(take?.stage === "compare" ? take.shown : (take?.shot ?? "middle"), aspect, crown);
+      else if (take.stage === "handoff" && take.speaking === "lara" && lara) cameraSeat.view = handoffView(lara, aspect);
+      else cameraSeat.view = resultView(aspect);
+      stage.player.sit({ position: [SET_SEAT.position[0], level, SET_SEAT.position[2]], heading: SET_SEAT.heading, fit: SET_SEAT.fit });
       stage.player.stepAside(false);
     } else if (conversing && lounge) {
       const level = playerLink.position.y;
@@ -567,16 +903,21 @@ export function WorldDirector({ stage, places }: Props) {
       // A piece of the sketch room, open: the camera steps up to its screen, and the visitor's
       // character steps out of the picture — it is the visitor who looks.
       const study = reading && world.place === "sketches" && interaction.panel ? studyView(world.place, interaction.panel.index) : null;
-      // A project of the Projects floor, open: the camera steps up to its station (the featured
-      // one with its plate), and the character steps out of the picture, as in the sketch room.
-      const project = reading && world.place === "projects" && interaction.panel ? projectView(world.place, interaction.panel.index) : null;
+      // A work of the Projects floor, open: the camera stands before the stage, the character at its
+      // left; brought to Caio's bench, before the bench, and the character steps out of the picture.
+      const shown = onStage && !world.travel && world.place === "projects" ? (interaction.panel?.kind ?? null) : null;
+      const lensAspect = (camera as PerspectiveCamera).aspect;
+      const project = shown === "exhibit" || shown === "dossier" ? stageView(lensAspect) : shown === "inspect" ? showBenchView(lensAspect) : shown === "duet" ? duetView(lensAspect) : null;
       // The Lab's core asked about — from its panel, or a technology of a piece's sheet — is
       // shown whole: the camera steps back to it, and the character steps out of the picture.
       const asking = interaction.panel?.kind === "tech" || ((interaction.panel?.kind === "exhibit" || interaction.panel?.kind === "showcase") && interaction.tech !== null);
       const core = onStage && !world.travel && asking && world.place !== "ground" ? coreView(world.place) : null;
       // Somebody of the floor spoken to: the camera steps in front of them, their panel on the right —
       // by the lifts, the director's own view; elsewhere, one worked out from where they stand.
-      const guide = onStage && !world.travel && world.place !== "ground" ? conversationView(world.place) : null;
+      // On the media floor, Andre putting a film forward: the room behind him, the film on its screen and lit on the wall.
+      const forward = onStage && !world.travel && interaction.panel?.kind === "guide" && interaction.panel.place === "media" && useCrew.getState().pick !== null;
+      const board = onStage && !world.travel && interaction.panel?.kind === "skill" && useCrew.getState().making !== null ? boardView() : null;
+      const guide = forward ? offerView((camera as PerspectiveCamera).aspect) : onStage && !world.travel && world.place !== "ground" ? conversationView(world.place) : null;
       // The aquarium looked into: the camera goes down to the water, square to the glass, and the
       // character steps out of the picture — the visitor is the one at the glass.
       const floor = world.place === "ground" ? null : floorById(world.place);
@@ -591,6 +932,23 @@ export function WorldDirector({ stage, places }: Props) {
       // Project Genesis's sheet open: the camera stands back in its room, the chamber whole on the
       // left of the picture, the sheet on the right; the character steps out of the picture.
       const concept = onStage && !world.travel && interaction.panel?.kind === "genesis" && floor?.cavern ? genesisView((camera as PerspectiveCamera).aspect, floor.y) : null;
+      // The atelier: the thing looked into has its own view (atelier/views.ts) — the macaw, the coffee
+      // farm's book (the pointer turns it a little), the wave, the paper city; a sketch's notebook (and
+      // its sheet of record) is opened on its bench, the camera before the sheet on the wall.
+      const opened = interaction.panel?.kind;
+      const thing: AtelierThing | null = opened === "macaw" || opened === "book" || opened === "wave" || opened === "city" ? opened : null;
+      const sketch = (opened === "draft" || opened === "exhibit") && interaction.panel?.place === "sketches" ? (interaction.panel.slug ?? null) : null;
+      const pinned = floor?.atelier && sketch ? (stage.floors.atelier?.sheetAt(sketch) ?? null) : null;
+      const atelierSeat =
+        onStage && !world.travel && floor?.atelier
+          ? thing
+            ? atelierView(thing, (camera as PerspectiveCamera).aspect, floor.y, atelierLink.pointer)
+            : pinned
+              ? benchView(pinned, (camera as PerspectiveCamera).aspect, floor.y)
+              : guiding.current
+                ? pencilView(guiding.current.from, guiding.current.to, (camera as PerspectiveCamera).aspect, floor.y)
+                : null
+          : null;
       {
         const lens = camera as PerspectiveCamera;
         const there =
@@ -605,11 +963,44 @@ export function WorldDirector({ stage, places }: Props) {
       // A black hole being made: the camera goes back over the hall on the lifts' side, behind the
       // command post and the visitor at it, the ring between the two arms in front of it, and stays
       // there from one run to the next. The character stays in the picture: nobody is taken out of it.
-      const joining = making && floor ? holeView((camera as PerspectiveCamera).aspect, floor.y, holeCover.foot) : null;
-      const view = reviewSeat.view ?? study ?? project ?? core ?? aquarium ?? showcase ?? concept ?? joining ?? guide;
+      const joining = making && floor ? { ...holeView((camera as PerspectiveCamera).aspect, floor.y, holeCover.foot), ...(useNeural.getState().behind ? { seconds: 0.8 } : {}) } : null;
+      // The core looked into: the camera comes over the post, square to the machine, and the character steps out of its way.
+      const core04 = thinking && floor ? neuralView((camera as PerspectiveCamera).aspect, floor.y, neuralCover, neuralLink.zoom) : null;
+      // In the lobby: whoever receives, talking with the visitor, or the miniature looked into.
+      const lobby = onStage && !world.travel && world.place === "ground" ? reception.view : null;
+      const view = reviewSeat.view ?? lobby ?? study ?? project ?? core ?? aquarium ?? showcase ?? concept ?? atelierSeat ?? core04 ?? joining ?? board ?? guide;
       cameraSeat.view = view;
       stage.player.sit(null);
-      stage.player.stepAside(view !== null && view !== joining && view !== reviewSeat.view);
+      stage.player.stepAside(view !== null && view !== joining && view !== reviewSeat.view && !(view === project && shown !== "inspect" && shown !== "duet"));
+    }
+
+    // The atelier is told what the visitor has open and with what camera, before its frame, and which
+    // sheet to light: the one whose notebook is open, or the one within reach.
+    {
+      const atelier = onStage && !world.travel ? stage.floors.atelier : null;
+      const panel = interaction.panel;
+      const kind = panel?.kind ?? null;
+      const lit = (kind === "draft" || kind === "exhibit") && panel?.place === "sketches" ? (panel.slug ?? null) : interaction.target?.kind === "draft" ? (interaction.target.slug ?? null) : null;
+      atelier?.interact({ panel: kind, camera: camera as PerspectiveCamera, width: gl.domElement.clientWidth, height: gl.domElement.clientHeight, lit });
+      // The first arrival of the visit: the pencil drawing the floor's line is heard (with the sound on).
+      if (atelier?.takePresentationStart()) audio.pencil(2.4);
+    }
+    // A bench's page turned: the scene shows its next page of sheets, and nothing stays open.
+    if (interaction.panel?.kind === "leaf" && interaction.panel.slug) {
+      const bench = interaction.panel.slug as BenchId;
+      const pages = Math.max(1, collection(worksOf("sketches")).pages[bench] ?? 1);
+      atelierLink.pages = { ...atelierLink.pages, [bench]: ((atelierLink.pages[bench] ?? 0) + 1) % pages };
+      interaction.close();
+    }
+    // A panel of the atelier closed goes back to what it was opened from (the notebook of every sketch,
+    // a sketch's notebook...), unless the visitor is being taken somewhere or rides the lift.
+    {
+      if (world.travel || interaction.visit) {
+        if (atelierLink.trail.length > 0) atelierLink.trail = [];
+      } else if (!interaction.panel && hadPanel.current && atelierLink.trail.length > 0) {
+        interaction.use(atelierLink.trail.pop()!);
+      }
+      hadPanel.current = useInteraction.getState().panel !== null;
     }
 
     // The tokens of the floor on stage: they turn whether or not anybody is pointing.
@@ -624,11 +1015,34 @@ export function WorldDirector({ stage, places }: Props) {
     }
     const { x, z } = playerLink.position;
     const level = world.place === "ground" ? 0 : floorById(world.place).y;
-    const reached = withinReach(world.place, x, z, interaction.target, people.update(world.place === "ground" ? null : stage.floors.crew, level));
+    const onGround = world.place === "ground";
+    const reached = withinReach(
+      world.place,
+      x,
+      z,
+      interaction.target,
+      onGround ? reception.people(interaction.target) : people.update(stage.floors.crew, level),
+      onGround ? (item) => reception.offers(item) : undefined,
+    );
     // The Genesis door's prompt: only while it is shut (or shutting) and the visitor looks at it — from
     // the hall, within reach; a visitor walking by on their way to something else is offered nothing.
     const looksAtDoor = Math.abs(Math.atan2(Math.sin(playerLink.cameraYaw), Math.cos(playerLink.cameraYaw))) < 0.85;
-    const target = reached?.kind === "genesisDoor" && !((genesisLink.state === "closed" || genesisLink.state === "closing") && looksAtDoor) ? null : reached;
+    // Whom the visitor is by on the media floor, and what they were at: said over the way to talk to them.
+    if (world.place === "media") {
+      const by = reached?.kind === "guide" ? staffOf(reached) : null;
+      const brain = by ? stage.floors.crew?.brainOf(by) : null;
+      const spot = brain?.spot?.id;
+      useCrew
+        .getState()
+        .setNear(
+          brain && (by === "lara" || by === "andre") ? by : null,
+          brain?.state === "walking" ? "walking" : brain?.engaged ? "with" : spot === "door" || spot === "set" || spot === "light" || spot === "desk" ? spot : "with",
+        );
+    }
+    // So the core's: only to whoever looks towards it from the post.
+    const looksAtCore = reached?.kind === "neural" && Math.cos(playerLink.cameraYaw - Math.atan2(x - CORE.x, z - CORE.z)) > 0.35;
+    const refused = (reached?.kind === "genesisDoor" && !((genesisLink.state === "closed" || genesisLink.state === "closing") && looksAtDoor)) || (reached?.kind === "neural" && !looksAtCore);
+    const target = refused ? null : reached;
     interaction.setTarget(target);
     // What leads to one of Rick's networks can also be pointed at, from where one stands. The
     // token that is pointed at answers; otherwise the one within reach does.
@@ -647,6 +1061,25 @@ export function WorldDirector({ stage, places }: Props) {
       // The Genesis door opens no panel: it is asked to open, once — the key is taken here and the
       // next press waits for the key to be let go (InputState), so it never also opens the chamber's sheet.
       if (used.kind === "genesisDoor") stage.floors.askGenesisDoor();
+      // The core opens as it is at rest.
+      else if (used.kind === "neural") useNeural.getState().open();
+      // Whoever receives is spoken to: what she says first is worked out as it opens.
+      else if (used.kind === "reception") callReception();
+      // At the lifts with a floor decided on in the lobby, it has been chosen once: the panel calls one, and in a cabin it is the ride.
+      else if (used.kind === "call" && useLobby.getState().destination && !useLobby.getState().call) {
+        stage.fittings.press();
+        useLobby.getState().callLift(cabinFor({ x, z }));
+      } else if (used.kind === "lift" && onGround && useLobby.getState().destination) world.requestTravel(useLobby.getState().destination!, used.index);
+      // The strip opens no panel either: it is gone through with the feet; and, while it is, watched from there.
+      else if (used.kind === "walk") {
+        if (interaction.exploring) interaction.watchWalk();
+        else interaction.setExploring(true);
+      }
+      // The stage opens the work that stands on it; a work's own screen on the wall puts that work there.
+      else if (used.kind === "stage") useShow.getState().open(used.slug ?? useShow.getState().slug);
+      else if (used.kind === "exhibit" && used.place === "projects" && used.slug) useShow.getState().open(used.slug);
+      // The bench walked to for Kavita's two pages opens them, and not the stage's own work.
+      else if (used.kind === "inspect" && useShow.getState().awaits === "duet") useShow.getState().toDuet();
       else interaction.use(used);
     }
   }, DIRECTOR_PRIORITY);

@@ -1,11 +1,13 @@
 import { AnimationMixer, LoopOnce, LoopRepeat, type AnimationAction, type AnimationClip, type Object3D } from "three";
-import type { CharacterAsset, GestureClip, LocomotionClip } from "./contract";
-import { LOCOMOTION_CLIPS, OPTIONAL_CLIPS } from "./contract";
+import type { CharacterAsset, GestureClip, LocomotionClip, MadeGesture } from "./contract";
+import { LOCOMOTION_CLIPS, MADE_GESTURES, OPTIONAL_CLIPS } from "./contract";
 import { cycleRate } from "./locomotion";
 
 const BLEND_SECONDS = 0.28;
 /** A gesture comes in and goes out over this long (seconds). */
 const GESTURE_BLEND = 0.22;
+/** One made from the skeleton is held still in its middle: it comes and goes more slowly than a clip that moves. */
+const MADE_BLEND = 0.5;
 /**
  * A gesture is played on top of whatever cycle is running, at many times its weight: the mixer
  * averages by weight, so the bones the gesture moves follow it almost wholly, and the ones it
@@ -47,7 +49,7 @@ export class CharacterAnimator {
   private readonly gestures: Partial<Record<GestureClip, AnimationAction>> = {};
   private current: LocomotionClip = "idle";
   /** The gesture under way: how long it has run, and when it is to be over (its clip's end, or sooner). */
-  private playing: { action: AnimationAction; elapsed: number; end: number } | null = null;
+  private playing: { action: AnimationAction; elapsed: number; end: number; blend: number } | null = null;
   /** The seated cycle, once the figure has been taught one, and how far down it is (0..1). */
   private seated: AnimationAction | null = null;
   private seat = 0;
@@ -83,6 +85,15 @@ export class CharacterAnimator {
     }
   }
 
+  /** Gives the figure a gesture its file does not carry (see hand.ts). */
+  teachGesture(name: MadeGesture, clip: AnimationClip): void {
+    if (this.gestures[name]) return;
+    const gesture = this.mixer.clipAction(clip);
+    gesture.setLoop(LoopOnce, 1);
+    gesture.clampWhenFinished = true;
+    this.gestures[name] = gesture;
+  }
+
   /** Gives the figure a seated cycle (see seat.ts): from then on it can be asked to sit. */
   teachSeat(clip: AnimationClip): void {
     if (this.seated) return;
@@ -107,7 +118,7 @@ export class CharacterAnimator {
   /** The gesture being made right now, or null. */
   get gesture(): GestureClip | null {
     if (!this.playing) return null;
-    return OPTIONAL_CLIPS.find((name) => this.gestures[name] === this.playing?.action) ?? null;
+    return [...OPTIONAL_CLIPS, ...MADE_GESTURES].find((name) => this.gestures[name] === this.playing?.action) ?? null;
   }
 
   /**
@@ -124,7 +135,7 @@ export class CharacterAnimator {
     action.enabled = true;
     action.setEffectiveWeight(0);
     action.play();
-    this.playing = { action, elapsed: 0, end: action.getClip().duration };
+    this.playing = { action, elapsed: 0, end: action.getClip().duration, blend: (MADE_GESTURES as readonly string[]).includes(name) ? MADE_BLEND : GESTURE_BLEND };
     return true;
   }
 
@@ -134,7 +145,7 @@ export class CharacterAnimator {
     if (!playing) return;
     if (!immediate) {
       // It goes on moving while it fades: only its end comes sooner.
-      playing.end = Math.min(playing.end, playing.elapsed + GESTURE_BLEND);
+      playing.end = Math.min(playing.end, playing.elapsed + playing.blend);
       return;
     }
     playing.action.stop();
@@ -198,7 +209,7 @@ export class CharacterAnimator {
         playing.action.stop();
         this.playing = null;
       } else {
-        playing.action.setEffectiveWeight(GESTURE_WEIGHT * gestureEnvelope(playing.elapsed, playing.end));
+        playing.action.setEffectiveWeight(GESTURE_WEIGHT * gestureEnvelope(playing.elapsed, playing.end, playing.blend));
       }
     }
     this.seated?.setEffectiveWeight(seatedWeight(this.seat));

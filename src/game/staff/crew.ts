@@ -1,6 +1,7 @@
 import { crewOf, type GuideFloor, type StaffId, type StaffMember } from "@/data/characters";
 import { floorColliders } from "@/game/physics/colliders";
 import { ARMS, armBase, PIT } from "@/game/world/floors/lab/plan";
+import { studioBoxes } from "@/game/world/floors/studio/plan";
 import { floorById } from "@/game/world/places";
 import { StaffBrain, type ClearOf, type Gaze } from "./brain";
 import { FloorNavigation, type PlanBox, type PlanDisc, type PlanPoint } from "./navigation";
@@ -63,6 +64,12 @@ export function obstaclesOf(floor: GuideFloor): readonly PlanBox[] {
  * way: Rick saw Iara walk over it in the air. Their map has it now, as the circle it is.
  */
 export function holesOf(floor: GuideFloor): readonly PlanDisc[] {
+  // The set of the media floor's studio: its tripod, its stands and its stool stop only bodies.
+  if (floorById(floor).studio) {
+    return studioBoxes()
+      .filter((item) => item.kind === "bounds")
+      .map((item) => ({ x: (item.x0 + item.x1) / 2, z: (item.z0 + item.z1) / 2, radius: (item.x1 - item.x0) / 2 }));
+  }
   if (!floorById(floor).cavern) return [];
   // The two arms' bases stand on the floor outside the railing (20 Dec 2026): round things a body
   // walks round, like the pit — behind them, never over their flanges.
@@ -87,7 +94,7 @@ export function navigationOf(floor: GuideFloor): FloorNavigation {
   if (!found) {
     const routine = routineOf(floor);
     const obstacles = obstaclesOf(floor);
-    const points: PlanPoint[] = [...routine.waypoints];
+    const points: PlanPoint[] = [...routine.waypoints, ...(routine.refuges ?? [])];
     for (const spot of routine.spots) {
       points.push(approachOf(spot));
       if (spot.meet) points.push(spot.meet);
@@ -140,6 +147,7 @@ export class Crew {
         navigation,
         shares,
         canSit: setup.canSit(id),
+        refuges: routine.refuges,
         seed: seed + index * 7919,
         greeted: GREETED.has(id),
         taken: (spot, by) => this.taken(spot, by),
@@ -164,10 +172,19 @@ export class Crew {
    * (StaffSenses.clear): set by whoever puts the camera there, null again when it is over.
    */
   private clear: ClearOf | null = null;
+  /** Nobody sets out to a colleague for now: the visitor is in the middle of something they are part of, or on the way between them. */
+  private hushed = false;
 
   /** Sets, or with null lifts, the part of the floor that is kept clear of people (see `clear`). */
   keepClear(clear: ClearOf | null): void {
     this.clear = clear;
+  }
+
+  /** Keeps colleagues from getting together, or, with false, lets them again; one on the way to the other goes back. */
+  hush(hushed: boolean): void {
+    if (this.hushed === hushed) return;
+    this.hushed = hushed;
+    if (hushed) this.endMeeting();
   }
 
   listen(onGreet: (id: StaffId) => void): void {
@@ -195,14 +212,16 @@ export class Crew {
 
   /**
    * One frame. `visitor` is where the visitor's feet are, or null; `talkingWith`, who the visitor
-   * has a panel open with; `busy`, whether the visitor has something else open.
+   * has a panel open with; `busy`, whether the visitor has something else open; `from`, where whoever is
+   * talked with is to take the visitor to be, when they were called from across the room.
    */
-  update(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean): void {
+  update(delta: number, visitor: { x: number; y: number; z: number } | null, talkingWith: StaffId | null, busy: boolean, from: PlanPoint | null = null): void {
     this.clock += delta;
     this.keepMeeting(visitor);
     for (const brain of this.brains) {
       const others = this.brains.filter((other) => other !== brain).map((other) => other.where);
-      brain.tick(delta, { visitor, talking: talkingWith === brain.id, busy: busy || (talkingWith !== null && talkingWith !== brain.id), others, clear: this.clear });
+      const seen = from && visitor && talkingWith === brain.id ? { x: from.x, y: visitor.y, z: from.z } : visitor;
+      brain.tick(delta, { visitor: seen, talking: talkingWith === brain.id, busy: busy || (talkingWith !== null && talkingWith !== brain.id), others, clear: this.clear });
     }
   }
 
@@ -270,7 +289,7 @@ export class Crew {
     }
     // And nobody sets out to one while it is kept (20 Dec 2026: Iara, done presenting the gallery,
     // walked along its bench to meet Leon at the railing, across what the visitor was looking at).
-    if (this.clear) {
+    if (this.clear || this.hushed) {
       this.nextMeeting = Math.max(this.nextMeeting, this.clock + 4);
       return;
     }
@@ -283,6 +302,8 @@ export class Crew {
     }
     const kinds = this.lastMeeting === "review" ? (["report", "review"] as const) : (["review", "report"] as const);
     for (const kind of kinds) {
+      // A director at a desk of their own (the studio's) is reported to: they do not leave it to look over a colleague's work.
+      if (kind === "review" && director.spot?.swivel) continue;
       const host = kind === "report" ? director : specialist;
       const guest = kind === "report" ? specialist : director;
       const at = meetingPlace(host.spot, guest.where);

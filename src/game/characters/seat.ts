@@ -75,7 +75,7 @@ const worldPosition = (bone: Object3D) => bone.getWorldPosition(new Vector3());
 const worldQuaternion = (bone: Object3D) => bone.getWorldQuaternion(new Quaternion());
 
 /** Turns a bone in the world by `turn`, whatever its parent is doing, and brings its children along. */
-function turnInWorld(bone: Object3D, turn: Quaternion): void {
+export function turnInWorld(bone: Object3D, turn: Quaternion): void {
   const parent = bone.parent ? worldQuaternion(bone.parent) : new Quaternion();
   const world = worldQuaternion(bone).premultiply(turn);
   bone.quaternion.copy(parent.invert().multiply(world));
@@ -91,7 +91,7 @@ function placeInWorld(bone: Object3D, at: Vector3): void {
 }
 
 /** Turns a bone so that the line from it to `end` (one of its descendants) points along `towards`. */
-function aim(bone: Object3D, end: Object3D, towards: Vector3): void {
+export function aim(bone: Object3D, end: Object3D, towards: Vector3): void {
   const now = worldPosition(end).sub(worldPosition(bone)).normalize();
   turnInWorld(bone, new Quaternion().setFromUnitVectors(now, towards.clone().normalize()));
 }

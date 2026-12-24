@@ -11,6 +11,8 @@ import type { Crew } from "./crew";
 
 /** How near somebody is near enough to talk to (metres from their feet). */
 export const STAFF_REACH = 2;
+/** The same for somebody at a desk, in a chair that turns: they are come to from behind it. */
+export const SEATED_REACH = 2.5;
 
 /** Whose panel an item of the people of a floor opens: its slug, or the floor's director. */
 export function staffOf(item: Pick<Interactable, "kind" | "place" | "slug">): StaffId | null {
@@ -38,7 +40,7 @@ export class StaffReach {
         const position: [number, number, number] = [0, floorY, 0];
         const looks: [number, number] = [0, 0];
         const id = brain.rank === "director" ? `guide:${crew.floor}` : `staff:${brain.id}`;
-        kept = { item: { id, place: crew.floor, kind: "guide", position, radius: STAFF_REACH, index: 0, slug: brain.id, looks }, position, looks };
+        kept = { item: { id, place: crew.floor, kind: "guide", position, radius: brain.spot?.swivel ? SEATED_REACH : STAFF_REACH, index: 0, slug: brain.id, looks }, position, looks };
         this.kept.set(brain.id, kept);
       }
       const { x, z } = brain.where;

@@ -221,18 +221,21 @@ export function channelAngle(index: number): number {
 }
 
 /**
- * The machine as something to be seen whole, in a picture of the given shape: a drum on the pit
- * that holds the ring, the two arms with their bases and the joints over them as they wait on the
- * sight — and how high its top is over the floor. The camera that arrives on the floor is
- * composed on it (camera/compose.ts).
+ * The machine as something to be seen whole, in a picture of the given shape: a drum on the pit that
+ * holds the ring, the two arms to their elbows, and over them the core at rest (neural/plan.ts) — how
+ * high its top is over the floor, and how much nearer than the pit's middle that is (`crown`). The
+ * camera that arrives on the floor is composed on it (camera/compose.ts).
  */
-export function coreVolume(aspect = 16 / 9): { x: number; z: number; radius: number; top: number } {
-  // A phone held upright has no room for the two bases from anywhere in the hall (its lens would
-  // have to be a fisheye): there it is the pit to its railing, the ring whole and the arms over it,
-  // their bases at the picture's edges. The exercise's own view opens its lens for them (holeView.ts).
-  const radius = aspect < UPRIGHT ? PIT.rim + 0.3 : ARMS.reach + ARMS.foot;
-  return { x: PIT.x, z: PIT.z, radius, top: ARMS.rest };
+export function coreVolume(aspect = 16 / 9): { x: number; z: number; radius: number; top: number; crown: number } {
+  // A phone held upright has no room for the two arms from anywhere in the hall: there it is the core
+  // itself, whole, and the arms go out of the picture's sides.
+  return { x: PIT.x, z: PIT.z, radius: aspect < UPRIGHT ? CORE_ROUND + 0.4 : ELBOWS, top: CORE_TOP, crown: 0.7 };
 }
+/** The core at rest: the radius of the round it turns in and how high it reaches (metres; neural/plan.ts, tests/unit/neural.test.ts). */
+export const CORE_ROUND = 3;
+export const CORE_TOP = 6.15;
+/** How far from the pit's middle the arms' elbows are as they wait on it. */
+const ELBOWS = 5.35;
 
 /** A picture narrower than this, width over height, is a phone held upright. */
 export const UPRIGHT = 0.7;
@@ -250,12 +253,14 @@ export const HOLE = { x: PIT.x, y: 3.3, z: PIT.z, metresPerKm: HOLE_LARGEST / 88
 /** The sight is that same point. */
 export const SIGHT = HOLE;
 /**
- * A run of the exercise, in seconds from Enter (the brief's timeline): the pulse from the post
- * and the four coils lit in turn; the wrists rising as the particles leave the track in a spiral;
- * the spiral converging on the sight; the dark, then the disc; the clean picture; and when the
- * result is shown. The scene, the interface and the sound keep the same time.
+ * A run of the exercise, in seconds from Python's answer (the Neural Core's brief of 24 Dec 2026): the
+ * pulse from the post and the four coils lit in turn, the arms beginning to draw back; the core's
+ * cloud coming undone from one side to the other, its points on their way into orbit; the middle
+ * going dark, and the disc born as the orbits close; and when the result is shown. `grow` is from
+ * one mass to another. The scene, the interface and the sound keep the same time, and so does the
+ * cloud (neural/plan.ts, FALL).
  */
-export const FORMING = { pulse: 0.35, converge: 1.1, dark: 1.5, born: 2.7, result: 4, grow: 1.6 } as const;
+export const FORMING = { pulse: 0.3, converge: 1.2, dark: 1.2, born: 1.85, result: 1.9, grow: 1.6 } as const;
 /** The channel of the six that is the black hole's own (the fourth experiment): it lights while one is made at the pit. */
 export const HOLE_CHANNEL = 3;
 /**
@@ -615,8 +620,11 @@ export function genesisCopper(): { x: number; z: number }[] {
  * camera had its back to the cabin's wall, 0.84 m from the visitor, and the character was drawn
  * thinned out to nothing (camera/follow.ts, closeUpOpacity) — and walking out, a stipple, and the
  * hall seen through the doorway. Here the camera has room behind them in the hall.
+ *
+ * `nearest` is how near the visitor the camera may be put to have the Neural Core whole in that first
+ * picture (camera/compose.ts): where it follows from, the wall of the lifts is 35 cm short of it.
  */
-export const ARRIVAL = { x: 9.2, pitch: 0.24 } as const;
+export const ARRIVAL = { x: 9.2, pitch: 0.24, nearest: 4.7 } as const;
 
 /**
  * Between which distances of the camera the visitor's character thins out on the Lab (20 Dec 2026,

@@ -24,7 +24,10 @@ export type LocomotionClip = (typeof LOCOMOTION_CLIPS)[number];
  * reach of the hand (the visitor's character uses what is within reach with it).
  */
 export const OPTIONAL_CLIPS = ["greet", "interact"] as const;
-export type GestureClip = (typeof OPTIONAL_CLIPS)[number];
+/** Gestures no file carries, worked out from a figure's own skeleton when it is taught them (hand.ts). */
+export const MADE_GESTURES = ["indicateLeft", "indicateRight"] as const;
+export type MadeGesture = (typeof MADE_GESTURES)[number];
+export type GestureClip = (typeof OPTIONAL_CLIPS)[number] | MadeGesture;
 
 /** The one material a packed character wears. */
 export const FIGURE_MATERIAL = "figure";

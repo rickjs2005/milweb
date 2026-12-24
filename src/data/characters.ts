@@ -60,7 +60,9 @@ export const RECEPTIONIST = {
   name: "Stephany Bernardi",
   model: "dress-woman",
   height: 1.66,
-} as const satisfies CharacterDefinition;
+  /** What the game draws on her (game/characters/props.ts): the glasses of Rick's brief of 23 Dec 2026. */
+  props: ["spectacles"],
+} as const satisfies CharacterDefinition & { readonly props: readonly GuideProp[] };
 
 /**
  * Who receives in the office: the figure that stands for Rick, at his place behind the desk.
@@ -89,7 +91,8 @@ export type GuideFloor = (typeof GUIDE_FLOORS)[number];
 export const isGuideFloor = (id: string): id is GuideFloor => (GUIDE_FLOORS as readonly string[]).includes(id);
 
 /** What a guide holds or wears, drawn by the game on its bones. */
-export type GuideProp = "tablet" | "badge" | "headphones" | "glasses" | "sketchbook";
+/** The atelier's artist (Maya, 20 Dec 2026) also wears a work apron — its skirt and its bib — with stains of paint, and a pencil behind the ear. */
+export type GuideProp = "tablet" | "badge" | "headphones" | "headset" | "glasses" | "spectacles" | "sketchbook" | "apron" | "bib" | "pencil";
 
 export interface GuideDefinition extends CharacterDefinition {
   readonly floor: GuideFloor;
@@ -98,9 +101,9 @@ export interface GuideDefinition extends CharacterDefinition {
 
 export const GUIDES = {
   projects: { id: "sofia", name: "Sofia", model: "sofia", height: 1.68, floor: "projects", props: ["tablet", "badge"] },
-  media: { id: "andre", name: "Andre", model: "andre", height: 1.8, floor: "media", props: ["headphones", "tablet"] },
+  media: { id: "andre", name: "Andre", model: "andre", height: 1.8, floor: "media", props: ["headset"] },
   lab: { id: "leon", name: "Leon", model: "leon", height: 1.79, floor: "lab", props: ["glasses", "tablet"] },
-  sketches: { id: "maya", name: "Maya", model: "maya", height: 1.67, floor: "sketches", props: ["sketchbook"] },
+  sketches: { id: "maya", name: "Maya", model: "maya", height: 1.67, floor: "sketches", props: ["sketchbook", "apron", "bib", "pencil"] },
 } as const satisfies Readonly<Record<GuideFloor, GuideDefinition>>;
 
 /**

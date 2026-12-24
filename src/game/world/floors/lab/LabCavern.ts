@@ -6,8 +6,12 @@ import { Cavern } from "./Cavern";
 import { Genesis, type GenesisWords } from "./Genesis";
 import type { FigureData } from "./genesisFigure";
 import { doorSections, genesisLink, GenesisDoor, senseDoor, type DoorAgent, type DoorEvent } from "./genesisDoor";
-import { Hole, type HoleState } from "./Hole";
+import { Hole, holeSize, type HoleState } from "./Hole";
 import { Machine } from "./Machine";
+import type { BrainData } from "./neural/brainFile";
+import { TECHNOLOGIES } from "./neural/catalog";
+import { neuralLink } from "./neural/link";
+import { NeuralCore, NOTHING_ASKED, type CoreAsk } from "./neural/NeuralCore";
 import { GENESIS, PIT } from "./plan";
 import { hallUniforms, type HallUniforms } from "./shading";
 import { Showcase, type ShowcasePiece } from "./Showcase";
@@ -24,10 +28,13 @@ export interface GenesisContent {
   readonly figure: FigureData | null;
 }
 
+/** How far the hall is hushed while the core is looked into (0 to 1). */
+const QUIET = 0.4;
+
 /**
  * The Lab as a cavern, running: the hall in the rock, the ring of coils in the mouth of the pit
- * and the two arms that calibrate it, the black hole a visitor makes over it, and the gallery of
- * the experiments on the workshop's front. Built with the floor; ticked with it while the visitor
+ * and the two arms that calibrate it, the Neural Core that hangs between them and the black hole it
+ * falls into when a visitor makes one, and the gallery of the experiments on the workshop's front. Built with the floor; ticked with it while the visitor
  * is on it; freed with it. The experiment the gallery shows is the channel of the ring that lights.
  */
 export class LabCavern {
@@ -39,6 +46,11 @@ export class LabCavern {
   private readonly assembly: Assembly;
   private readonly showcase: Showcase;
   private readonly hole: Hole;
+  private readonly core: NeuralCore;
+  /** What the visitor asks of the core for the frame to come; how far the hall is quieted for it; and where the hand had it last. */
+  private asked: CoreAsk = NOTHING_ASKED;
+  private quiet = 0;
+  private handAt = 0;
   private readonly genesis: Genesis;
   private readonly slugs: readonly string[];
   private present = 0;
@@ -53,7 +65,7 @@ export class LabCavern {
   /** How long the reader still says "access granted", in seconds. */
   private granted = 0;
 
-  constructor(private readonly floorY: number, fonts: Fonts, number: string, private readonly calm: boolean, gallery: GalleryContent, genesis: GenesisContent) {
+  constructor(private readonly floorY: number, fonts: Fonts, number: string, private readonly calm: boolean, gallery: GalleryContent, genesis: GenesisContent, brain: BrainData, tier: QualityTier = "medium") {
     this.root.name = "Lab";
     this.shared = hallUniforms(floorY);
     this.cavern = new Cavern(this.shared, floorY, fonts, number);
@@ -62,10 +74,14 @@ export class LabCavern {
     this.slugs = gallery.pieces.map((piece) => piece.slug);
     this.showcase = new Showcase(this.shared, floorY, fonts, gallery.pieces, Math.max(0, this.slugs.indexOf(gallery.first)), calm);
     this.hole = new Hole(floorY, calm);
+    this.core = new NeuralCore(floorY, calm, { figure: genesis.figure, technologies: TECHNOLOGIES.length }, tier);
+    this.core.setBrain(brain);
+    this.core.onPicture = (marks) => neuralLink.onPicture?.(marks);
+    neuralLink.turnFor = (mark) => this.core.turnFor(mark);
     this.genesis = new Genesis(this.shared, floorY, fonts, genesis.words, calm);
     this.door = new GenesisDoor(calm);
     this.genesis.setFigure(genesis.figure);
-    this.root.add(this.cavern.root, this.machine.root, this.assembly.root, this.showcase.root, this.hole.root, this.genesis.root);
+    this.root.add(this.cavern.root, this.machine.root, this.assembly.root, this.showcase.root, this.core.root, this.hole.root, this.genesis.root);
     this.textures = [...this.cavern.textures, ...this.genesis.textures];
   }
 
@@ -106,6 +122,23 @@ export class LabCavern {
     return this.inRoom;
   }
 
+  /** What the visitor asks of the Neural Core, for the frame to come (see NeuralCore.CoreAsk). Whether it falls is not asked here: that is the exercise's (`made`, in `update`). */
+  think(ask: CoreAsk): void {
+    this.asked = ask;
+  }
+
+  /** Whether somebody is looking into the core: no names over heads across it. */
+  get looked(): boolean {
+    return this.asked.open;
+  }
+
+  /** The core as the scene has it, for tests and tools (neural/link.ts, `report`). */
+  get coreReport(): string {
+    const { change, fall } = this.core;
+    const { points, made, procedural } = this.core.report;
+    return `${change.from}>${change.wanted}:${change.progress.toFixed(2)}:${fall.amount.toFixed(2)}:${points}:${this.core.sparks}:${this.core.greetings}:${made.join(",")}:${procedural ? "drawn" : "sampled"}`;
+  }
+
   /** The experiment the gallery shows. */
   get experiment(): string {
     return this.slugs[this.showcase.chosen] ?? "";
@@ -131,14 +164,20 @@ export class LabCavern {
     // Near the railing, the table of the hole's light is begun: it is whole by the time it is wanted.
     if (near > 0) this.hole.prepare();
     // A run: a pulse goes round the ring, its coils light in turn, and the two arms draw back from the pit.
-    if (this.hole.update(delta, made)) {
+    // The first of a visit is made of the core: its cloud is what falls in, and no points leave the ring for it.
+    const fallen = made.active && made.runs > 0;
+    if (this.hole.update(delta, { ...made, fed: this.core.fall.amount < 0.1 })) {
       this.machine.charge();
       this.assembly.recoil();
     }
     if (!made.active) this.assembly.settle();
-    this.assembly.update(delta);
-    // The beam between the arms' fingers is there while both hold the sight; the ring stays driven while a hole stands over it.
-    this.machine.sight(this.assembly.aligned);
+    this.core.update(delta, { ...this.asked, falling: fallen, hole: made.radius === null ? NOTHING_ASKED.hole : holeSize(made.radius), near: Math.max(near, this.asked.near) });
+    // The arms wait on what the core is, and go a little after the hand that turns it.
+    this.assembly.attend(this.core.change.to);
+    this.assembly.update(delta, delta > 0 ? (this.asked.yaw - this.handAt) / Math.max(delta, 1 / 120) : 0);
+    this.handAt = this.asked.yaw;
+    // What the arms hold is the core: the beam between their fingers, which crossed where it hangs, is not drawn. The ring stays driven while a hole stands over it.
+    this.machine.sight(0);
     this.machine.sustain(this.hole.presence);
     this.machine.update(delta, focused, near);
     // The Genesis room: drawn only from inside it, and not at all while a black hole is made.
@@ -165,8 +204,12 @@ export class LabCavern {
     }
     // While somebody is at the exercise the hall is hushed: the cones of daylight and the
     // gallery's panel; and the disc's light is on what faces it.
-    const hush = this.hole.hush;
-    this.cavern.hush(hush);
+    // So it is, a little, while somebody looks into the core; and the cones of daylight, which fall
+    // where it hangs, are drawn in: it is seen against the dark (and they are 1.2 ms of the frame there).
+    const quieter = this.asked.open ? QUIET : 0;
+    this.quiet = this.calm ? quieter : this.quiet + Math.sign(quieter - this.quiet) * Math.min(Math.abs(quieter - this.quiet), delta * 0.8);
+    const hush = Math.max(this.hole.hush, this.quiet);
+    this.cavern.hush(Math.max(hush, this.quiet / QUIET));
     this.showcase.hush(hush);
     this.shared.uHole.value.w = this.hole.light;
     // The fracture's daylight: as it is while the line is written, well down once a hole is asked for.
@@ -184,6 +227,7 @@ export class LabCavern {
     this.assembly.setTier(tier);
     this.showcase.setTier(tier);
     this.hole.setTier(tier);
+    this.core.setTier(tier);
     this.genesis.setTier(tier);
   }
 
@@ -192,7 +236,10 @@ export class LabCavern {
     genesisLink.state = "closed";
     genesisLink.occupied = false;
     genesisLink.sections = doorSections(0);
+    neuralLink.turnFor = null;
+    neuralLink.report = "";
     this.genesis.dispose();
+    this.core.dispose();
     this.hole.dispose();
     this.showcase.dispose();
     this.assembly.dispose();

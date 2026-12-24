@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { clipBySlug, worksOf } from "@/data/portfolio";
 import { sealsOf } from "@/data/seals";
-import { bayOf, chaptersOf } from "@/components/interface/play/ProjectPanels";
+import { chaptersOf } from "@/components/interface/play/ProjectPanels";
 import { interactablesAt, withinReach } from "@/game/interaction/interactables";
-import { FEATURED as STATION, platePlace } from "@/game/world/floors/Featured";
-import { projectView } from "@/game/world/floors/study";
-import { floorById, ROOM, screenAt } from "@/game/world/places";
 import { DICTIONARIES } from "@/i18n";
 import { LOCALES } from "@/i18n/config";
 import { FEATURED, PROJECT_FILMS } from "../../tools/content/floors";
 
 const projects = worksOf("projects");
-const floor = floorById("projects");
 const words = { client: "Cliente real", concept: "Conceito não oficial" };
 
 describe("the 3D Projects Experience: the data", () => {
@@ -50,51 +46,21 @@ describe("the 3D Projects Experience: the data", () => {
       expect(chapters.includes("challenge"), work.slug).toBe(Boolean(work.problem || work.result));
     }
   });
-
-  it("knows the bay of each piece, by its place in the floor's list", () => {
-    expect(bayOf(0)).toBe("highlights");
-    expect(bayOf(3)).toBe("tourism");
-    expect(bayOf(26)).toBe("more");
-    expect(projects.every((_, index) => bayOf(index) !== null && bayOf(index) !== "quote")).toBe(true);
-  });
 });
 
 describe("the 3D Projects Experience: the building", () => {
-  it("hangs the featured project's plate on the same face of the fin as its screen, clear of the panel and of the fin's ends", () => {
-    const spot = floor.exhibits[0]!;
-    const screen = screenAt(floor.screen, spot);
-    const plate = platePlace(spot, screen);
-    // The fin that faces the lifts runs from z = -5.4 to 0 (floors.json, fin-front-east).
-    const half = STATION.plate.width / 2;
-    expect(plate.x).toBeCloseTo(spot.x, 5);
-    expect(plate.z - half).toBeGreaterThan(spot.z + screen.panelWidth / 2);
-    expect(plate.z + half).toBeLessThan(0);
-    expect(plate.centre + STATION.plate.height / 2).toBeLessThanOrEqual(screen.centre + screen.panelHeight / 2 + 1e-9);
-    expect(plate.centre - STATION.plate.height / 2).toBeGreaterThan(0.6);
-  });
-
-  it("steps the camera up to an open project's station, inside the room, looking at its screen", () => {
+  it("offers each screen to whoever stands before it: it is what puts the work on the stage", () => {
     for (const item of interactablesAt("projects").filter((thing) => thing.kind === "exhibit")) {
-      const view = projectView("projects", item.index)!;
-      expect(view, item.slug).not.toBeNull();
-      const [x, , z] = view.position;
-      expect(x, item.slug).toBeGreaterThan(ROOM.west);
-      expect(x, item.slug).toBeLessThan(ROOM.east);
-      expect(z, item.slug).toBeLessThan(ROOM.front);
-      expect(z, item.slug).toBeGreaterThan(ROOM.back);
-      // The visitor stood at a station's prompt, the station is what is within reach (the index takes them there).
       expect(withinReach("projects", item.position[0], item.position[2])?.id, item.slug).toBe(item.id);
     }
-    expect(projectView("sketches", 0)).toBeNull();
   });
 
   it("speaks the three languages", () => {
     for (const locale of LOCALES) {
-      const { project, interact, walls, menu } = DICTIONARIES[locale];
+      const { project, interact, menu } = DICTIONARIES[locale];
       for (const id of ["overview", "challenge", "experience", "making", "contact"] as const) expect(project.chapters[id].length, locale).toBeGreaterThan(4);
       expect(project.position("Destaques", "01", "27")).toContain("01");
-      expect(project.index.lead(27, 7)).toContain("27");
-      for (const line of [project.previous, project.next, project.keys, project.quoteHint, interact.enter, walls.featured, menu.projects]) {
+      for (const line of [project.previous, project.next, project.keys, project.quoteHint, interact.enter, menu.projects]) {
         expect(line.length, locale).toBeGreaterThan(4);
       }
     }

@@ -1,5 +1,6 @@
 import { CLIPS, FILM_SECTIONS, FILMS, OFFICE, worksOf, type Work } from "@/data/portfolio";
 import { SITE } from "@/data/site";
+import { stageOf } from "@/data/stage";
 import { LOUNGE_ANSWERS, LOUNGE_QUESTIONS } from "@/data/lounge";
 import { SOCIAL } from "@/data/social";
 import { SERVICES, servicePath } from "@/data/services";
@@ -7,6 +8,8 @@ import { LIGHT_PATH } from "@/lib/experience-mode";
 import { EXAMPLE_LINES } from "@/game/python/mass";
 import { FLOORS } from "@/game/world/places";
 import { MusicCredit } from "@/components/interface/MusicCredit";
+import { ModelCredit } from "@/components/interface/ModelCredit";
+import { BRAIN_MODEL } from "@/data/models";
 import { DICTIONARIES } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 
@@ -40,6 +43,8 @@ export function SiteIndex({ locale }: { locale: Locale }) {
       {/* A fan's or an independent concept about somebody else's brand says so, as its screen does. */}
       {work.unofficial && <p className="mt-3 border-l border-signal-deep pl-4 text-sm text-ash">{exhibit.concept}</p>}
       {work.summary && <p className="mt-3 text-sm leading-relaxed">{work.summary[locale]}</p>}
+      {/* The decision its stage lets one try (Projects floor), in a sentence. */}
+      {stageOf(work.slug) && <p className="mt-3 text-sm leading-relaxed text-paper">{stageOf(work.slug)!.context[locale]}</p>}
       <dl className="mt-4 space-y-3 text-sm leading-relaxed">
         {work.problem && (
           <div>
@@ -148,6 +153,11 @@ export function SiteIndex({ locale }: { locale: Locale }) {
           {floor.id === "lab" && (
             <p className="mt-6 text-sm leading-relaxed" data-index="genesis">
               {words.genesis.note}
+            </p>
+          )}
+          {floor.id === "lab" && (
+            <p className="mt-6 text-sm leading-relaxed" data-index="neural">
+              {words.neural.note}
             </p>
           )}
 
@@ -280,6 +290,8 @@ export function SiteIndex({ locale }: { locale: Locale }) {
       ))}
 
       <MusicCredit label={words.music.credit} className="mt-12 border-t border-line pt-6 text-xs text-smoke" testId="index-music" />
+      <ModelCredit words={words.atelier.macaw.credit} className="mt-2 text-xs text-smoke" testId="index-macaw" />
+      <ModelCredit words={words.neural.credit} model={BRAIN_MODEL} className="mt-2 text-xs text-smoke" testId="index-brain" />
     </article>
   );
 }

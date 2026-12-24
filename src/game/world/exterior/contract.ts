@@ -33,12 +33,15 @@ export const SURFACES = [
   "asphalt",
   "water",
   "rug",
+  "wood",
+  "felt",
 ] as const;
-/** The surfaces of the building itself: HQ_Static carries every one of them (the rug is the lobby's lounge). */
-export const BUILDING_SURFACES = SURFACES;
+/** The surfaces of the building itself: HQ_Static carries every one of them (the rug is the lobby's lounge). Walnut and acoustic felt are the media floor's alone. */
+export const BUILDING_SURFACES = SURFACES.filter((name) => name !== "wood" && name !== "felt");
 export type SurfaceName = (typeof SURFACES)[number];
 
-export const LIGHT_ROLES = ["light_cove", "light_interior", "light_line", "light_ground", "light_window"] as const;
+/** `light_base` is the lobby's alone: the warm recess under its desk, its pedestal and its seats. */
+export const LIGHT_ROLES = ["light_cove", "light_interior", "light_line", "light_ground", "light_base", "light_window"] as const;
 export type LightRole = (typeof LIGHT_ROLES)[number];
 
 export const METAL = "metal";

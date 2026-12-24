@@ -2808,7 +2808,6 @@
         "gallery": [],
         "unofficial": false,
         "films": [
-          "loja-iphone-filme",
           "iphone-vinheta"
         ],
         "featured": false,
@@ -2934,7 +2933,9 @@
           }
         ],
         "unofficial": false,
-        "films": [],
+        "films": [
+          "loja-iphone-filme"
+        ],
         "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/loja-iphone-desktop.webp",
@@ -3065,7 +3066,9 @@
           }
         ],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "as-copas-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3136,7 +3139,9 @@
           }
         ],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "one-piece-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3261,7 +3266,9 @@
           }
         ],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "akatsuki-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3386,7 +3393,9 @@
           }
         ],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "nexus-geek-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3499,7 +3508,9 @@
           }
         ],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "age-of-dragons-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3542,7 +3553,9 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "spiderman-bnd-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3585,7 +3598,9 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "real-madrid-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3622,7 +3637,9 @@
         "highlights": [],
         "gallery": [],
         "unofficial": true,
-        "films": [],
+        "films": [
+          "vingadores-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3734,7 +3751,9 @@
           }
         ],
         "unofficial": false,
-        "films": [],
+        "films": [
+          "panico-de-estado-60s"
+        ],
         "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/panico-de-estado-desktop.webp",
@@ -3837,7 +3856,9 @@
         ],
         "gallery": [],
         "unofficial": false,
-        "films": [],
+        "films": [
+          "imperio-cafe-60s"
+        ],
         "featured": false,
         "devices": null
       },
@@ -3950,7 +3971,9 @@
           }
         ],
         "unofficial": false,
-        "films": [],
+        "films": [
+          "atlas-politico-60s"
+        ],
         "featured": false,
         "devices": {
           "desktop": "/portfolio/devices/atlas-politico-desktop.webp",
@@ -4256,9 +4279,7 @@
           "rate": 3,
           "colours": "01030801030801030801030902040903050b04060c04060c05070d5458635a5e684f515b3d3f472e2f3823232c1e1d2518171e15141b121018100e160c0b123a281f34241d2e201b281c1a2419191f16171c1416191214161014150f13140e12120e12110c100d0d1e12132814162a16182b2323343533402826341a1b2d16182b1314276b6055675c53615651584c4b4b41433e373a342e322b262b252025201c221d1a1f1b171d1512181819281617271314241112220f11200e101e0d0f1e0c0e1d0c0d1c0b0d1c090a17070913090b170c0e1c0e101e0e111f0e111f0e111f0d0f1d0e101e0f11200f11200f12200d101e0a0c1a0c0e1c01030902040905070c05080d05080d05080d03050a"
         },
-        "cuts": [
-          2.9
-        ],
+        "cuts": [],
         "wave": "0026acegijkllmmnnnoooooooonnnnnnnmmnmnmmmmmmmllmlllmlmrnpmmllllllqnommmmnnnnqqponnonoooorqooooonnnnropnnnnnnnnrnpnoppponmqnplklkklklpponmmnmnnmnrponnooooooropnonooooorpqooonoonnropnonnnnmmqpomlklllmlmqonnmlmmnmmrnpuutsrqpoonnmlkjjihheca9610",
         "unofficial": false,
         "section": "edits",
@@ -5901,9 +5922,7 @@
           "rate": 3,
           "colours": "372b223b30273b30273b30273b30273b30273b30273a2f273a2f27392f27392f27392e27382e26352b242a221e221c18201a171f1b181c1c1b2724202b272325211c2c2d232e392a384934384934394a353d4e3943533e46554141503c41503d535c4f64675f69686160594e584d3f4643313e433035422f37422e493d315140355440335e442475541e8d65208d641f8d651f8e6521916b29936e30936e308d65228f6d368e74478a77577f6e52725f417158317a5924805b20855c1f7f5821533b2b533b2b5336285f3323732f1f7430207430207633237b3a2a7c3e2f7736276c2e1f582e214b30243e332944382e3c332a4d352a5c30236c30216b30225c3024322720352921392a22422d234831264931264a32274f382d543e325742364a34284632273c2d27342926312b29342c28352e283629223a2b224631264430262a28212b2822302d26877e72d6cab8e0d4c3dfd3c2d9cdbcd0c4b4c1b5a4c2b5a4d6cab6baaf9d847c6e514c44433d36463f36665b4f8c8174b6aa9bd3c6b5c5b7a6392d25382c253b2e272a27222e2c243d35293f35293f352944352a47372d493b304a3b314a3b3143373043352d3a312c3a332e3a332e2e2a28322d2a2e2a28322e2a332c272e28242522201e1e1e272624302d27302c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25312c25"
         },
-        "cuts": [
-          40.63
-        ],
+        "cuts": [],
         "wave": "",
         "unofficial": false,
         "section": "apresentacoes",
@@ -6349,6 +6368,726 @@
         "posted": [],
         "date": "2026-12-14",
         "wide": false
+      },
+      {
+        "slug": "imperio-cafe-60s",
+        "title": {
+          "pt": "Império do Café · 60 s",
+          "en": "Império do Café · 60 s",
+          "es": "Império do Café · 60 s"
+        },
+        "description": {
+          "pt": "O jogo no celular: a fazenda é criada, as semanas passam até a época da colheita e as abas de loja, terras e mercado se abrem. Quadro a quadro do site rodando, sem trilha.",
+          "en": "The game on a phone: the farm is created, the weeks go by up to harvest time and the shop, land and market tabs open. Frame by frame from the running site, no soundtrack.",
+          "es": "El juego en el móvil: se crea la finca, pasan las semanas hasta la época de cosecha y se abren las pestañas de tienda, tierras y mercado. Cuadro a cuadro del sitio en marcha, sin banda sonora."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/imperio-cafe-60s-poster.webp",
+        "video": "/portfolio/films/imperio-cafe-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "4e442f4e442f4e432f4e432e4d432e4d432e4d432e4d432e4d432e4d432e4e442f504632544937554a38554b39554b39554b39554a385146324f44304f44304f46344f46344f46344f46344f46344f46344f46345b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b503b5b503b5b503b5b4f3b5b503b5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5a4f3a5a4f3b5a4e3b5a4e3a5a4e3a5a4e3a5a4e3a5a4e3a5a4f3b5a4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3a5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b503b5b4f3b5b503c5a4f3c594e3a584e3a584e3a584e3a584d39584d39574d38574d385a4e3a5a4f3a5a4f3a5a4f3a594e3a594e3a594e3a594e3a594e3a594e3a594e3a594e3a574d39574d39574c38564c37564c37564c37564c37564c37584d3a584d3a584d3a584d3a584d3a584d3a584d3a584d3a574d39584d3a584d3a584d3a584d3b584d3b584d3b584d3b584d3b5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c5a4f3c584d3a584d3a584d3a584d3a584d3a5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b5b4f3b"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": false,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 1.5,
+            "image": "/portfolio/films/imperio-cafe-60s-m1.webp"
+          },
+          {
+            "at": 10.5,
+            "image": "/portfolio/films/imperio-cafe-60s-m2.webp"
+          },
+          {
+            "at": 46,
+            "image": "/portfolio/films/imperio-cafe-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "panico-de-estado-60s",
+        "title": {
+          "pt": "Pânico de Estado · 60 s",
+          "en": "Pânico de Estado · 60 s",
+          "es": "Pânico de Estado · 60 s"
+        },
+        "description": {
+          "pt": "A sátira sendo jogada: a escolha do personagem, o bairro aberto para andar, o mapa da cidade e o outro Brasil. Quadro a quadro do site rodando, sem trilha.",
+          "en": "The satire being played: picking the character, the open neighbourhood, the city map and the other Brazil. Frame by frame from the running site, no soundtrack.",
+          "es": "La sátira en juego: la elección del personaje, el barrio abierto, el mapa de la ciudad y el otro Brasil. Cuadro a cuadro del sitio en marcha, sin banda sonora."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/panico-de-estado-60s-poster.webp",
+        "video": "/portfolio/films/panico-de-estado-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "3837393837393837393837393837393837393837393837393837393837393837399a8f869a90869a90869a90869a90869a8f86998f86998f869990869990869990869990869a90869a90869d93899f968da3998fa2988fa298909f98919c979199959096938f91918d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d90908d91918e92928f94949191918e8e8f8c8c8d898a8b878989868b8b888c8c888c8c888d8d898d8d898d8d898d8d898d8d898d8d888c8c878c8c868c8d898e8e8c8f908d91918f94929093918f92918f92918fa29c95a29c95a29c95a29c95a29d95a29d95a29c95a29c95a29d95a29c95a29c95a29c95a29c9592918f92918f92918f92918e908f8d8e8e8d8f8f8e8b8b8a868785828383868786898a888c8d8b8d8e8c8f908d93918d98958f9b958f9d968ea1978fa2978fa2988fa2988fa2988f383739383739383739383739383739383739b7be96b7be96b7be96b7be96b7be96b7be96b8bf96b8bf96b8bf96b8bf96b8bf96b8bf96b8bf96b9c095b9c096b8bf96b8c096b9c097b8c197b4bc93b3bb92b4bb94b0b591a9ab8ba2a486a2a386a1a386a1a2869d9f84999a8094967d94957f94958095968294958394958394958494958394958394958394958394958394958394958395958395968395978294968094957f95957d999a809d9f84a1a286a5a689a8a88ba8a88ba7a88b"
+        },
+        "cuts": [
+          3.6,
+          26.5,
+          31,
+          39,
+          41
+        ],
+        "wave": "",
+        "unofficial": false,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 10,
+            "image": "/portfolio/films/panico-de-estado-60s-m1.webp"
+          },
+          {
+            "at": 28,
+            "image": "/portfolio/films/panico-de-estado-60s-m2.webp"
+          },
+          {
+            "at": 46,
+            "image": "/portfolio/films/panico-de-estado-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "one-piece-60s",
+        "title": {
+          "pt": "One Piece: os cinco capítulos · 60 s",
+          "en": "One Piece: os cinco capítulos · 60 s",
+          "es": "One Piece: os cinco capítulos · 60 s"
+        },
+        "description": {
+          "pt": "Do trono de abertura aos cinco capítulos, os cartazes de procurado e as falas que ficaram. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "From the throne at the opening to the five chapters, the wanted posters and the lines that stayed. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "Del trono inicial a los cinco capítulos, los carteles de se busca y las frases que quedaron. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/one-piece-60s-poster.webp",
+        "video": "/portfolio/films/one-piece-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "1112111314131715141815141815141815141b16151c18161c17161e17162021232c363a2b35392a34392b34392a34392a3439353e42282d2f181a1c2021222526272628282628292628292b2c2d2e2b2b292b2d333d44343e45404a514f585e333c43464c5263606362606257595954565751545650545550545550545550545550545542494c394145343c43333e4737434c4f616a52636b76642e8d712490742a957c378f732a715c2c5247396668607f8170857c578d7c4c8d773f8b743b8b743c8b743b8b753b8b753b8b753b8b743b8b743b8b743b8b743b8c73328f732a91722e9c824d95846943575d244c62486a7b5e7a884b6a7a3150604659644c616b3f5a673655642b4654273e4b253b48253a47243a47243a47243a47243a472339451f33401d2f3b1d2c361c344323465a29506745637b4b657d6b251c6e281e7a3b3181483d6c251b62332b5a413a624a4267473e664238683e35693e35683e35683e35683e35683e35683e35683e35673e35603833603c386344456a38346c281e69271b602d1d9b7d66e3d8bfd9ceb6c6bca5bfb59fe0d4bacdc0a4b8a88eb2a186ab987da79378a59277a59277a59277a59277a59277a592779e8a70a69277b6a78ee3d5b9ceae8eaf8b6e493f371c1e20212121222221222221222221222221222221222221202021201f211f22242021241d1d201f2528181c1f181c1e3c342143381f43381f43381f43381f43381f43381f433820433820"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 3.8,
+            "image": "/portfolio/films/one-piece-60s-m1.webp"
+          },
+          {
+            "at": 13.5,
+            "image": "/portfolio/films/one-piece-60s-m2.webp"
+          },
+          {
+            "at": 28,
+            "image": "/portfolio/films/one-piece-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "age-of-dragons-60s",
+        "title": {
+          "pt": "Age of Dragons · 60 s",
+          "en": "Age of Dragons · 60 s",
+          "es": "Age of Dragons · 60 s"
+        },
+        "description": {
+          "pt": "O dragão desperta, sete mitologias, o mapa onde as lendas nasceram e o dragão no cinema. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The dragon wakes, seven mythologies, the map where the legends were born and the dragon on screen. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "El dragón despierta, siete mitologías, el mapa donde nacieron las leyendas y el dragón en el cine. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/age-of-dragons-60s-poster.webp",
+        "video": "/portfolio/films/age-of-dragons-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "020703020703020703020703020703020703020703020703030703040703060804110d091b15111b15111b15111b1511241d181b16111b15111b15111b15111b16111c17121c17131b18141715111917131f171139292061402e2421132e2110805a2bb79055dab56ed8a860d8a860d8a860d8a860d8a860d8a860d8a860d8a964c78c49533a1c563e1f47361d3b2e1a382b19312819372f213d35273e36283f36283f36283f36283f36283f362841382a483e2e5547345c4d385748355b4b3565533a6853386b54376c55376c55376c55376c55376c55376c55376c55376e57386e58386d563468512f6049275843225441244e3c244a39234938234c3a234c3a244c3a234c3a234c3a234c3a2353402a4d3b254f3e285747326355416a5d48665a476b5d4871624b73634c73634c73634c73634c73634c73634c74644c76654c78664b7b6649765d3e785f3f715a3e6a54395f4932543f2a513b254a382343321f42311a3c2e1b2f27182b24172923162823162823162823162823162823162823162823162823162823162823162823162822152922142c25172721132a2213241f132620132c2414242015221e12251f13251f13251f13251f1330281c262114251f13251f13251f132620132922142e2516362a17382c1a372b19372b19372b193b2d193f2f1944311948341a4b351a49341a46321a473119453019442f19442f19442f19443019453019443019453019443019443019443019"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 5.5,
+            "image": "/portfolio/films/age-of-dragons-60s-m1.webp"
+          },
+          {
+            "at": 19,
+            "image": "/portfolio/films/age-of-dragons-60s-m2.webp"
+          },
+          {
+            "at": 43,
+            "image": "/portfolio/films/age-of-dragons-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "spiderman-bnd-60s",
+        "title": {
+          "pt": "Spider-Man: Brand New Day · 60 s",
+          "en": "Spider-Man: Brand New Day · 60 s",
+          "es": "Spider-Man: Brand New Day · 60 s"
+        },
+        "description": {
+          "pt": "O mergulho sobre Nova York, os quadrinhos, os vilões, a galeria e a linha dos filmes. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The dive over New York, the comic panels, the villains, the gallery and the line of films. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "La zambullida sobre Nueva York, las viñetas, los villanos, la galería y la línea de películas. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/spiderman-bnd-60s-poster.webp",
+        "video": "/portfolio/films/spiderman-bnd-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "1312131312131312131312131312131312131312131312131312131412131512131b1416372523412d2a3c2b281e19191917161a19171b19171b19181b19171a19171b19171a19171b19171a19171817141816141b151319100d13100e131211070c1fc41f11c83c2ed07467d8aba0e5e2d8eae7dde8e5dae8e5dae6e3d9e5e2d8e4e1d7e3e0d6e2ded4e2ded5e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2ded4e2dfd5e1ddd3e0dbd1dedad0ded9cfb5b2aa7a7a75474845161918080a091c1a131f1d151f1d151f1d151f1d151f1d151f1d151f1d151f1d151f1d151f1d151f1d151f1d161f1d161f1d161818141315130f1110080a09281512641b17641b17641b17621b174e18164018153817153417153417153417153417153417153417152f1715231615131010080a090c0e0e1518181518181518181618181518181518181518181518181518181518181518181618181719182b2b2633322a32312821211e1919172a221b38271c3f2a1d3f291c3f291c3f291c3f291c3f291c3f291c3f291c3f291c442d1f3d2d243028212b261f2d27212c28212c28212c28212c28212c28212c28212d2821302d2734332f3b37353e3b3c3e3c3d413c3d423b3b433b3a443a39453a38453b38453a38453a38453a38453a38453a38453a3846383547383327201e111110080a09080a0a0c0e0d121312141514141514141514141514141514141514141514141514"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 2.4,
+            "image": "/portfolio/films/spiderman-bnd-60s-m1.webp"
+          },
+          {
+            "at": 6.2,
+            "image": "/portfolio/films/spiderman-bnd-60s-m2.webp"
+          },
+          {
+            "at": 10.5,
+            "image": "/portfolio/films/spiderman-bnd-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "vingadores-60s",
+        "title": {
+          "pt": "Vingadores: o site em um minuto",
+          "en": "Vingadores: o site em um minuto",
+          "es": "Vingadores: o site em um minuto"
+        },
+        "description": {
+          "pt": "A abertura, o Destino no escuro, as duas Terras, os heróis, o arquivo de arte e o trailer. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The opening, Doom in the dark, the two Earths, the heroes, the art file and the trailer. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "La apertura, Doom en la oscuridad, las dos Tierras, los héroes, el archivo de arte y el tráiler. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/vingadores-60s-poster.webp",
+        "video": "/portfolio/films/vingadores-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "222e22222e22222e22222e22222e22222e22222e22222e22222e22222e22222e22202c21080f0a040a080a110d030906030907050a08050a08050a08070c0aafbcad050b052a3d2d2f3a30343e35343e35343e35343e353e463e5d6959626d5d0307020508041b1c1520221a1f211920221a20221a20221b21211b21221b21221b21221b21221b21231b8c9387292e2520241f292b25292c25292c25292b252a2c25151711110f0f181317292429362d34352a33362b33362b34362b34362b34362b34372e359ba9984041343f402a454a413a413e2b31322825212a28222c2a242c2a242c2a242c2a2328261f211e18201f1a1b1e1820211a1f1d18181a181417151416131b281b1e24240a0e0a242013292f22271f182a2119272018231e16231e17231e17231e17231e17211e181f1e1b171a17181b1720262423382e3d464142453e41453d41453d41453d41453e393b3616211b0d110d16281931413231362f31372f31362f31362f3137303c403c959b91b6c0b7bac3b9b9c2b8b8c2b8b8c2b7b8c2b7b7c1b6bfc8bd87908812181611161423221b25262230322e333e40323d401e281b212a1d212a1d212a1d212a1d212a1d212a1d222a1e1a21171b1f1c2932313a45452c3331191d19050a0610151226323240585b405c61405c61405c60405c61405c6145666d4775811d31342429270c110d11151129372a18241a050d09091a0c091a0c091a0d091a0d091a0d091a0d091a0d091a0d"
+        },
+        "cuts": [
+          7.1,
+          15.47,
+          22
+        ],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 1.5,
+            "image": "/portfolio/films/vingadores-60s-m1.webp"
+          },
+          {
+            "at": 13.5,
+            "image": "/portfolio/films/vingadores-60s-m2.webp"
+          },
+          {
+            "at": 19.5,
+            "image": "/portfolio/films/vingadores-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "as-copas-60s",
+        "title": {
+          "pt": "As Copas · 60 s",
+          "en": "As Copas · 60 s",
+          "es": "As Copas · 60 s"
+        },
+        "description": {
+          "pt": "A história das Copas de cima a baixo e, no fim, o estádio dourado de Lusail girando em 3D. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The story of the World Cups top to bottom and, at the end, the golden Lusail stadium turning in 3D. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "La historia de los Mundiales de arriba abajo y, al final, el estadio dorado de Lusail girando en 3D. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/as-copas-60s-poster.webp",
+        "video": "/portfolio/films/as-copas-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "1920151920151920151920151920151920151920151920151920151920151920151920151920151920151b2117181e14141b11161d13191f151b21161b21161a20161a20161a20161a20161a20161a20161a20161a20161a20161a20151a21161e2319181f14171e12151b11141b11151c11151c11151c11151c11151c11151c11151c11151c11161c121b20151c21142325172829192c2c1c2d2e1d2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e2f2f1e30301f3231202e2e1d27291a2124171b2014191f14161b11151a11141a11161c11181e13181e13181e13181e13181e13181e13181e13181e13191f141c21151d22161b20141e22161f23161f23161f23161f23161f23161f23161f23161f23161f23161e22151d21151a1f14191f14191e13191e13191e13191e13191e13191e13191e13191e13191e13191e13191d13151a11151a1113180f12180e12180e12180e12180e12180e12180e12180e16190d16190d16190d16190d16190d16190d16190d16190d16190d16190d16190d16190d16190d17190d17190d17190d17190d171a0e171a0d181a0e181a0e181a0e181a0e181a0e181b0e181b0e181b0f181b0e181b0f181b0e181b0f181b0e181b0e181b0e181a0e181a0e181a0e181a0e181a0e181a0d181a0e171a0d171a0e171a0d181a0e171a0d181a0e181a0e181a0e181a0e181a0e181a0e181b0e191b0f181b0e191b0f181b0f191b0f181b0f181b0f"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 1.5,
+            "image": "/portfolio/films/as-copas-60s-m1.webp"
+          },
+          {
+            "at": 19.8,
+            "image": "/portfolio/films/as-copas-60s-m2.webp"
+          },
+          {
+            "at": 45,
+            "image": "/portfolio/films/as-copas-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "real-madrid-60s",
+        "title": {
+          "pt": "Real Madrid: The Legacy · 60 s",
+          "en": "Real Madrid: The Legacy · 60 s",
+          "es": "Real Madrid: The Legacy · 60 s"
+        },
+        "description": {
+          "pt": "O estádio, as lendas, a era de domínio, as taças da Europa e o elenco atual. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The stadium, the legends, the era of dominance, the European Cups and today's squad. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "El estadio, las leyendas, la era de dominio, las Copas de Europa y la plantilla actual. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/real-madrid-60s-poster.webp",
+        "video": "/portfolio/films/real-madrid-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "0307030307030307030307030307030307030307030307030307030307030307030408040407031a1f1a2126222127222127222127222127222e342f404541363a36060a06161915161915161a16161a16161a16161a16161a16161a16414440252824202420191c19272b27242824232723232723232723232723222622272a27282c289b9d97f1f3eb8788842528222f312a2f312a2f312a2f312a2f312a2f312a2f312a292c2523251f10130f1418121a1e180e120e1d211d181c190c100c0c100c0c100c0c100c0b100c181c18191d19292d29040905040905040905444844262922060b07181c1823251d33352d34362d34362d34362d34362d34362d34362e34362d080d09242825262926e9eee92927192927192927192927192928193836283937282e2e242a2d291b1f1b131814151a162f332f141915080d08040905070b071c1f1b2f2e222f2f2331302341403341403441403441403441403442413544453945453a45453a45453a32352f1216122c302c2e322fb9bdb9fcfffbeaece9e9ece9afb4b03a3e3a5a5c585a5d595a5d595a5d595a5d595a5d59737470b2b5b4c7c9c9c3bfb9d9dad3d1d5d2aeaba4ceccc4dfe1dfa6a59d86877cdbdfdbe9ede9e9eee9e9eee9e9ede9e9eee9eaede96b6f6b10130f1b1e181d201a1d201a1d201a1d201a161813202420161b17080c081a1e193c3f3b44463d0f130e141914141914141914141914141914141914141914141914141914"
+        },
+        "cuts": [
+          7.17,
+          10.5,
+          15.47,
+          28.97,
+          30.07,
+          32.7,
+          40.7,
+          42.03,
+          43.47
+        ],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 5,
+            "image": "/portfolio/films/real-madrid-60s-m1.webp"
+          },
+          {
+            "at": 28,
+            "image": "/portfolio/films/real-madrid-60s-m2.webp"
+          },
+          {
+            "at": 38,
+            "image": "/portfolio/films/real-madrid-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "atlas-politico-60s",
+        "title": {
+          "pt": "Atlas Político · 60 s",
+          "en": "Atlas Político · 60 s",
+          "es": "Atlas Político · 60 s"
+        },
+        "description": {
+          "pt": "As duas trajetórias na mesma escala, o mapa com as fontes e a praça em 3D para investigar. Quadro a quadro do site rodando, sem trilha.",
+          "en": "Both careers on the same scale, the map with its sources and the 3D square to investigate. Frame by frame from the running site, no soundtrack.",
+          "es": "Las dos trayectorias en la misma escala, el mapa con sus fuentes y la plaza en 3D para investigar. Cuadro a cuadro del sitio en marcha, sin banda sonora."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/atlas-politico-60s-poster.webp",
+        "video": "/portfolio/films/atlas-politico-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "3c42393c42393c42393c42393c42393c42393c42393c42393c42393c42393c42393e443b4c514863675d7b7d7295958bb1b0a6cccbc0cccbc1cccbc1cccbc1cccbc1cccbc1cccbc1cccbc1cccbc1cccbc1cdccc2d1cfc5d8d6cce4e2d7e7e5daedeadfe8e6dbe4e1d6e4e1d6e4e1d6e4e1d6e4e1d6e4e1d6e4e1d6e4e1d6e3e0d5e3e0d5e3e0d5e3e0d5e3e0d5e3e0d5e3e0d5e4e1d6eceadfedeadfebe8deedece2edece2ecece2edece2edece2edece2edece2edece2edece2ebe9dfe7e4dae8e5dbece9dfeceadfeceadfeceadfeceadfeceadfeceadfeceadfedeae0edebe0edeae0eae7ddeae7ddeae7ddeae7ddeae7ddeae7ddeae7ddeae7dddfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6dfe0d6e8e8dfe8e8deeeede3efefe5f1f1e8f1f2e8f1f2e8f1f2e8f1f2e8f1f2e8f1f2e8f1f2e8f1f2e8f2f3eaf2f3eaf1f3e9f1f2e9eff1e7eff0e7eff1e7eff1e7eff1e7eff1e7eff1e7eff1e7141c14141c14141c14141c146c716e6c716e6c716e6c716e6c716e6e72706e716f6e72706f72706e726f6e726f6e726f70737072736e7574697372667270647271647271646d6d676d6f6c6a6e6d6a6e6d6b6e6c6d706e71716b72706776716878736977736a716f686c6c686c6d686c6c676c6c676c6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c676b6c67"
+        },
+        "cuts": [
+          14,
+          28,
+          42,
+          43.23
+        ],
+        "wave": "",
+        "unofficial": false,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 7.5,
+            "image": "/portfolio/films/atlas-politico-60s-m1.webp"
+          },
+          {
+            "at": 28,
+            "image": "/portfolio/films/atlas-politico-60s-m2.webp"
+          },
+          {
+            "at": 47,
+            "image": "/portfolio/films/atlas-politico-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "akatsuki-60s",
+        "title": {
+          "pt": "Akatsuki · 60 s",
+          "en": "Akatsuki · 60 s",
+          "es": "Akatsuki · 60 s"
+        },
+        "description": {
+          "pt": "A vitrine da loja e a Expansão de Domínio trocando o site inteiro de um mundo para o outro. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The shop's shelves and the Domain Expansion turning the whole site from one world into the other. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "El escaparate de la tienda y la Expansión de Dominio cambiando el sitio entero de un mundo a otro. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/akatsuki-60s-poster.webp",
+        "video": "/portfolio/films/akatsuki-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "150c09150c09150c09150c09150c09150c09150c09150c09150c09150c09150c09150c09150c09150d090f0a070709050a0c0811100b13120d13120d13120d13120d13120d13120d13120d13120d13120d15130e18130d1f18121d1a14221a141e1a151d16111d15111c18141c19141c19141c19141c19141c19141c19141c18141c18142019142119141f18152116121f16141e1714221613221b17221b17211b17211b17211b17211b17211b17211b17211b161f1a152119142319131f1a141b1612221711251a15291914281e19221c17241b151e19131b171017140d16120c15120b15120b15120b15120b15120b15110b130f080d0b05070a05080a060b0b070e0d090e0d090e0d090e0d090d0d09383c3f9ea9b1d1dce6dfecf6e0ecf6dfecf6e0ecf6e0ecf6dfecf6e0ecf6e0ecf6e0ecf6e0edf6e0ecf6e0ecf6e0ecf7e0ecf7dfecf7e0ecf7e0edf7e0edf7e0edf7e2eef6e7f1f7e4eef4deebf4dce8f0d6e2e9cddde9d2dce5d0d5ddced7e5cdd1dac7ced8c6d3dec2ccd4c7d6e2ccd5deccd5deccd9e8ced6e0cdd8e8d1dae4ccd6dfc9dae7ccd8e1cbd7e0cadae8ccd8e1c9d4dbc8d7e3c8d7e3cdd9e0cdd7ded3dce4d7e1ead7e1ead9e2ebdde4eadde5ebdde5ebdde5ebdde5ebdde5ebdde5ebdde5ebdde5ebdde5ebdde5ebdee5ebdfe8eee4eff7dfedf7d8e9f7d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6d6e7f6"
+        },
+        "cuts": [
+          30.37
+        ],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 8,
+            "image": "/portfolio/films/akatsuki-60s-m1.webp"
+          },
+          {
+            "at": 33,
+            "image": "/portfolio/films/akatsuki-60s-m2.webp"
+          },
+          {
+            "at": 52,
+            "image": "/portfolio/films/akatsuki-60s-m3.webp"
+          }
+        ]
+      },
+      {
+        "slug": "nexus-geek-60s",
+        "title": {
+          "pt": "Nexus Geek · 60 s",
+          "en": "Nexus Geek · 60 s",
+          "es": "Nexus Geek · 60 s"
+        },
+        "description": {
+          "pt": "O site conceito seção por seção: heróis, quadrinhos, séries, games e tech gear. Quadro a quadro do site rodando, sem trilha. Projeto de estudo, sem vínculo com os donos da marca.",
+          "en": "The concept site section by section: heroes, comics, series, games and tech gear. Frame by frame from the running site, no soundtrack. A study project, not affiliated with the brand's owners.",
+          "es": "El sitio conceptual sección por sección: héroes, cómics, series, juegos y tech gear. Cuadro a cuadro del sitio en marcha, sin banda sonora. Proyecto de estudio, sin vínculo con los dueños de la marca."
+        },
+        "tags": [
+          {
+            "pt": "Playwright",
+            "en": "Playwright",
+            "es": "Playwright"
+          },
+          {
+            "pt": "FFmpeg",
+            "en": "FFmpeg",
+            "es": "FFmpeg"
+          }
+        ],
+        "image": "/portfolio/films/nexus-geek-60s-poster.webp",
+        "video": "/portfolio/films/nexus-geek-60s.mp4",
+        "fps": 30,
+        "frames": 1800,
+        "duration": 60,
+        "sound": false,
+        "tint": {
+          "rate": 3,
+          "colours": "7372627473627372627372627271617271617171617271617271617372627372627372627372627372627271616d6d5f60615654574f42474231332f1f2424151b1e13181b11161a11161a11161a11161a11161a11161a11151a11151a11151a11161a11161a11151a11161a12171b13181d14181d15171d14171c11151b0d141b0c131b0b121b0b141c0a131a09121a141b1f1c2224202526212727212727212727212727212727212727212727212727212627222727252928282c2a272b29272b282529252427222427221b2121121a1d0d161b171e231c22271f242921252b21252b21252b21252b21252b21252b21252b21252b21252b21252b21252b23262b23262b23262b21232821222620212615181f0e131b0b121909111a091119131a2419202a1b212b1b212b1b212b1b212b1b212b1b212b1b212b1b212b1b212b1b212c1c222d1e232e20253121263122263021242d20232c1f232b151b230e151c0a14190813180e192016202919232e1b252f1b25301b25301b25301b25301b25301b25301b25301b25301b25301b25301c26311d26321d26331f28352029372027351f2634171e2a1018220d151f0d161f0b131c131c251c252d1f28301f28311f29311f29311f29311f29311f29311f29311f29311f29311f29311f2931202931202a32222c34222b35222a341f2831171f291118230e16210e15210e15210e15210e15210e15210e15210e15200e15200e15200e15200e1520"
+        },
+        "cuts": [],
+        "wave": "",
+        "unofficial": true,
+        "section": "apresentacoes",
+        "brand": null,
+        "objective": {
+          "pt": "Mostrar o site inteiro em um minuto",
+          "en": "Show the whole site in one minute",
+          "es": "Mostrar el sitio entero en un minuto"
+        },
+        "madeFor": [],
+        "posted": [],
+        "date": "2026-12-21",
+        "wide": true,
+        "moments": [
+          {
+            "at": 1.5,
+            "image": "/portfolio/films/nexus-geek-60s-m1.webp"
+          },
+          {
+            "at": 10.5,
+            "image": "/portfolio/films/nexus-geek-60s-m2.webp"
+          },
+          {
+            "at": 50,
+            "image": "/portfolio/films/nexus-geek-60s-m3.webp"
+          }
+        ]
       },
       {
         "slug": "kavita-comercial",
@@ -8086,17 +8825,6 @@
         "es": "Hablar por WhatsApp"
       }
     },
-    "foyer": [
-      "showreel",
-      "terral-filme",
-      "kavita-comercial",
-      "novela-nvidia",
-      "cosmos",
-      "loja-iphone-filme",
-      "gojinho-voz",
-      "resumo-logica",
-      "cinnamon-code"
-    ],
     "skill": {
       "name": "MilWeb Video Studio",
       "url": "https://github.com/rickjs2005/milweb-video-studio",
@@ -8198,7 +8926,7 @@
     "wall": {
       "atlas": "/portfolio/films/wall-atlas.webp",
       "columns": 18,
-      "rows": 11,
+      "rows": 13,
       "frames": 3,
       "order": [
         "cosmos",
@@ -8238,6 +8966,17 @@
         "one-piece-filme",
         "loja-iphone-filme",
         "isso-nao-e-um-jogo",
+        "imperio-cafe-60s",
+        "panico-de-estado-60s",
+        "one-piece-60s",
+        "age-of-dragons-60s",
+        "spiderman-bnd-60s",
+        "vingadores-60s",
+        "as-copas-60s",
+        "real-madrid-60s",
+        "atlas-politico-60s",
+        "akatsuki-60s",
+        "nexus-geek-60s",
         "kavita-comercial",
         "site-importa",
         "auditoria",
@@ -8266,7 +9005,87 @@
         "sede-youtube",
         "arvore-de-natal"
       ]
-    }
+    },
+    "walks": [
+      {
+        "slug": "terral-filme",
+        "from": 3,
+        "to": 23,
+        "sheet": "/portfolio/films/terral-filme-walk.webp",
+        "still": "/portfolio/films/terral-filme-still.webp",
+        "frames": 48,
+        "columns": 6,
+        "rows": 8,
+        "trace": "3232232332322332335456c9b8g2cae7ecead96bbb1egggjihmlnoypb1u1twspmjpoplqhmhqihighm311112212124542565547776695437716elcfif8gb5hcaadcba9qhdhnjgcjk2tkr2qnxo3kggkdjdcee37754757almic86426p2k3krq1zkj5mi10kgg1d111111112222336838688898643325d2mk6gkh7oijmqj4monnqlsvnmktuulcopymnnrsmlkqhiohfjde9ca778gehsp7jc59a3l3m3wu7sq2mni1jc22",
+        "traces": "motion",
+        "cuts": []
+      },
+      {
+        "slug": "cosmos",
+        "from": 1,
+        "to": 21,
+        "sheet": "/portfolio/films/cosmos-walk.webp",
+        "still": "/portfolio/films/cosmos-still.webp",
+        "frames": 48,
+        "columns": 12,
+        "rows": 4,
+        "trace": "iijkjkkllmmmmnnnnonnonooooooooooooonnonnnnnmnnmnnnmnnmmnmmnnmmmmmmmlmmmmmmllmllmllllllmlmlmmqromqnmmmlllllllllllllmsnnopmmmmmnmnnnnnnnnnnsronroonoonnonnonooooootporpoooooonnoonnonnnntpooqoonnnnnonmnnmnonnqromqonooooppppponnnmmmsonopllkklkkllkkllklllrqmlqnmmmmmmnmmnnmnnmmnspoqonnnnoooooooooooonspopqonnnonoonnooooooorrpo",
+        "traces": "sound",
+        "cuts": []
+      },
+      {
+        "slug": "kavita-comercial",
+        "from": 3,
+        "to": 23,
+        "sheet": "/portfolio/films/kavita-comercial-walk.webp",
+        "still": "/portfolio/films/kavita-comercial-still.webp",
+        "frames": 48,
+        "columns": 12,
+        "rows": 4,
+        "trace": "ednnkdmhomhlidmnglgbimkkmnmbmmmlkhdfeeeeljihiolmprpphnkoodmlempjimhkfmkcommjdmhinlidcceggonghkrgnmgedjolegklefkgmoflnfllmfkmmgioeiflllhhgedfeeghhghlrloqklgdopphkkgicldnkdmnkjckmckhmolebcfopphooolenignmdgmfclmmlkfcdddedeeomhhhmgpjljmmgmqpnmglklmgpnlonflmmhnphlhnjmnfiifdcakonnppmhlhkldhedmmigjnieefffgdefjliihnrnlqronnnmi",
+        "traces": "sound",
+        "cuts": [
+          5.53,
+          10.23,
+          12.37,
+          16.73,
+          21.97
+        ]
+      },
+      {
+        "slug": "novela-nvidia",
+        "from": 20,
+        "to": 40,
+        "sheet": "/portfolio/films/novela-nvidia-walk.webp",
+        "still": "/portfolio/films/novela-nvidia-still.webp",
+        "frames": 48,
+        "columns": 6,
+        "rows": 8,
+        "trace": "sm1qrmqnhrqksoqlllri7qqob7nid65300000000000000000000000001coqnddtmdqqlnsrocriensm7q9po6epnppqonroeppnnacllg91000000007iosqp9opnmssqook7iso4rppq4nqmhnlnm0bqo0ll29odqflrqqjrsohkabolpqnmie500000000000oqqrtrrqhn7ppgimqqkoqoiogjpqog8414300fspopistppnqtqhpc0pqppmqpmqrqrpfoolhqqqqqpqrkkqppm9kj9pqkspqj7ngnohrpoppho0fopnhd40101",
+        "traces": "sound",
+        "cuts": [
+          23.53,
+          27.2,
+          32.2
+        ]
+      },
+      {
+        "slug": "sede-youtube",
+        "from": 10,
+        "to": 30,
+        "sheet": "/portfolio/films/sede-youtube-walk.webp",
+        "still": "/portfolio/films/sede-youtube-still.webp",
+        "frames": 48,
+        "columns": 6,
+        "rows": 8,
+        "trace": "nreinkgonjhonopoqpjogipohlom8mpmgd989978ipiq8jqof8ggfiinbooppikoqcgbpolpoi9mlfonmonh9miennldaopmomca88alrgkp6polj8prnmfeinmjliljfdc8887e887698896751100000000000qr8opbdoqqn85pngjpnnnl6klnooml8000goldnnlejigmoqrn5ijmpkkponmo0krdcfjhogmnnibd40300jplqnqpl9jpk7kqogb8lmfa25000000000hrnrlemjjmorm7oblpogl9imnm6h6hoj80020bqobor",
+        "traces": "sound",
+        "cuts": [
+          12.17,
+          22.63
+        ]
+      }
+    ]
   },
   "office": {
     "headline": {

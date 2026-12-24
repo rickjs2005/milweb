@@ -4,11 +4,12 @@ import { CHARACTER_MODEL_IDS } from "@/game/characters/contract";
 import { interactablesAt } from "@/game/interaction/interactables";
 import { MINDING } from "@/game/staff/brain";
 import { Crew, forgetGreetings, meetingPlace, navigationOf } from "@/game/staff/crew";
-import { approachOf, routineOf, sharesOf } from "@/game/staff/routines";
+import { approachOf, routineOf, SHARE_RANGE, sharesOf } from "@/game/staff/routines";
 import { galleryView, inGalleryPicture } from "@/game/world/floors/lab/galleryView";
 import { GALLERY, GALLERY_SIDE } from "@/game/world/floors/lab/plan";
 import { HQ } from "@/game/world/layout";
 import { cabinSpot, floorById, ROOM } from "@/game/world/places";
+import { BENCHES } from "@/game/world/floors/atelier/plan";
 
 /**
  * The people who work on the floors (16 Dec 2026): what they do when nobody needs them, how they
@@ -58,7 +59,13 @@ describe("the people of the departments", () => {
         const where = `${floor}/${spot.id}`;
         for (const id of Object.keys(spot.who)) expect(ids.has(id as never), where).toBe(true);
         expect(spot.x, where).toBeGreaterThan(ROOM.west + 0.5);
-        expect(spot.x, where).toBeLessThan(HQ.lifts.wallX - 3);
+        // A place nobody goes to by themselves (what the visitor asks for sends them there) may be by the lifts' wall, off their doors.
+        const sent = Object.keys(spot.who).length === 0;
+        if (!sent) expect(spot.x, where).toBeLessThan(HQ.lifts.wallX - 3);
+        else {
+          expect(spot.x, where).toBeLessThan(HQ.lifts.wallX - 0.6);
+          if (spot.x > HQ.lifts.wallX - 3) for (const door of HQ.lifts.centersZ) expect(Math.abs(spot.z - door), where).toBeGreaterThan(HQ.lifts.doorWidth / 2 + 0.6);
+        }
         expect(spot.z, where).toBeGreaterThan(ROOM.back + 0.5);
         expect(spot.z, where).toBeLessThan(ROOM.front - 0.5);
         for (const point of [approachOf(spot), spot.meet, spot.meetAlso, ...(spot.asides ?? []), ...(spot.exits ?? [])]) {
@@ -75,7 +82,9 @@ describe("the people of the departments", () => {
       for (const member of crewOf(floor)) {
         const id = member.definition.id;
         expect(routine.spots.some((spot) => spot.id === routine.homes[id]), `${id}'s place`).toBe(true);
-        expect(routine.spots.filter((spot) => (spot.who[id] ?? 0) > 0).length, `${id}'s places`).toBeGreaterThanOrEqual(3);
+        const places = routine.spots.filter((spot) => (spot.who[id] ?? 0) > 0);
+        // Whoever has a desk of their own (Andre, at the studio's) stays at it.
+        expect(places.length, `${id}'s places`).toBeGreaterThanOrEqual(places.some((spot) => spot.swivel) ? 1 : 3);
       }
     }
   });
@@ -83,6 +92,8 @@ describe("the people of the departments", () => {
   it("keep out of where visitors stand for things, or step aside from it", () => {
     for (const floor of GUIDE_FLOORS) {
       for (const spot of routineOf(floor).spots) {
+        // Sent there by what the visitor is using, they stand beside it with them (brain.ts, `asked`).
+        if (Object.keys(spot.who).length === 0) continue;
         const shares = sharesOf(floor, spot);
         // A place beside what visitors come for is given up to them: it needs somewhere to step to.
         if (shares.length > 0) expect(spot.asides?.length ?? 0, `${floor}/${spot.id}`).toBeGreaterThanOrEqual(2);
@@ -120,7 +131,10 @@ describe("the people of the departments", () => {
         const [a, b] = crew.brains;
         if (a!.spot && a!.spot === b!.spot) expect.fail(`${floor}: both at ${a!.spot.id}`);
       });
-      for (const brain of crew.brains) expect(visited.get(brain.id)!.size, `${floor}: ${brain.id} went to ${[...visited.get(brain.id)!].join(", ")}`).toBeGreaterThanOrEqual(3);
+      for (const brain of crew.brains) {
+        const stays = routine.spots.some((spot) => spot.swivel && (spot.who[brain.id] ?? 0) > 0);
+        expect(visited.get(brain.id)!.size, `${floor}: ${brain.id} went to ${[...visited.get(brain.id)!].join(", ")}`).toBeGreaterThanOrEqual(stays ? 1 : 3);
+      }
       // Colleagues get together: a report or a look over the work, a few times in seven minutes.
       expect(met, `${floor}: meetings`).toBeGreaterThanOrEqual(2);
     }
@@ -172,6 +186,23 @@ describe("the people of the departments", () => {
     });
     expect(attended).toBe(true);
     expect(["working", "observing", "walking", "talking", "presenting", "idle", "returning"]).toContain(theo.state);
+  });
+
+  it("work at the atelier's bench of concepts from behind it, under the sheets of games, in nobody's way to a sheet", () => {
+    const floor = "sketches";
+    const routine = routineOf(floor);
+    const home = routine.spots.find((spot) => spot.id === routine.homes[SPECIALISTS[floor].id])!;
+    expect(home.id).toBe("concepts");
+    // Between the bench and the wall, facing the room over it.
+    expect(home.z).toBeGreaterThan(BENCHES.concepts.z1);
+    expect(home.x).toBeGreaterThan(BENCHES.concepts.x0);
+    expect(home.x).toBeLessThan(BENCHES.concepts.x1);
+    expect(home.faces!.z).toBeLessThan(home.z);
+    // Nowhere near where a visitor stands for a sheet.
+    expect(sharesOf(floor, home)).toEqual([]);
+    for (const sheet of interactablesAt(floor).filter((thing) => thing.kind === "draft")) {
+      expect(Math.hypot(sheet.position[0] - home.x, sheet.position[2] - home.z), sheet.id).toBeGreaterThan(SHARE_RANGE);
+    }
   });
 
   it("do not stop for a visitor walking past", () => {

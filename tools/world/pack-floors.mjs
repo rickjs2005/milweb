@@ -18,7 +18,7 @@ const manifestPath = join(root, "src/game/world/floors/manifest.json");
 const layout = JSON.parse(readFileSync(join(root, "src/game/world/layout/floors.json"), "utf8"));
 
 /** What a floor's GLB may contain. The runtime matches materials by name. */
-const SURFACES = ["concrete", "blackstone", "paving", "terrace", "steel", "plaster", "asphalt", "water", "rug"];
+const SURFACES = ["concrete", "blackstone", "paving", "terrace", "steel", "plaster", "asphalt", "water", "rug", "wood", "felt"];
 const LIGHTS = ["light_cove", "light_interior", "light_line", "light_ground", "light_window"];
 const KNOWN = new Set([...SURFACES, ...LIGHTS, "metal", "glass"]);
 const NODES = new Set(["Floor_Static", "Floor_Lights", "Floor_Glass", "Floor_Frames"]);

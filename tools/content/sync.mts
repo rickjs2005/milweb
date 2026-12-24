@@ -17,7 +17,7 @@ import { SOCIAL } from "../../../milweb/src/data/social";
 import { buildProjectGuide } from "../../../milweb/src/data/project-guide";
 import { DELIVERABLES, FAIR_PRICE, FAQ, LAB, LAB_PAGE, PROCESS, PROFILE, TECH, UI } from "../../../milweb/src/lib/content";
 import { extraBySlug } from "./extras";
-import { EXTRA_FILMS, FACTS, FOYER, LIGHT_SECTION, SECTIONS, SKILL } from "./films";
+import { EXTRA_FILMS, FACTS, LIGHT_SECTION, ONE_TAKE, SECTIONS, SKILL, WALKS, type Walk } from "./films";
 import { FEATURED, FILM_POSTERS, FLOORS, PROJECT_FILMS, UNOFFICIAL } from "./floors";
 
 const SITE_PUBLIC = path.resolve("../milweb/public");
@@ -172,7 +172,8 @@ const EDIT_CACHE = path.resolve("node_modules/.cache/hq-films");
 function filmEdit(file: string, sound: boolean): FilmEdit {
   mkdirSync(EDIT_CACHE, { recursive: true });
   const kept = path.join(EDIT_CACHE, `${path.basename(file, ".mp4")}.json`);
-  if (existsSync(kept) && statSync(kept).mtimeMs >= statSync(file).mtimeMs) return JSON.parse(readFileSync(kept, "utf8")) as FilmEdit;
+  const looked = (edit: FilmEdit): FilmEdit => (ONE_TAKE.includes(path.basename(file, ".mp4")) ? { ...edit, cuts: [] } : edit);
+  if (existsSync(kept) && statSync(kept).mtimeMs >= statSync(file).mtimeMs) return looked(JSON.parse(readFileSync(kept, "utf8")) as FilmEdit);
   const scenes = run("ffmpeg", ["-v", "error", "-i", file, "-an", "-vf", `scale=160:-2,select='gt(scene,${CUT_SCORE})',metadata=print:file=-`, "-f", "null", "-"]);
   const cuts: number[] = [];
   for (const [, at] of scenes.matchAll(/pts_time:([\d.]+)/g)) {
@@ -198,7 +199,92 @@ function filmEdit(file: string, sound: boolean): FilmEdit {
   }
   const edit = { cuts, wave };
   writeFileSync(kept, JSON.stringify(edit));
-  return edit;
+  return looked(edit);
+}
+
+/** A loudness as one base-36 figure, from WAVE_FLOOR dB under full (0) up to full (z). */
+const figure = (level: number) => Math.max(0, Math.min(35, Math.round(level * 35))).toString(36);
+
+/** The frames of a walked film's excerpt: how many, how large each, how many to a row (a wide film's, an upright one's). */
+const SHEET = { frames: 48, wide: { cell: [400, 225], columns: 6 }, upright: { cell: [225, 400], columns: 12 } } as const;
+/** How many columns the excerpt's trace is measured in. */
+const TRACE_COLUMNS = 320;
+
+/**
+ * A film that can be walked through (films.ts, WALKS): its excerpt as one sheet of SHEET.frames frames,
+ * evenly through it, each from the middle of its share; the frame the main screen rests on; and the
+ * trace that runs along the floor — its loudness, or, for a film with no sound, how much its picture
+ * changes from frame to frame (FFmpeg's scene score, summed): measured both, and called what it is.
+ */
+function walkOf(walk: Walk) {
+  const clip = media.find((candidate) => candidate.slug === walk.slug);
+  if (!clip?.video) {
+    console.warn(`[content] "${walk.slug}" is not on the media floor: it cannot be walked through`);
+    return null;
+  }
+  const page = path.join(MEDIA, "..", clip.video);
+  const master = walk.source ? path.resolve("..", walk.source) : page;
+  const from = existsSync(master) ? master : page;
+  const length = walk.to - walk.from;
+  const { cell, columns } = clip.wide ? SHEET.wide : SHEET.upright;
+  const rows = SHEET.frames / columns;
+  const sheet = path.join(FILMS, `${walk.slug}-walk.webp`);
+  const still = path.join(FILMS, `${walk.slug}-still.webp`);
+  const kept = path.join(EDIT_CACHE, `${walk.slug}.walk.json`);
+  const stamp = `${from}|${statSync(from).size}|${walk.from}|${walk.to}|${walk.still}|${SHEET.frames}|${cell.join("x")}|${TRACE_COLUMNS}`;
+  const before = existsSync(kept) ? (JSON.parse(readFileSync(kept, "utf8")) as { stamp: string; trace: string }) : null;
+  let trace = before?.trace ?? "";
+  if (before?.stamp !== stamp || !existsSync(sheet) || !existsSync(still)) {
+    const grab = (args: readonly string[]) => {
+      const done = spawnSync("ffmpeg", ["-v", "error", ...args, "-f", "image2pipe", "-vcodec", "png", "-"], { maxBuffer: 64 * 1024 * 1024 });
+      if (done.status !== 0 || done.stdout.length === 0) throw new Error(`[content] no frames of ${walk.slug}: ${done.stderr.toString().slice(-300)}`);
+      return done.stdout;
+    };
+    const step = length / SHEET.frames;
+    const tiles = grab(["-ss", String(walk.from + step / 2), "-t", String(length), "-i", from, "-vf", `fps=${SHEET.frames}/${length}:round=down:start_time=0,scale=${cell[0]}:${cell[1]}:flags=lanczos,tile=${columns}x${rows}`, "-frames:v", "1"]);
+    pending.push(sharp(tiles).webp({ quality: 74 }).toFile(sheet));
+    const picture_ = grab(["-ss", String(walk.still), "-i", from, "-frames:v", "1"]);
+    pending.push(sharp(picture_).resize(clip.wide ? 1600 : 810, clip.wide ? 900 : 1440, { fit: "cover", withoutEnlargement: true }).webp({ quality: 82 }).toFile(still));
+    trace = clip.sound ? loudnessOf(page, walk) : motionOf(page, walk);
+    mkdirSync(EDIT_CACHE, { recursive: true });
+    writeFileSync(kept, JSON.stringify({ stamp, trace }));
+  }
+  pictures += 2;
+  return { slug: walk.slug, from: walk.from, to: walk.to, sheet: `/portfolio/films/${walk.slug}-walk.webp`, still: `/portfolio/films/${walk.slug}-still.webp`, frames: SHEET.frames, columns, rows, trace, traces: clip.sound ? "sound" : "motion", cuts: walk.cuts };
+}
+/** The pictures of the walked films still being written. */
+const pending: Promise<unknown>[] = [];
+
+/** How loud an excerpt is as it goes. */
+function loudnessOf(file: string, { from, to }: Walk): string {
+  const pcm = spawnSync("ffmpeg", ["-v", "error", "-ss", String(from), "-t", String(to - from), "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { maxBuffer: 64 * 1024 * 1024 });
+  if (pcm.status !== 0) throw new Error(`[content] ffmpeg could not hear ${file}: ${pcm.stderr.toString().slice(-300)}`);
+  const samples = new Int16Array(pcm.stdout.buffer, pcm.stdout.byteOffset, Math.floor(pcm.stdout.length / 2));
+  const per = Math.max(1, Math.floor(samples.length / TRACE_COLUMNS));
+  let trace = "";
+  for (let column = 0; column < TRACE_COLUMNS; column += 1) {
+    let sum = 0;
+    for (let at = column * per; at < Math.min(samples.length, (column + 1) * per); at += 1) sum += (samples[at]! / 32768) ** 2;
+    const db = sum > 0 ? 20 * Math.log10(Math.sqrt(sum / per)) : -Infinity;
+    trace += figure((db + WAVE_FLOOR) / WAVE_FLOOR);
+  }
+  return trace;
+}
+
+/** How much an excerpt's picture changes as it goes: FFmpeg's scene score of each frame against the one before, summed in each column, the most of them full. */
+function motionOf(file: string, { from, to }: Walk): string {
+  const said = run("ffmpeg", ["-v", "error", "-ss", String(from), "-t", String(to - from), "-i", file, "-an", "-vf", "scale=320:-2,select='gte(scene,0)',metadata=print:file=-", "-f", "null", "-"]);
+  const sums = new Array<number>(TRACE_COLUMNS).fill(0);
+  let time = 0;
+  for (const line of said.split(/\r?\n/)) {
+    const at = /pts_time:([\d.]+)/.exec(line)?.[1];
+    if (at !== undefined) time = Number(at);
+    const score = /scene_score=([\d.]+)/.exec(line)?.[1];
+    if (score !== undefined) sums[Math.min(TRACE_COLUMNS - 1, Math.floor((time / (to - from)) * TRACE_COLUMNS))]! += Number(score);
+  }
+  // Its square root: the small moves of a scroll show beside its leaps.
+  const most = Math.max(...sums, 1e-6);
+  return sums.map((sum) => figure(Math.sqrt(sum / most))).join("");
 }
 
 /**
@@ -223,6 +309,30 @@ async function poster(source: string | null, film: string, name: string, at = FI
   pictures += 1;
   bytes += statSync(to).size;
   return `/portfolio/films/${name}-poster.webp`;
+}
+
+/**
+ * The frames that tell what a film goes through (films.ts, `moments`): taken from the film the site
+ * plays, small, each with its second, so that whoever picks one lands on that very picture.
+ */
+async function momentsOf(film: string, name: string, at: readonly number[], closeUp?: readonly [number, number, number, number]): Promise<{ at: number; image: string }[]> {
+  const shown: { at: number; image: string }[] = [];
+  for (const [index, second] of at.entries()) {
+    const frame = spawnSync("ffmpeg", ["-v", "error", "-ss", String(second), "-i", film, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], { maxBuffer: 32 * 1024 * 1024 });
+    if (frame.status !== 0 || frame.stdout.length === 0) throw new Error(`[content] no frame of ${name} at ${second} s`);
+    const file = `${name}-m${index + 1}.webp`;
+    const picture_ = sharp(frame.stdout);
+    if (closeUp) {
+      const { width = 960, height = 540 } = await picture_.metadata();
+      const [x, y, w, h] = closeUp;
+      picture_.extract({ left: Math.round(x * width), top: Math.round(y * height), width: Math.round(w * width), height: Math.round(h * height) });
+    }
+    await picture_.resize(384, 216, { fit: "cover" }).webp({ quality: 74 }).toFile(path.join(FILMS, file));
+    pictures += 1;
+    bytes += statSync(path.join(FILMS, file)).size;
+    shown.push({ at: second, image: `/portfolio/films/${file}` });
+  }
+  return shown;
 }
 
 type Words = { pt: string; en: string; es: string };
@@ -435,6 +545,7 @@ for (const film of EXTRA_FILMS) {
     brand: film.brand,
     ...factsOf(film.slug),
     wide: measure.width > measure.height,
+    ...(film.moments ? { moments: await momentsOf(to, film.slug, film.moments, film.closeUp) } : {}),
   });
 }
 
@@ -447,7 +558,7 @@ for (const [slug, films] of Object.entries(PROJECT_FILMS)) {
 // films came above: the light site's first, then the list of films.ts.
 media.sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section));
 
-// The video wall over the Content Wall (15 Dec 2026, Rick: "do outro lado poderia ser igual
+// Every film of the room in one picture (made for the video wall of 15 Dec 2026, Rick: "do outro lado poderia ser igual
 // aquela tela jornal nacional com monte imagens passando"): three frames of every film of the
 // room, upright (a film made wide shows its middle, filling the cell), in one picture the wall's
 // screens read from. Made again only when the films changed.
@@ -491,6 +602,8 @@ async function wallAtlas(): Promise<{ atlas: string; columns: number; rows: numb
   return result;
 }
 const videoWall = await wallAtlas();
+const walks = WALKS.map(walkOf).filter((walk) => walk !== null);
+await Promise.all(pending);
 
 // Rick's own picture, for the office's panel: the one the light site already shows.
 let avatar: string | null = null;
@@ -531,12 +644,12 @@ const portfolio = {
     sub: LAB_PAGE.sub,
     madeWith: LAB_PAGE.madeWith,
     call: { title: LAB_PAGE.ctaTitle, message: LAB_PAGE.ctaWhats, button: LAB_PAGE.ctaButton },
-    // The films with a poster in the foyer, in the order they hang (films.ts: FOYER), and the
-    // skill they are made with, as its own repository describes it.
-    foyer: FOYER.filter((slug) => media.some((clip) => clip.slug === slug && clip.video)),
+    // The skill they are made with, as its own repository describes it.
     skill: SKILL,
     // The video wall's picture: three frames of each film, in `order`, row after row.
     wall: videoWall,
+    // The films that can be walked through on the room's floor (films.ts: WALKS), the first the one it opens on.
+    walks,
   },
   office: {
     headline: PROFILE.headline ?? null,

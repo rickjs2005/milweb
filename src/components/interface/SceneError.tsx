@@ -17,7 +17,7 @@ export function SceneError() {
   const error = useExperience((state) => state.error);
   const retry = useExperience((state) => state.retry);
   const retryButton = useRef<HTMLButtonElement>(null);
-  const { error: words, brand, index, light } = useDictionary();
+  const { error: words, brand, index, light, stage } = useDictionary();
   const locale = useLocale();
 
   const visible = phase === "error" && error !== null;
@@ -61,6 +61,17 @@ export function SceneError() {
           >
             {words.retry}
           </button>
+          <a
+            href={`#${TEXT_INDEX_ID}`}
+            onClick={(event) => {
+              event.preventDefault();
+              openTextIndex("projects");
+            }}
+            className="hq-label hq-link"
+            data-testid="error-projects"
+          >
+            {stage.lost}
+          </a>
           <a
             href={`#${TEXT_INDEX_ID}`}
             onClick={(event) => {

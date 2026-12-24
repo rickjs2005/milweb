@@ -159,12 +159,13 @@ test.describe("the building's sound", () => {
     test.skip(await rendersInSoftware(page), SOFTWARE);
     await startPlaying(page);
     await page.getByTestId("menu-toggle").click();
-    await page.getByTestId("go-lab").click();
-    await expect(hud(page)).toHaveAttribute("data-place", "lab", { timeout: 60_000 });
+    // The office's doors open on a visitor still in the cabin (the Lab's, on one already out in the hall).
+    await page.getByTestId("go-office").click();
+    await expect(hud(page)).toHaveAttribute("data-place", "office", { timeout: 60_000 });
     await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
-    await expect(hud(page)).toHaveAttribute("data-soundscape", "lab:lift");
+    await expect(hud(page)).toHaveAttribute("data-soundscape", "office:lift");
     expect((await walkTo(page, { x: 10, z: -6.3 })).reached).toBe(true);
-    await expect(hud(page)).toHaveAttribute("data-soundscape", "lab");
+    await expect(hud(page)).toHaveAttribute("data-soundscape", "office");
     expect(errors).toEqual([]);
   });
 });

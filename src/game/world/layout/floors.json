@@ -8,14 +8,14 @@
     {
       "id": "projects",
       "level": 1, "mirror": true,
-      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
+      "guide": {"x": 5.5, "z": -11.6, "looks": {"x": 9.2, "z": -8.9}, "stand": {"x": 6.35, "z": -11.05}},
       "ceiling": 4.5,
       "walls": "concrete",
       "screen": {"width": 2.4, "height": 1.5, "panelWidth": 3.0, "panelHeight": 2.25},
       "exhibits": [
-        {"x": 7.605, "z": -3.6, "face": "+x"},
+        {"x": -7.065, "z": -13.5, "face": "+x"},
         {"x": 9.3725, "z": 0.0, "face": "-z"},
-        {"x": 12.6325, "z": 0.0, "face": "-z"},
+        {"x": 0.27, "z": -13.5, "face": "+x"},
         {"x": 7.065, "z": -3.6, "face": "-x"},
         {"x": 5.2975, "z": 0.0, "face": "-z"},
         {"x": 2.0375, "z": 0.0, "face": "-z"},
@@ -32,11 +32,11 @@
         {"x": -12.6325, "z": -17.1, "face": "+z"},
         {"x": -9.3725, "z": -17.1, "face": "+z"},
         {"x": -7.605, "z": -13.5, "face": "-x"},
-        {"x": -7.065, "z": -13.5, "face": "+x"},
+        {"x": 7.605, "z": -3.6, "face": "+x"},
         {"x": -5.2975, "z": -17.1, "face": "+z"},
         {"x": -2.0375, "z": -17.1, "face": "+z"},
         {"x": -0.27, "z": -13.5, "face": "-x"},
-        {"x": 0.27, "z": -13.5, "face": "+x"},
+        {"x": 12.6325, "z": 0.0, "face": "-z"},
         {"x": 2.0375, "z": -17.1, "face": "+z"},
         {"x": 5.2975, "z": -17.1, "face": "+z"},
         {"x": 7.065, "z": -13.5, "face": "-x"}
@@ -51,8 +51,10 @@
       ],
       "blocks": [
         {"id": "bench-west", "x0": -5.47, "x1": -1.87, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true},
-        {"id": "bench-east", "x0": 1.87, "x1": 5.47, "z0": -9.0, "z1": -8.1, "height": 0.45, "glow": true},
-        {"id": "quote-desk", "x0": 9.65, "x1": 12.35, "z0": -14.94, "z1": -14.22, "height": 0.92, "glow": true, "top": true, "halo": 9, "blotter": {"x0": 10.64, "x1": 11.36, "z0": -14.79, "z1": -14.37}}
+        {"id": "stage-wall", "x0": 2.95, "x1": 3.4, "z0": -11.45, "z1": -5.65, "height": 4.05, "built": true},
+        {"id": "stage-plinth", "x0": 3.4, "x1": 4.62, "z0": -11.2, "z1": -5.9, "height": 0.9, "built": true},
+        {"id": "watch-stand", "x0": 7.72, "x1": 8.18, "z0": -5.95, "z1": -5.49, "height": 1.45, "built": true},
+        {"id": "quote-desk", "x0": 10.75, "x1": 13.35, "z0": -15.35, "z1": -14.35, "height": 0.92, "built": true}
       ],
       "rugs": [
         {"x0": 8.5, "x1": 13.5, "z0": -4.5, "z1": -0.9},
@@ -65,7 +67,16 @@
         {"x0": 8.5, "x1": 13.5, "z0": -16.2, "z1": -12.6}
       ],
       "mural": {"z": -8.55, "width": 6.3, "text": 5.4, "height": 2.7, "centre": 2.25},
+      "show": {
+        "sight": {"slug": "aurex-timepieces", "x": 7.95, "z": -5.72, "side": 0.4, "height": 1.0, "stand": {"x": 8.75, "z": -6.15}, "reach": 0.95},
+        "panel": {"x": 3.43, "z": -8.55, "width": 5.2, "height": 2.925, "centre": 2.39},
+        "plinth": {"x0": 3.4, "x1": 4.62, "z0": -11.2, "z1": -5.9, "height": 0.9, "foot": 0.34},
+        "stand": {"x": 6.1, "z": -8.55, "reach": 1.7},
+        "bench": {"x0": 10.75, "x1": 13.35, "z0": -15.35, "z1": -14.35, "height": 0.92, "stand": {"x": 12.05, "z": -13.1}, "reach": 1.35, "keeper": {"x": 10.15, "z": -15.0}},
+        "board": {"x": 7.605, "z": -14.4, "width": 4.5, "height": 2.7, "centre": 1.95, "stand": {"x": 8.95, "z": -12.95}, "reach": 1.0}
+      },
       "bays": {
+        "moved": [{"piece": 0, "to": "brands"}, {"piece": 2, "to": "more"}, {"piece": 19, "to": "highlights"}, {"piece": 23, "to": "highlights"}],
         "label": {"centre": 3.6, "width": 5.4, "height": 0.4},
         "list": [
           {"id": "highlights", "x": 11.0025, "wall": "front", "pieces": 3},
@@ -81,90 +92,54 @@
       "pitch": {
         "statement": {"x": 7.605, "z": -14.4, "face": "+x", "width": 4.68, "height": 2.88, "centre": 1.8, "wash": {"offset": 1.35, "strength": 40}},
         "delivers": {"x": 11.0025, "z": -17.1, "face": "+z", "width": 6.2, "height": 2.7, "centre": 2.07, "wash": {"offset": 1.35, "strength": 44}},
-        "stand": {"x": 11.0, "z": -13.3},
-        "reach": 1.7
+        "stand": {"x": 12.05, "z": -13.1},
+        "reach": 0
       }
     },
     {
       "id": "media",
       "level": 2,
-      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
+      "guide": {"x": 2.26, "z": -4.4, "looks": {"x": -1.74, "z": -4.4}, "stand": {"x": 4.1, "z": -4.6}},
       "mirror": true,
       "ceiling": 6.3,
       "walls": "blackstone",
-      "screen": {"width": 1.44, "height": 2.56, "centre": 2.25, "panelWidth": 1.72, "panelHeight": 2.84, "proud": 0.09, "wash": 1.35},
-      "exhibits": [
-        {"x": 11.74, "z": -17.1, "face": "+z"},
-        {"x": 8.86, "z": -17.1, "face": "+z", "wide": true},
-        {"x": 5.98, "z": -17.1, "face": "+z"},
-        {"x": 3.1, "z": -17.1, "face": "+z", "wide": true},
-        {"x": 0.22, "z": -17.1, "face": "+z"},
-        {"x": -2.66, "z": -17.1, "face": "+z", "wide": true},
-        {"x": -5.54, "z": -17.1, "face": "+z"},
-        {"x": -8.42, "z": -17.1, "face": "+z", "wide": true},
-        {"x": -11.3, "z": -17.1, "face": "+z"}
-      ],
-      "stations": [
-        {"id": "creator", "face": "-z", "x0": 1.6, "x1": 12.6},
-        {"id": "technology", "face": "-z", "x0": -9.4, "x1": -2.2}
-      ],
+      "exhibits": [],
       "blocks": [
-        {"id": "desk-editing", "x0": -10.45, "x1": -9.65, "z0": -10.45, "z1": -6.65, "height": 0.78, "top": true, "halo": 6},
-        {"id": "desk-technology", "x0": -7.5, "x1": -4.1, "z0": -0.85, "z1": -0.05, "height": 0.78, "top": true, "halo": 6}
+        {"id": "desk-editing", "x0": 0.7, "x1": 2.0, "z0": -7.5, "z1": -3.2, "height": 0.76, "built": true}
       ],
       "chair": {"width": 0.56, "depth": 0.54, "seat": 0.47, "pad": 0.07, "rest": 0.64, "back": 0.96, "backDepth": 0.06, "base": 0.4},
       "chairs": [
-        {"id": "desk-editing-chair", "x": -9.0, "z": -8.55, "facing": "-x"},
-        {"id": "desk-technology-chair", "x": -4.85, "z": -1.3, "facing": "+z"}
+        {"id": "desk-editing-chair", "x": 2.62, "z": -4.4, "facing": "-x", "live": true},
+        {"id": "desk-visitor-chair", "x": 2.62, "z": -6.25, "facing": "-x", "live": true}
       ],
       "props": [
-        {"id": "desk-editing-stand-l", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -7.53, "z1": -7.47},
-        {"id": "desk-editing-monitor-l", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -8.0, "z1": -7.0, "screen": {"face": "+x", "strength": 3}},
-        {"id": "desk-editing-stand-m", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -8.58, "z1": -8.52},
-        {"id": "desk-editing-monitor-m", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -9.05, "z1": -8.05, "screen": {"face": "+x", "strength": 3}},
-        {"id": "desk-editing-stand-r", "material": "steel", "x0": -10.2, "x1": -10.08, "y0": 0.78, "y1": 0.88, "z0": -9.63, "z1": -9.57},
-        {"id": "desk-editing-monitor-r", "material": "blackstone", "x0": -10.14, "x1": -10.1, "y0": 0.86, "y1": 1.46, "z0": -10.1, "z1": -9.1, "screen": {"face": "+x", "strength": 3}},
-        {"id": "desk-editing-keys", "material": "steel", "x0": -9.95, "x1": -9.79, "y0": 0.78, "y1": 0.8, "z0": -8.9, "z1": -8.2},
-        {"id": "desk-editing-faders", "material": "steel", "x0": -9.98, "x1": -9.76, "y0": 0.78, "y1": 0.81, "z0": -7.6, "z1": -7.05},
-        {"id": "desk-technology-stand-l", "material": "steel", "x0": -4.58, "x1": -4.52, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
-        {"id": "desk-technology-monitor-l", "material": "blackstone", "x0": -4.86, "x1": -4.24, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
-        {"id": "desk-technology-stand-r", "material": "steel", "x0": -7.08, "x1": -7.02, "y0": 0.78, "y1": 0.86, "z0": -0.48, "z1": -0.36},
-        {"id": "desk-technology-monitor-r", "material": "blackstone", "x0": -7.36, "x1": -6.74, "y0": 0.84, "y1": 1.22, "z0": -0.44, "z1": -0.4, "screen": {"face": "-z", "strength": 3}},
-        {"id": "desk-technology-keys", "material": "steel", "x0": -6.12, "x1": -5.48, "y0": 0.78, "y1": 0.8, "z0": -0.54, "z1": -0.38}
+        {"id": "desk-editing-ultrawide", "material": "blackstone", "x0": 1.0, "x1": 1.04, "y0": 0.9, "y1": 1.46, "z0": -6.14, "z1": -4.56, "screen": {"face": "+x", "strength": 2.4}}
       ],
-      "bigScreen": {"z": -8.55, "width": 3.0375, "height": 5.4, "centre": 3.2},
-      "boards": {"width": 3.6, "height": 3.9, "centre": 3.2, "near": -4.05, "far": -13.05},
-      "cinema": {"seat": {"x": -9.4, "z": -8.55}, "facing": -90, "fit": {"seat": 0.47, "back": 0.4}, "camera": {"position": [-3.5, 1.8, -8.35], "target": [-14.4, 1.7, -8.55], "fov": 44}, "upright": {"position": [-4.0, 1.9, -8.4], "target": [-14.4, 1.0, -8.55], "fov": 28}, "stand": {"x": -7.2, "z": -8.55}, "reach": 1.4}
+      "bigScreen": {"z": -8.55, "width": 9.216, "height": 5.184, "centre": 3.06},
+      "studio": {
+        "general": 38,
+        "glow": 2.2,
+        "cove": 95,
+        "graze": 14,
+        "foot": 26,
+        "wash": 60,
+        "archive_lamp": 60,
+        "strip": {"x0": 9.6, "x1": -13.0, "z": -9.3, "width": 1.9, "lead": 0.6},
+        "desk": {"x0": 0.7, "x1": 2.0, "z0": -7.5, "z1": -3.2, "height": 0.76, "chamfer": 0.55, "monitor": {"z": -5.35}, "keyboard": -4.45, "wheel": -4.98, "panel": -5.75, "button": -6.45},
+        "archive": {"x0": -8.7, "x1": 4.7, "y0": 0.55, "y1": 3.95, "line_top": 2.56, "line_foot": 1.18},
+        "set": {
+          "x0": -5.6, "x1": 4.6, "z": -13.6, "fill": -14.3, "height": 3.6, "door": [-15.3, -13.75],
+          "wash": 24, "cove": 48, "down": 44,
+          "stool": {"x": -3.3, "z": -15.35, "height": 0.72},
+          "camera": {"x": 0.2, "y": 1.42, "z": -15.35},
+          "softbox": {"x": -1.75, "y": 1.95, "z": -14.15, "strength": 80},
+          "mic": {"x": -2.1, "z": -16.7, "y": 1.75, "tip": 2.05, "over": 0.2}
+        },
+        "skill": {"x0": 5.9, "x1": 12.7, "y0": 1.0, "y1": 3.35}
+      },
+      "cinema": {"seat": {"x": 2.22, "z": -6.25}, "facing": -90, "fit": {"seat": 0.47, "back": 0.4}, "camera": {"position": [5.4, 1.95, -7.4], "target": [-14.4, 1.42, -8.45], "fov": 28}, "upright": {"position": [4.6, 1.95, -8.4], "target": [-14.4, -1.7, -8.55], "fov": 30}, "stand": {"x": 3.55, "z": -6.25}, "reach": 0.95}
     },
-    {
-      "id": "sketches",
-      "level": 3,
-      "guide": {"x": 10.4, "z": -8.55, "looks": {"x": 14.4, "z": -8.55}},
-      "ceiling": 4.5,
-      "walls": "concrete",
-      "exhibits": [
-        {"x": 11.25, "z": -17.1, "face": "+z"},
-        {"x": 6.75, "z": -17.1, "face": "+z"},
-        {"x": 2.25, "z": -17.1, "face": "+z"},
-        {"x": -2.25, "z": -17.1, "face": "+z"},
-        {"x": -6.75, "z": -17.1, "face": "+z"},
-        {"x": -11.25, "z": -17.1, "face": "+z"},
-        {"x": -9.0, "z": 0.0, "face": "-z"},
-        {"x": -4.5, "z": 0.0, "face": "-z"},
-        {"x": 0.0, "z": 0.0, "face": "-z"},
-        {"x": 4.5, "z": 0.0, "face": "-z"},
-        {"x": 9.0, "z": 0.0, "face": "-z"}
-      ],
-      "blocks": [
-        {"id": "table", "x0": -7.2, "x1": 0.0, "z0": -9.45, "z1": -7.65, "height": 0.9, "glow": true, "top": true, "paper": 0.09}
-      ],
-      "mural": {"z": -8.55, "width": 10.8, "height": 2.7, "centre": 2.25, "wash": {"offset": 1.3, "strength": 36}},
-      "general": 12,
-      "luminaires": [
-        {"id": "over-table", "x0": -6.75, "x1": -0.45, "z0": -8.685, "z1": -8.415, "y0": 2.88, "y1": 2.97, "role": "light_interior", "strength": 48, "emitter": 0.12, "rods": [-5.85, -1.35]}
-      ],
-      "washStrength": 36
-    },
+    {"id": "sketches", "level": 3, "atelier": true, "guide": {"x": -9.3, "z": -5.3, "looks": {"x": -6.0, "z": -6.4}}, "ceiling": 8.4, "walls": "concrete", "exhibits": [], "blocks": [], "general": 12, "luminaires": [{"id": "over-table", "x0": -6.75, "x1": -0.45, "z0": -8.685, "z1": -8.415, "y0": 2.88, "y1": 2.97, "role": "light_interior", "strength": 48, "emitter": 0.12, "rods": [-5.85, -1.35]}], "washStrength": 36},
     {
       "id": "lab",
       "level": 4,

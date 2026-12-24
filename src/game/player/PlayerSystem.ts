@@ -141,6 +141,16 @@ export class PlayerSystem {
     if (!same) this.chair = chair;
   }
 
+  /** Whether the character is drawn in its chair, whole: not on its way into it or out. */
+  get seated(): boolean {
+    return this.sitting !== null && this.sitting === this.chair && this.veil === 1;
+  }
+
+  /** How high the top of its head is in the world, in the pose it is in. */
+  crown(): number {
+    return this.avatar.crown();
+  }
+
   /** Puts what is drawn of the character back on its feet, where its body is. */
   /**
    * Takes the character out of the picture, or lets it back in: it dissolves where it stands and

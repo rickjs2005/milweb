@@ -13,6 +13,7 @@ import {
   ShaderMaterial,
   Vector4,
 } from "three";
+import { nightUniforms } from "@/game/world/night/night";
 import { buildDistrict, CITY_HAZE, CITY_HAZE_DENSITY, DISTRICT, type Tower } from "./district";
 
 /** What distance does to the city: it sinks into the glow of its own lights. */
@@ -20,6 +21,8 @@ export const HAZE = /* glsl */ `
 uniform float uHaze;
 vec3 hazed( vec3 colour, float distance ) {
 	float amount = 1.0 - exp( -distance * uHaze );
+	// The towers of the plaza's own block stay dark and sharp; behind them the air thickens, row by row.
+	amount += ( 1.0 - amount ) * 0.26 * smoothstep( 240.0, 1000.0, distance );
 	// Past a mile there is nothing but the glow: the far end of the city is the sky's horizon.
 	amount = mix( amount, 1.0, smoothstep( 1300.0, 2400.0, distance ) );
 	return mix( colour, vec3( ${CITY_HAZE.map((value) => value.toFixed(4)).join(", ")} ), amount );
@@ -37,12 +40,39 @@ float hash( vec2 p ) {
 const TOWER_VERTEX = /* glsl */ `
 attribute vec4 aTower; // width, height, depth, seed
 attribute float aGlass;
+uniform float uNight;
 
 varying vec3 vLocal;  // metres from the tower's own corner
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec4 vTower;
 varying float vGlass;
+flat varying vec3 vCrew; // the offices of this wall that keep their own hours: which three bays, which floor, how lit
+
+${HASH}
+
+// Once in a while somebody goes home, or comes back for something. On half of the walls of the
+// city one group of three offices keeps its own hours: it goes out, or comes on, over a couple of
+// seconds, once in a minute or two. Which group, and when, is written in the tower and the wall:
+// turning round draws nothing anew. Worked out here, once a wall, and not for every window.
+vec3 crewOf( float seed, vec3 size, float glass ) {
+	float side = dot( abs( normal.xz ), vec2( 1.0, 2.0 ) ) + ( normal.x + normal.z > 0.0 ? 4.0 : 0.0 );
+	vec2 key = vec2( seed * 131.7, side * 7.3 );
+	if ( abs( normal.y ) > 0.5 || hash( key ) > 0.5 ) return vec3( -9.0, -9.0, 0.0 );
+	float along = abs( normal.x ) > 0.5 ? size.z : size.x;
+	float own = hash( key + 3.1 );
+	float bays = floor( along / mix( 2.9, 1.55, glass ) / 3.0 );
+	float spell = 45.0 + 60.0 * own;
+	float beat = uNight / spell + own * 17.0;
+	float count = floor( beat );
+	float before = step( 0.5, hash( vec2( count - 1.0, own * 97.0 ) ) );
+	float now = step( 0.5, hash( vec2( count, own * 97.0 ) ) );
+	return vec3(
+		floor( hash( key + 5.7 ) * bays ),
+		2.0 + floor( hash( key + 9.2 ) * max( size.y / 3.7 - 4.0, 1.0 ) ),
+		mix( before, now, smoothstep( 0.0, 2.6, fract( beat ) * spell ) )
+	);
+}
 
 void main() {
 	vec4 world = modelMatrix * instanceMatrix * vec4( position, 1.0 );
@@ -51,6 +81,7 @@ void main() {
 	vWorld = world.xyz;
 	vTower = aTower;
 	vGlass = aGlass;
+	vCrew = crewOf( aTower.w, aTower.xyz, aGlass );
 	gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -61,6 +92,7 @@ varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec4 vTower;
 varying float vGlass;
+flat varying vec3 vCrew;
 
 ${HASH}
 ${HAZE}
@@ -99,22 +131,26 @@ void main() {
 		// The ground floor is a lobby, and it is lit.
 		lit = max( lit, step( cell.y, 0.5 ) * 0.9 );
 
-		// Warm office light, some floors whiter and a few cold; no two windows equally bright.
+		// Three offices of this wall may be keeping their own hours (see crewOf).
+		vec2 theirs = step( abs( vec2( floor( cell.x / 3.0 ), cell.y ) - vCrew.xy ), vec2( 0.25 ) );
+		lit = mix( lit, vCrew.z, theirs.x * theirs.y );
+
+		// Office light in several warm whites; no two windows equally bright.
 		float tint = hash( vec2( cell.y * 3.3 + seed * 17.0, floor( cell.x * 0.25 ) ) );
-		vec3 lamp = mix( vec3( 1.0, 0.7, 0.4 ), vec3( 1.0, 0.88, 0.72 ), smoothstep( 0.45, 0.7, tint ) );
-		lamp = mix( lamp, vec3( 0.72, 0.84, 1.0 ), step( 0.93, tint ) );
+		vec3 lamp = mix( vec3( 1.0, 0.62, 0.3 ), vec3( 1.0, 0.79, 0.54 ), smoothstep( 0.35, 0.75, tint ) );
+		lamp = mix( lamp, vec3( 1.0, 0.9, 0.76 ), step( 0.93, tint ) );
 		float level = 0.12 + 0.5 * pow( hash( cell * 1.7 + seed * 5.0 ), 1.6 );
 		// Brighter under the ceiling, and here and there a blind half down.
 		float blind = step( 0.72, hash( cell * 2.3 + seed * 3.0 ) ) * step( inCell.y, 0.55 );
 		level *= ( 0.7 + 0.45 * inCell.y ) * ( 1.0 - 0.7 * blind );
 
-		vec3 wall = mix( vec3( 0.014, 0.013, 0.013 ), vec3( 0.008, 0.011, 0.016 ), vGlass );
+		vec3 wall = mix( vec3( 0.014, 0.013, 0.013 ), vec3( 0.0094, 0.0099, 0.0112 ), vGlass );
 		// The street lights the first few floors from below.
 		wall += vec3( 0.05, 0.034, 0.018 ) * exp( -vLocal.y / 11.0 );
 		// Unlit glass still shows the sky's own faint glow, more at a glancing angle.
 		vec3 view = normalize( cameraPosition - vWorld );
 		float glance = pow( 1.0 - abs( dot( vNormal, view ) ), 3.0 );
-		vec3 pane = wall + vec3( 0.03, 0.035, 0.045 ) * ( 0.25 + glance ) * mix( 0.5, 1.0, vGlass );
+		vec3 pane = wall + vec3( 0.0315, 0.0325, 0.036 ) * ( 0.25 + glance ) * mix( 0.5, 1.0, vGlass );
 		vec3 lighted = lamp * level * mix( 0.75, 1.1, vGlass );
 
 		// Far off a window is smaller than a pixel: the wall becomes its own average.
@@ -225,9 +261,9 @@ void main() {
 	vec4 view = modelViewMatrix * vec4( position, 1.0 );
 	gl_Position = projectionMatrix * view;
 	vSteady = step( aPhase, -0.5 );
-	gl_PointSize = clamp( mix( 2.2, 1.5, vSteady ) * uScale / max( -view.z, 1.0 ), 1.5, 9.0 );
-	// A slow pulse, each tower on its own beat.
-	float pulse = 0.35 + 0.65 * smoothstep( 0.55, 1.0, sin( uTime * 1.9 + aPhase * 6.2831 ) * 0.5 + 0.5 );
+	gl_PointSize = clamp( 1.5 * uScale / max( -view.z, 1.0 ), mix( 3.0, 1.5, vSteady ), mix( 5.0, 9.0, vSteady ) );
+	// It breathes, slowly, each tower in its own time: a point that is there, never a flash.
+	float pulse = 0.62 + 0.38 * smoothstep( 0.0, 1.0, sin( uTime * 0.9 + aPhase * 6.2831 ) * 0.5 + 0.5 );
 	vGlow = mix( pulse, 0.8, vSteady );
 }
 `;
@@ -244,12 +280,13 @@ void main() {
 }
 `;
 
-/** Scene-linear vermilion: the towers' warning lights are the building's one colour. */
-const SIGNAL = [1.0, 0.078, 0.0] as const; // #ff4f00, scene-linear
+/** Scene-linear red of the towers' warning lights: not the monogram's orange, which is the building's alone. */
+const WARNING = [0.9, 0.035, 0.018] as const;
 /** Where people stand to look at the city: the middle of the headquarters' plaza. */
 const PLAZA_Z = 30;
-/** Towers this tall carry a warning light. */
-const BEACON_HEIGHT = 105;
+/** Towers this tall may carry a warning light, and this many of them do: a few points, not a constellation. */
+const BEACON_HEIGHT = 88;
+const BEACON_SHARE = 0.5;
 /** Where the boulevard's lamps take over from the plaza's own lines of light. */
 const FORECOURT_START = 60;
 
@@ -291,7 +328,7 @@ export class CityDistrict {
         name: "city-towers",
         vertexShader: TOWER_VERTEX,
         fragmentShader: TOWER_FRAGMENT,
-        uniforms: { uHaze: this.haze },
+        uniforms: { uHaze: this.haze, uNight: nightUniforms.uNight },
       }),
       towers.length,
     );
@@ -344,8 +381,10 @@ export class CityDistrict {
     const lights: number[] = [];
     const lightPhases: number[] = [];
     for (const entry of towers) {
-      if (entry.height <= BEACON_HEIGHT) continue;
-      lights.push(entry.x, entry.height + 1.2, entry.z);
+      if (entry.height <= BEACON_HEIGHT || entry.seed > BEACON_SHARE) continue;
+      // On the corner of the roof towards the plaza, on the side of the avenue or away from it.
+      const corner = entry.seed * 100 - Math.floor(entry.seed * 100) < 0.5 ? -1 : 1;
+      lights.push(entry.x + corner * (entry.width / 2 - 0.5), entry.height + 0.9, entry.z - Math.sign(entry.z - PLAZA_Z) * (entry.depth / 2 - 0.5));
       lightPhases.push(entry.seed);
     }
     const lamp = (x: number, z: number) => {
@@ -376,7 +415,7 @@ export class CityDistrict {
         name: "city-beacons",
         vertexShader: BEACON_VERTEX,
         fragmentShader: BEACON_FRAGMENT,
-        uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uColour: { value: [...SIGNAL] } },
+        uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uColour: { value: [...WARNING] } },
         blending: AdditiveBlending,
         transparent: true,
         depthWrite: false,
@@ -388,7 +427,8 @@ export class CityDistrict {
     this.root.add(this.ground, this.walls, this.beacons);
   }
 
-  /** @param viewportHeight in drawing-buffer pixels, for the size of the warning lights */
+  /** @param time seconds of the night (night.ts)
+   *  @param viewportHeight in drawing-buffer pixels, for the size of the warning lights */
   update(time: number, viewportHeight: number): void {
     this.ground.material.uniforms.uTime!.value = time;
     this.beacons.material.uniforms.uTime!.value = time;

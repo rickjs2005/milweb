@@ -3,77 +3,52 @@
 import { useEffect, useState } from "react";
 import { firstName, GUIDES, HOST, isGuideFloor, RECEPTIONIST, SPECIALISTS, staffById } from "@/data/characters";
 import { isNetworkId, socialUrl } from "@/data/social";
+import { worksOf } from "@/data/portfolio";
 import { playerInput } from "@/game/input/InputState";
-import { interactableById, type Interactable } from "@/game/interaction/interactables";
+import type { Interactable } from "@/game/interaction/interactables";
 import { staffOf } from "@/game/staff/reach";
-import { useDictionary } from "@/i18n/LocaleProvider";
-import { type DeskAnswer, useInteraction } from "@/store/interaction";
+import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
+import { stageOf } from "@/data/stage";
+import { useCrew } from "@/store/crew";
+import { useShow } from "@/store/show";
+import { useInteraction } from "@/store/interaction";
+import { useLobby } from "@/store/lobby";
 import { useSettings } from "@/store/settings";
 import { useWorld } from "@/store/world";
+import { memberOf, usePost } from "./CrewParts";
+import { LobbyCaption, useStops } from "./LobbyPanels";
 
 /** How long a hello stays on screen, in seconds: time to read it walking. */
 const HELLO_SECONDS = 7;
-/** The receptionist's hello asks something: it stays longer, time to answer. */
-const ASK_SECONDS = 14;
-
-/** The answers to her question, in the order of their keys. */
-const DESK_ANSWERS: readonly DeskAnswer[] = ["tour", "hurry"];
-const DESK_KEYS: Readonly<Partial<Record<string, DeskAnswer>>> = { Digit1: "tour", Numpad1: "tour", Digit2: "hurry", Numpad2: "hurry" };
-
-/** The visitor answers her from where they are: the desk opens on the part they asked for. */
-function answerDesk(answer: DeskAnswer) {
-  const desk = interactableById("reception");
-  if (desk) useInteraction.getState().askDesk(answer, desk);
-}
 
 /**
- * What somebody of the house says when they wave — the receptionist in the lobby, the host in
- * the office: their name over one line, for a few seconds. It is said again whenever they greet
- * again (the visitor went away and came back). The receptionist asks a question with hers (does
- * the visitor want to see the building, or are they in a hurry?), and its two answers are right
- * there: a click, a tap, or the keys 1 and 2 open the desk on the part asked for. Nothing waits
- * for it: whoever walks on, walks on.
+ * What somebody of the house says when they wave — the host in the office, the guide of a floor:
+ * their name over one line, for a few seconds. It is said again whenever they greet again (the
+ * visitor went away and came back). The receptionist is not among them: she waves and says nothing,
+ * and talks to whoever comes to talk to her (LobbyPanels.tsx).
  */
-function Hello({ touch }: { touch: boolean }) {
+function Hello() {
   const hails = useWorld((state) => state.hails);
   const hailer = useWorld((state) => state.hailer);
   const place = useWorld((state) => state.place);
   const visitor = useSettings((state) => state.visitorName).trim();
-  const { reception, host, guides, genesis } = useDictionary();
+  const { host, guides, genesis, neural } = useDictionary();
   // Greetings made before this interface was on screen are not news, and one that has had its
   // time is over.
   const [before] = useState(() => useWorld.getState().hails);
   const [over, setOver] = useState(0);
 
-  const seconds = hailer === "receptionist" ? ASK_SECONDS : HELLO_SECONDS;
   useEffect(() => {
     if (hails === 0) return;
-    const timer = window.setTimeout(() => setOver(hails), seconds * 1000);
+    const timer = window.setTimeout(() => setOver(hails), HELLO_SECONDS * 1000);
     return () => window.clearTimeout(timer);
-  }, [hails, seconds]);
+  }, [hails]);
 
-  const saying = hails > before && hails !== over;
-  // Her question can be answered from the keyboard while it is on screen, not from a field.
-  const asking = saying && hailer === "receptionist";
-  useEffect(() => {
-    if (!asking) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const field = event.target as HTMLElement | null;
-      if (field && (field.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName))) return;
-      const answer = DESK_KEYS[event.code];
-      if (!answer) return;
-      event.preventDefault();
-      answerDesk(answer);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [asking]);
-
-  if (!saying) return null;
+  if (hails <= before || hails === over) return null;
   // The guide of the floor the visitor is on: its name and what it is, over what it says.
   if (hailer === "guide") {
-    if (!isGuideFloor(place)) return null;
+    // The media floor's people have a conversation of their own (CrewParts.tsx).
+    if (!isGuideFloor(place) || place === "media" || place === "projects") return null;
     return (
       <p
         key={hails}
@@ -85,6 +60,21 @@ function Hello({ touch }: { touch: boolean }) {
           {GUIDES[place].name} · {guides.kind}
         </span>
         {guides.hello(place, visitor)}
+      </p>
+    );
+  }
+  // Leon, once a visit, to whoever comes to the post of the Lab's core.
+  if (hailer === "core") {
+    return (
+      <p
+        key={hails}
+        className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
+        data-testid="core-says"
+      >
+        <span className="hq-label mb-1.5 block text-signal">
+          {GUIDES.lab.name} · {guides.kind}
+        </span>
+        {neural.leon}
       </p>
     );
   }
@@ -103,39 +93,44 @@ function Hello({ touch }: { touch: boolean }) {
       </p>
     );
   }
-  if (hailer === "host") {
-    return (
-      <p
-        key={hails}
-        className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
-        data-testid="host-hello"
-      >
-        <span className="hq-label mb-1.5 block text-signal">{HOST.name}</span>
-        {host.hello(visitor)}
-      </p>
-    );
-  }
   return (
-    <div key={hails} className="flex flex-col items-center motion-safe:animate-[hq-rise_0.45s_ease-out]" data-testid="greeter-hello">
-      <p className="hq-over-scene max-w-md text-center text-base leading-snug text-paper">
-        <span className="hq-label mb-1.5 block text-signal">{RECEPTIONIST.name}</span>
-        {reception.hello(firstName(RECEPTIONIST.name), visitor)}
-      </p>
-      <div className="pointer-events-auto mt-3 flex flex-wrap justify-center gap-2" data-testid="greeter-answers">
-        {DESK_ANSWERS.map((answer, index) => (
-          <button
-            key={answer}
-            type="button"
-            className="inline-flex min-h-11 items-center gap-3 border border-line-strong bg-ink/70 px-4 text-sm text-paper backdrop-blur-sm transition-colors hover:border-signal focus-visible:border-signal"
-            onClick={() => answerDesk(answer)}
-            data-testid={`greeter-${answer}`}
-          >
-            {!touch && <kbd className="border border-signal-deep px-2 py-0.5 font-mono text-xs text-signal">{index + 1}</kbd>}
-            <span>{reception[answer]}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <p
+      key={hails}
+      className="hq-over-scene max-w-md text-center text-base leading-snug text-paper motion-safe:animate-[hq-rise_0.45s_ease-out]"
+      data-testid="host-hello"
+    >
+      <span className="hq-label mb-1.5 block text-signal">{HOST.name}</span>
+      {host.hello(visitor)}
+    </p>
+  );
+}
+
+/**
+ * In a cabin with a floor decided on, the key rides there: it has been chosen once. This is the way to choose
+ * another: a click, a tap, or the key 2, said beside it.
+ */
+function OtherFloor({ target, touch }: { target: Interactable; touch: boolean }) {
+  const { lobby } = useDictionary();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code !== "Digit2" && event.code !== "Numpad2") return;
+      event.preventDefault();
+      useInteraction.getState().use(target);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [target]);
+  return (
+    <button
+      type="button"
+      className="pointer-events-auto inline-flex min-h-11 items-center gap-3 border border-line bg-ink/60 px-4 text-sm text-ash backdrop-blur-sm transition-colors hover:border-signal hover:text-paper focus-visible:border-signal"
+      onClick={() => useInteraction.getState().use(target)}
+      data-testid="lift-other"
+    >
+      {!touch && <kbd className="border border-line-strong px-2 py-0.5 font-mono text-xs">2</kbd>}
+      <span>{lobby.lift.other}</span>
+    </button>
   );
 }
 
@@ -198,7 +193,19 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
   const target = useInteraction((state) => state.target);
   const pointed = useInteraction((state) => state.pointed);
   const open = useInteraction((state) => state.panel !== null);
-  const { interact, guides } = useDictionary();
+  const { interact, guides, studio, stage, lobby } = useDictionary();
+  const stop = useStops();
+  // On a phone held on its side the lobby's prompt goes to the foot of the screen, beside the stick: over the middle it would cover whoever it is about.
+  const ground = useWorld((state) => state.place === "ground");
+  // At the lifts, the floor decided on in the lobby; and whether a lift has answered for it.
+  const destination = useLobby((state) => (target?.place === "ground" ? state.destination : null));
+  const called = useLobby((state) => state.call?.cabin ?? null);
+  const locale = useLocale();
+  const staged = useShow((state) => state.slug);
+  const exploring = useInteraction((state) => state.exploring);
+  const near = useCrew((state) => state.near);
+  const saying = useCrew((state) => state.cue?.who ?? null);
+  const post = usePost();
 
   // A thing that leads to a network has a card of its own, in place of the one-line prompt:
   // the one pointed at, and the one within reach (they are the same thing, most of the time).
@@ -211,27 +218,55 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
   const keyed = target ?? pointed;
   // A project of the Projects floor is entered: its presentation fills the screen.
   const label = target
-    ? target.kind === "exhibit" && target.place === "projects"
+    ? target.kind === "stage"
+      ? (stageOf(target.slug ?? staged)?.explore?.[locale] ?? stage.explore(worksOf("projects").find((work) => work.slug === (target.slug ?? staged))?.title ?? ""))
+      : target.kind === "exhibit" && target.place === "projects"
       ? interact.enter
+      : target.kind === "draft"
+        ? // A sheet of the atelier's benches: the action, and the sketch's name.
+          `${interact.prompts.draft} · ${worksOf("sketches").find((work) => work.slug === target.slug)?.title ?? ""}`
       : target.kind === "guide" && isGuideFloor(target.place)
         ? // The director by name, or the specialist.
           staffById(staffOf(target) ?? "")?.rank === "specialist"
           ? guides.specialists[target.place].talk
           : guides.talk[target.place]
+        : target.kind === "walk" && exploring
+          ? // Going through the film: the key watches it from where one is.
+            studio.walk.here
+          : target.kind === "reception"
+            ? lobby.talk(firstName(RECEPTIONIST.name))
+            : target.kind === "lift" && destination
+              ? lobby.lift.go(stop(destination))
+              : target.kind === "call" && destination
+                ? called === null
+                  ? lobby.lift.call(stop(destination))
+                  : lobby.lift.change
         : interact.prompts[target.kind]
     : null;
+  // Stepping into the lift that answered is the ride: nothing is asked again there.
+  const riding = target?.kind === "lift" && destination !== null && called === target.index;
 
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-6 ${touch ? "bottom-44" : "bottom-24"}`}
+      className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-6 ${touch ? (ground ? "bottom-44 [@media(max-height:500px)]:bottom-7" : "bottom-44") : "bottom-24"}`}
       aria-live="polite"
     >
-      {!open && <Hello touch={touch} />}
+      {!open && <Hello />}
+      {!open && <LobbyCaption />}
       {!open &&
         cards.map((card) => (
           <SocialCard key={card.slug} target={card} keyed={keyed?.kind === "social" && keyed.slug === card.slug} touch={touch} />
         ))}
-      {label && target && !open && !within && (
+      {/* Who it is, what they do here and what they were at, before they are spoken to. */}
+      {near && target?.kind === "guide" && target.place === "media" && !open && saying !== near.who && (
+        <p className="hq-over-scene text-center text-sm leading-snug text-paper" data-testid="crew-near" data-who={near.who} data-doing={near.doing}>
+          <span className="hq-label mb-1 block text-signal">
+            {memberOf(near.who).definition.name} · {post(near.who)}
+          </span>
+          {studio.crew.doing[near.doing]}
+        </p>
+      )}
+      {label && target && !open && !within && !riding && (
         <button
           type="button"
           className="pointer-events-auto inline-flex min-h-12 items-center gap-4 border border-line-strong bg-ink/70 px-5 text-sm text-paper backdrop-blur-sm transition-colors hover:border-signal focus-visible:border-signal"
@@ -248,6 +283,7 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
           <span>{label}</span>
         </button>
       )}
+      {target?.kind === "lift" && destination && !open && !riding && <OtherFloor target={target} touch={touch} />}
     </div>
   );
 }

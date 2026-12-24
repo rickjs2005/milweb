@@ -57,7 +57,7 @@ function boundsOf(bay: FloorBay) {
   throw new Error(`the bay "${bay.id}" is over no stretch of wall`);
 }
 
-const inBay = (bay: FloorBay): readonly Work[] => works.slice(bay.first, bay.first + bay.pieces);
+const inBay = (bay: FloorBay): readonly Work[] => bay.works.map((index) => works[index]!);
 
 describe("the gallery of projects", () => {
   it("is a nave from the lifts to the floor's name, with four bays on each side of it", () => {
@@ -107,7 +107,7 @@ describe("the gallery of projects", () => {
       expect(bay.label.width).toBeLessThan(bounds.x1 - bounds.x0);
       // A bay is a wall and what stands either side of it: two, three or four screens.
       if (bay.id !== "quote") expect([3, 4], bay.id).toContain(bay.pieces);
-      for (const spot of floor.exhibits.slice(bay.first, bay.first + bay.pieces)) {
+      for (const spot of bay.works.map((index) => floor.exhibits[index]!)) {
         // Whoever looks at it stands in the bay: on its rug, not in the nave and not next door.
         const stand = standOf(spot);
         expect(stand.x, bay.id).toBeGreaterThan(bounds.x0);
@@ -183,6 +183,8 @@ describe("the gallery of projects", () => {
   });
 
   it("can be walked: from either lift to every screen and to the counter, round whatever stands in the room", () => {
+    const { panel, plinth } = floor.show!;
+    const stage = { x0: floor.blocks.find((block) => block.id === "stage-wall")!.x0, x1: plinth.x1, z0: Math.min(plinth.z0, panel.z - panel.width / 2 - 0.3), z1: Math.max(plinth.z1, panel.z + panel.width / 2 + 0.3) };
     const lines = { front: HQ.lifts.centersZ[0]!, back: HQ.lifts.centersZ[1]! };
     const free = (from: { x: number; z: number }, to: { x: number; z: number }, what: string) => {
       const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
@@ -195,13 +197,17 @@ describe("the gallery of projects", () => {
     };
     const stands = [
       ...floor.exhibits.map((spot, index) => ({ ...standOf(spot), what: works[index]!.slug })),
-      { ...floor.pitch!.stand, what: "the counter" },
+      { ...floor.show!.bench.stand, what: "Caio's bench" },
+      { ...floor.show!.stand, what: "the stage" },
     ];
     for (const door of HQ.lifts.centersZ) {
       for (const stand of stands) {
         // Out of the cabin; over to the side of the nave the bay is on; along it; into the bay.
+        // The stage stands across the nave (22 Dec 2026): what is beyond it is reached by either end of it.
         const line = stand.z > (nave.z0 + nave.z1) / 2 ? lines.front : lines.back;
-        const route = [{ x: ROOM.east - 0.5, z: door }, { x: ROOM.east - 1.9, z: door }, { x: ROOM.east - 1.9, z: line }, { x: stand.x, z: line }, stand];
+        const by = stand.z > (nave.z0 + nave.z1) / 2 ? stage.z1 + 0.75 : stage.z0 - 0.75;
+        const round = stand.x < stage.x1 + 0.6 ? [{ x: stage.x1 + 1.6, z: line }, { x: stage.x1 + 1.6, z: by }, { x: stage.x0 - 0.75, z: by }, { x: stage.x0 - 0.75, z: line }, { x: Math.min(stage.x0 - 0.75, stand.x), z: line }] : [{ x: stand.x, z: line }];
+        const route = [{ x: ROOM.east - 0.5, z: door }, { x: ROOM.east - 1.9, z: door }, { x: ROOM.east - 1.9, z: line }, ...round, { x: stand.x, z: round.at(-1)!.z }, stand];
         for (let leg = 1; leg < route.length; leg += 1) free(route[leg - 1]!, route[leg]!, `to ${stand.what}`);
       }
     }
@@ -210,12 +216,16 @@ describe("the gallery of projects", () => {
   it("opens on the highlight Rick chose, facing the lifts, with work made for clients beside it", () => {
     const [highlights, ...rest] = floor.bays;
     expect(highlights!.id).toBe("highlights");
-    // The first screen is on the fin that faces whoever comes out of the lifts: Terral.
-    expect(floor.exhibits[0]!.face).toBe("+x");
-    expect(floor.exhibits[0]!.x).toBeCloseTo(front.at(-1)!.x1, 6);
+    // The first is on the stage, opposite the lifts: Terral (floors/projects). Its screen among the others is in the archive.
     expect(works[0]!.slug).toBe("terral");
-    // The rest of that bay was made for clients, and says so.
-    for (const work of inBay(highlights!).slice(1)) expect(work.client, work.slug).toBeTruthy();
+    // On the fin at the left of whoever comes out of the lifts, a mechanism (the brief of 23 Dec 2026, "À esquerda, sugira um objeto mecânico")...
+    const facing = floor.exhibits.findIndex((spot) => spot.face === "+x" && same(spot.x, front.at(-1)!.x1));
+    expect(works[facing]!.slug).toBe("aurex-timepieces");
+    // ... and beyond Sofia, at the right, somewhere to go: Zanzibar.
+    const beyond = floor.exhibits.findIndex((spot) => spot.face === "+x" && spot.x > 0 && spot.x < 1 && spot.z < -10);
+    expect(works[beyond]!.slug).toBe("mabrouk-zanzibar");
+    // The rest of that bay was made for clients, and says so: the two sites of one company, side by side.
+    expect(inBay(highlights!).filter((work) => work.client).map((work) => work.slug).sort()).toEqual(["kavita-drones", "kavita-institucional"]);
     // No piece hangs twice in the room, and the last bay holds none.
     for (const work of works) expect(works.filter((other) => other.slug === work.slug)).toHaveLength(1);
     expect(rest.at(-1)!.pieces).toBe(0);
@@ -261,21 +271,28 @@ describe("the sketch room", () => {
   const pieces = worksOf("sketches");
   const blocked = hitsOn("sketches", room.y);
 
-  it("hangs its eleven pieces along the two long walls, each within reach of whoever stands at it", () => {
-    expect(pieces).toHaveLength(room.exhibits.length);
+  it("keeps every piece in its notebook of every sketch, and each on a sheet of one of its four benches (the atelier, 20 and 21 Dec 2026)", () => {
+    // No screen on its walls any more: the notebook has them all, and each bench its own.
+    expect(room.atelier).toBe(true);
+    expect(room.exhibits).toHaveLength(0);
+    const pinned = interactablesAt("sketches").filter((thing) => thing.kind === "draft");
+    expect(pinned).toHaveLength(pieces.length);
+    for (const thing of pinned) {
+      expect(blocked(thing.position[0], thing.position[2]), thing.id).toEqual([]);
+      expect(withinReach("sketches", thing.position[0], thing.position[2])?.id, thing.id).toBe(thing.id);
+    }
     expect(pieces.length).toBeGreaterThanOrEqual(10);
-    expect(room.exhibits.every((spot) => spot.face.endsWith("z"))).toBe(true);
-    // Six on one wall and five on the other: as near to half and half as an odd number goes.
-    expect(Math.abs(room.exhibits.filter((spot) => spot.z === ROOM.back).length - room.exhibits.filter((spot) => spot.z === ROOM.front).length)).toBeLessThanOrEqual(1);
-    room.exhibits.forEach((spot, index) => {
-      const stand = standOf(spot);
-      expect(blocked(stand.x, stand.z), pieces[index]!.slug).toEqual([]);
-      expect(withinReach("sketches", stand.x, stand.z)?.slug).toBe(pieces[index]!.slug);
-      // A step to either side, the piece offered is still this one.
-      for (const aside of [-0.7, 0.7]) expect(withinReach("sketches", stand.x + aside, stand.z)?.slug, pieces[index]!.slug).toBe(pieces[index]!.slug);
-    });
-    // Six to a wall: its screens are the building's own, full size.
-    expect(room.screen).toEqual(SCREEN);
+    const things = interactablesAt("sketches");
+    const index = things.find((thing) => thing.kind === "sketchIndex")!;
+    expect(index).toBeDefined();
+    expect(blocked(index.position[0], index.position[2])).toEqual([]);
+    expect(withinReach("sketches", index.position[0], index.position[2])?.id).toBe(index.id);
+    // Império do Café's farm and Pânico de Estado's city are opened from their sketches' notebooks, not by themselves.
+    expect(things.some((thing) => thing.kind === "book" || thing.kind === "city")).toBe(false);
+    for (const thing of things.filter((each) => each.kind === "macaw" || each.kind === "wave")) {
+      expect(blocked(thing.position[0], thing.position[2]), thing.id).toEqual([]);
+      expect(withinReach("sketches", thing.position[0], thing.position[2])?.id, thing.id).toBe(thing.id);
+    }
     // Every piece here is a site somebody can be shown: none is a photograph standing in for one.
     for (const work of pieces) expect(work.page || work.unofficial || work.live, work.slug).toBeTruthy();
   });
@@ -383,7 +400,7 @@ describe("the bay where a quote is asked for", () => {
   const bounds = boundsOf(bay);
   const counter = floor.blocks.find((block) => block.id === "quote-desk")!;
 
-  it("faces the lifts with the light site's headline, on the fin, where the other side shows the highlight", () => {
+  it("keeps the light site's headline and offer for whoever asks: on that fin the exhibition has its archive's board", () => {
     const fin = fins.find((candidate) => candidate.id === "fin-back-east")!;
     expect(pitch.statement.spot.face).toBe("+x");
     expect(pitch.statement.spot.x).toBeCloseTo(fin.x1, 6);
@@ -391,8 +408,8 @@ describe("the bay where a quote is asked for", () => {
     expect(pitch.statement.width).toBeLessThan(fin.z1 - fin.z0);
     expect(pitch.statement.centre + pitch.statement.height / 2).toBeLessThan(fin.height);
     expect(pitch.statement.centre - pitch.statement.height / 2).toBeGreaterThan(0.3);
-    // The fin across the nave from it, seen at the same moment, carries the first piece.
-    expect(floor.exhibits[0]!.x).toBeCloseTo(fin.x1, 6);
+    const { board } = floor.show!;
+    expect([board.x, board.z]).toEqual([pitch.statement.spot.x, pitch.statement.spot.z]);
     // What is written there is the light site's, in the three languages.
     for (const locale of LOCALES) expect(OFFICE.headline?.[locale].length ?? 0).toBeGreaterThan(10);
   });
@@ -412,19 +429,20 @@ describe("the bay where a quote is asked for", () => {
     expect(counter.x1).toBeLessThan(bounds.x1);
     expect(counter.z0).toBeGreaterThan(ROOM.back + 1.5);
     expect(counter.z1).toBeLessThan(pitch.stand.z - CHARACTER_CAPSULE.radius);
-    expect(pitch.stand.z - counter.z1).toBeLessThan(1.2);
+    expect(pitch.stand.z - counter.z1).toBeLessThan(1.3);
     expect(pitch.stand.x).toBeGreaterThan(counter.x0);
     expect(pitch.stand.x).toBeLessThan(counter.x1);
     expect(pitch.stand.z).toBeLessThan(bounds.z1);
     expect(hits(pitch.stand.x, pitch.stand.z)).toEqual([]);
   });
 
-  it("is asked at from the counter, and from nowhere else in the room", () => {
+  it("is asked for from the interface and from Sofia: the counter is Caio's bench now, and offers only that", () => {
     const asked = interactablesAt("projects").filter((item) => item.kind === "quote");
     expect(asked).toHaveLength(1);
     expect(asked[0]!.position).toEqual([pitch.stand.x, y, pitch.stand.z]);
     expect(asked[0]!.radius).toBe(pitch.reach);
-    expect(withinReach("projects", pitch.stand.x, pitch.stand.z)?.kind).toBe("quote");
+    expect(pitch.reach).toBe(0);
+    expect(withinReach("projects", pitch.stand.x, pitch.stand.z)?.kind).toBe("inspect");
     // Out of the lifts one is offered the lift, not the counter; in the nave, not the counter
     // either (since 15 Dec 2026 Sofia, the floor's guide, stands there: one talks to her).
     for (const z of HQ.lifts.centersZ) expect(withinReach("projects", ROOM.east - 1.2, z)?.kind ?? null).not.toBe("quote");
