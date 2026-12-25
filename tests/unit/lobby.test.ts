@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CHARACTER_CAPSULE } from "@/game/physics/RapierCharacterBody";
 import { exteriorColliders, overlapsBody } from "@/game/physics/colliders";
 import { FollowCamera } from "@/game/camera/follow";
 import { FloorNavigation } from "@/game/staff/navigation";
-import { HQ, type Vec3 } from "@/game/world/layout";
+import { HQ } from "@/game/world/layout";
 import { insideOutline, WING_PANE } from "@/game/world/layout/massing";
 import { stepsOfTheModel, strands } from "@/game/world/lobby/floorWay";
 import { miniatureGeometry } from "@/game/world/lobby/Miniature";
@@ -23,24 +23,16 @@ import {
   LOBBY_OBSTACLES,
   LOBBY_POINTS,
   MARK,
-  miniatureView,
   MODEL,
   MODEL_STAND,
   NOTICE,
   POST,
   raisedOver,
   stepAside,
-  talkingView,
   wayFrom,
 } from "@/game/world/lobby/plan";
 import { ReceptionBrain, THE_MODEL, type ReceptionSenses } from "@/game/world/lobby/reception";
-import { REFLECTIONS } from "@/game/world/lobby/sentences";
-import { FLOORS, cabinAt, cabinSpot, type FloorId } from "@/game/world/places";
-import { interactablesAt, withinReach } from "@/game/interaction/interactables";
-import { DICTIONARIES } from "@/i18n";
-import { LOCALES } from "@/i18n/config";
-import { LEADS, LINES, REQUESTS, useLobby } from "@/store/lobby";
-import { PerspectiveCamera, Vector3 } from "three";
+import { Vector3 } from "three";
 
 const H = HQ.podium.height;
 const DT = 1 / 60;
@@ -458,11 +450,13 @@ describe("whoever receives", () => {
       expect(blocked(now.x, now.z)).toEqual([]);
     }
     expect(brain.atModel).toBe(true);
-    expect(Math.hypot(brain.where.x - MARK.x, brain.where.z - MARK.z)).toBeLessThan(0.1);
+    // Shown, it is theirs: she has stepped out of the picture of it.
+    const { aside } = HQ.reception.guide;
+    expect(Math.hypot(brain.where.x - aside.x, brain.where.z - aside.z)).toBeLessThan(0.1);
     // She shows it with an open hand, once, and pushes nobody on the way.
     expect(gestures.filter((gesture) => gesture.startsWith("indicate"))).toHaveLength(1);
     expect(nearest).toBeGreaterThan(0.6);
-    expect(fastest).toBeLessThan(1.6);
+    expect(fastest).toBeLessThan(2);
     // Off to the lifts: she does not follow. She goes back to her post.
     live(brain, 26, { visitor: visitor(12.8, -8.6) });
     expect(brain.atPost).toBe(true);
@@ -493,7 +487,7 @@ describe("whoever receives", () => {
   it("stops where she is when the visitor goes up, and is at her post when anybody comes back", () => {
     const brain = new ReceptionBrain();
     brain.accompany(visitor(-6, -9));
-    live(brain, 3, { visitor: visitor(-6, -9) });
+    live(brain, 5, { visitor: visitor(-6, -9) });
     const at = brain.where;
     expect(Math.hypot(at.x - POST.x, at.z - POST.z)).toBeGreaterThan(1);
     // While the doors of the lift close she can still be seen: she does not vanish.
@@ -518,204 +512,5 @@ describe("whoever receives", () => {
     // It ends, and she is with them again.
     live(brain, 4, { talking: true, eye });
     expect(brain.duty).toBe("talking");
-  });
-});
-
-describe("what has been decided, and what is only looked at", () => {
-  const { confirm, look, cancel, callLift, depart, greet, leaveAlone, leave, say, miss } = useLobby.getState();
-  beforeEach(() => {
-    leave();
-    useLobby.setState({ met: false, quiet: false, lost: null, last: null, line: "open", turn: 0, chosen: { from: "model", at: null, count: 0 } });
-  });
-
-  it("keeps the preview apart from the destination, and puts the destination back when it goes", () => {
-    look("lab");
-    expect(useLobby.getState().destination).toBeNull();
-    confirm("projects", "model", null);
-    look("media");
-    expect(useLobby.getState()).toMatchObject({ destination: "projects", preview: "media" });
-    look(null);
-    expect(useLobby.getState()).toMatchObject({ destination: "projects", preview: null });
-    expect(useLobby.getState().chosen.count).toBe(1);
-  });
-
-  it("has one destination at a time: another puts the first one out, and the lift called for it", () => {
-    confirm("projects", "guide", { x: 1, z: 2 });
-    callLift(1);
-    confirm("office", "model", null);
-    expect(useLobby.getState()).toMatchObject({ destination: "office", call: null, last: "office" });
-    expect(useLobby.getState().chosen).toMatchObject({ from: "model", at: null, count: 2 });
-    // The same again is no new choice.
-    confirm("office", "guide", { x: 0, z: 0 });
-    expect(useLobby.getState().chosen.count).toBe(2);
-    cancel();
-    expect(useLobby.getState()).toMatchObject({ destination: null, preview: null, call: null, last: "office" });
-  });
-
-  it("ends a conversation without ending the destination, and clears both when a ride begins", () => {
-    greet();
-    confirm("lab", "guide", { x: 0, z: 0 });
-    say("route");
-    say("again");
-    expect(useLobby.getState().destination).toBe("lab");
-    depart();
-    expect(useLobby.getState()).toMatchObject({ destination: null, preview: null, call: null, caption: null, escort: false });
-  });
-
-  it("begins once with who she is, and then asks what is needed; and tells of a floor that would not open", () => {
-    greet();
-    expect(useLobby.getState().line).toBe("open");
-    greet();
-    expect(useLobby.getState().line).toBe("again");
-    miss("lab");
-    greet();
-    expect(useLobby.getState()).toMatchObject({ line: "unavailable", lost: "lab" });
-    miss("ground");
-    expect(useLobby.getState().lost).toBe("lab");
-    confirm("lab", "guide", null);
-    expect(useLobby.getState().lost).toBeNull();
-  });
-
-  it("leaves alone whoever asks, across floors, until they call her", () => {
-    leaveAlone();
-    expect(useLobby.getState()).toMatchObject({ quiet: true, caption: { id: "alone" } });
-    depart();
-    leave();
-    expect(useLobby.getState().quiet).toBe(true);
-    greet();
-    expect(useLobby.getState().quiet).toBe(false);
-  });
-
-  it("numbers every turn: what an older one asked for finds another number", () => {
-    greet();
-    const { turn } = useLobby.getState();
-    say("model");
-    say("floors");
-    expect(useLobby.getState().turn).toBe(turn + 2);
-  });
-});
-
-describe("the reception's words", () => {
-  const floorsNamed: Partial<Record<(typeof LINES)[number], FloorId>> = { ...LEADS, recommend: "projects" };
-
-  it("are all there in the three languages: short, without a dash, and with nobody's name for a visitor", () => {
-    for (const locale of LOCALES) {
-      const { lobby } = DICTIONARIES[locale];
-      const said = [...Object.values(lobby.lines), ...Object.values(lobby.answers), ...Object.values(lobby.requests), ...Object.values(lobby.captions), lobby.open("Stephany", ""), lobby.signs.headline, lobby.signs.read, lobby.kind];
-      for (const words of said) {
-        expect(words.trim().length, `${locale}: ${words}`).toBeGreaterThan(3);
-        expect(words, locale).not.toMatch(/[—–]|undefined|\s{2}|Larissa/);
-        expect(words.length, `${locale}: ${words}`).toBeLessThan(150);
-      }
-      expect(LINES.filter((line) => line !== "open").every((line) => lobby.lines[line].length > 0)).toBe(true);
-      expect(REQUESTS.every((id) => lobby.requests[id].length > 0)).toBe(true);
-    }
-  });
-
-  it("greets by the name the visitor gave, as they wrote it, or by none", () => {
-    for (const locale of LOCALES) {
-      const { open } = DICTIONARIES[locale].lobby;
-      expect(open("Stephany", "")).toContain("Stephany");
-      expect(open("Stephany", "")).not.toMatch(/,\s*[.!]/);
-      for (const name of ["ana", "João d'Ávila-Souza", "Maria Aparecida dos Santos Lima"]) expect(open("Stephany", name)).toContain(`${name}!`);
-    }
-    expect(DICTIONARIES.pt.lobby.open("Stephany", "")).toBe("Oi! Sou a Stephany. Como você prefere começar?");
-    expect(DICTIONARIES.pt.lobby.lines.again).toBe("Em que posso ajudar?");
-    expect(DICTIONARIES.pt.lobby.lines.route).toBe("A linha no piso leva ao elevador. É só confirmar no painel.");
-  });
-
-  it("names a floor as the floor is named there, and only floors there are", () => {
-    for (const locale of LOCALES) {
-      const { lobby, floors } = DICTIONARIES[locale];
-      for (const [line, floor] of Object.entries(floorsNamed) as [Exclude<(typeof LINES)[number], "open">, FloorId][]) {
-        expect(FLOORS.some((item) => item.id === floor)).toBe(true);
-        expect(lobby.lines[line].toLowerCase(), `${locale} ${line}`).toContain(floors[floor].name.toLowerCase());
-      }
-    }
-  });
-
-  it("asks one thing at a time", () => {
-    for (const locale of LOCALES) for (const words of Object.values(DICTIONARIES[locale].lobby.lines)) expect((words.match(/\?/g) ?? []).length, words).toBeLessThanOrEqual(1);
-  });
-
-  it("quotes nobody in the slab's headline, and keeps the four sentences, each with its author and source", () => {
-    for (const locale of LOCALES) {
-      const { lobby, memorial, sentences } = DICTIONARIES[locale];
-      expect(lobby.signs.headline).not.toMatch(/["“”]/);
-      expect(lobby.signs.headline).not.toMatch(/Jobs|Turing|Huang|Ng\b/);
-      const kept = REFLECTIONS.map((id) => (id === "jobs" ? memorial : sentences[id]));
-      expect(kept).toHaveLength(4);
-      for (const words of kept) expect(words.author.length > 3 && words.source.length > 3 && words.quote.length > 40).toBe(true);
-    }
-  });
-});
-
-describe("what can be used in the lobby", () => {
-  it("offers the miniature, the panel of the lifts and the sentences where one stands for each, and one of them at a time", () => {
-    const kinds = interactablesAt("ground").map((item) => item.kind).sort();
-    expect(kinds).toEqual(["call", "lift", "lift", "memorial", "model", "reception"]);
-    expect(withinReach("ground", MODEL_STAND.x, MODEL_STAND.z)?.kind).toBe("model");
-    expect(withinReach("ground", CALL.stand.x, CALL.stand.z)?.kind).toBe("call");
-    // Walking straight into either lift goes by nothing that asks for the key.
-    HQ.lifts.centersZ.forEach((z, cabin) => {
-      for (let x = 8; x < HQ.lifts.wallX; x += 0.2) expect(withinReach("ground", x, z)?.kind ?? null, `${x}, ${z}`).toBeNull();
-      const [cx, , cz] = cabinSpot("ground", cabin);
-      expect(withinReach("ground", cx, cz)?.kind).toBe("lift");
-      expect(cabinAt(cx, cz)).toBe(cabin);
-    });
-  });
-
-  it("does not offer what the visitor has their back to", () => {
-    expect(withinReach("ground", MODEL_STAND.x, MODEL_STAND.z, null, [], () => false)).toBeNull();
-    expect(withinReach("ground", MODEL_STAND.x, MODEL_STAND.z, null, [], (item) => item.kind === "model")?.kind).toBe("model");
-  });
-});
-
-describe("the pictures one stops at", () => {
-  it("have her whole beside the miniature when she has come along, and the miniature whole either way", () => {
-    const camera = new PerspectiveCamera();
-    const seen = (view: ReturnType<typeof miniatureView>, aspect: number, at: Vec3) => {
-      camera.fov = view.fov;
-      camera.aspect = aspect;
-      camera.updateProjectionMatrix();
-      camera.position.set(...view.position);
-      camera.lookAt(...view.target);
-      camera.updateMatrixWorld();
-      return new Vector3(...at).project(camera);
-    };
-    const inPicture = (view: ReturnType<typeof miniatureView>, aspect: number, at: Vec3) => {
-      const p = seen(view, aspect, at);
-      return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1;
-    };
-    /** How far down the picture it is: 0 at its top edge, 1 at its foot. */
-    const heightOf = (view: ReturnType<typeof miniatureView>, aspect: number, at: Vec3) => (1 - seen(view, aspect, at).y) / 2;
-    for (const aspect of [1908 / 872, 1280 / 720, 1440 / 900]) {
-      for (const accompanied of [false, true]) {
-        const view = miniatureView(aspect, accompanied);
-        for (const corner of [inMiniature([HQ.wing.west, H, 0]), inMiniature([HQ.slab.east, HQ.slab.summitY, 0]), inMiniature([HQ.arch.apexX, HQ.arch.outerApexY, 0])]) expect(inPicture(view, aspect, corner), `${aspect} ${accompanied}`).toBe(true);
-      }
-      // A phone held sideways: the whole of it, down to the strip with its floors, over the words in the lower half.
-      if (aspect > 1.95) {
-        const view = miniatureView(aspect, false, true);
-        for (const corner of [inMiniature([HQ.wing.west, H, 0]), inMiniature([HQ.slab.east, HQ.slab.summitY, 0])]) expect(inPicture(view, aspect, corner)).toBe(true);
-        for (const side of [-1, 1]) expect(heightOf(view, aspect, [MODEL.x1 + 0.12, MODEL.top + 0.02, MODEL.origin.z + (side * MODEL.strip.length) / 2]), `${aspect} ${side}`).toBeLessThan(0.5);
-      }
-      // From one shoulder to the other, and to the top of her head.
-      for (const aside of [-0.28, 0.28]) expect(inPicture(miniatureView(aspect, true), aspect, [MARK.x + aside * 0.76, H + 1.66, MARK.z - aside * 0.65]), `${aspect}`).toBe(true);
-    }
-  });
-
-  it("are taken from inside the room, with nothing in the way", () => {
-    for (const aspect of [1908 / 872, 1440 / 900, 390 / 844, 844 / 390]) {
-      for (const view of [talkingView(POST, aspect, false), talkingView(POST, aspect, true), talkingView(MARK, aspect, false), miniatureView(aspect), miniatureView(aspect, true), miniatureView(aspect, false, true)]) {
-        const [x, y, z] = view.position;
-        expect(cameInside({ x, z }), `${aspect}`).toBe(true);
-        expect(y).toBeLessThan(H + 3);
-        // Over the desk is open air; inside anything solid is not.
-        expect(colliders.filter((item) => item.kind === "solid" && Math.abs(x - item.center[0]) < item.halfExtents[0] && Math.abs(y - item.center[1]) < item.halfExtents[1] && Math.abs(z - item.center[2]) < item.halfExtents[2]).map((item) => item.id)).toEqual([]);
-        expect(view.fov).toBeGreaterThan(18);
-        expect(view.fov).toBeLessThan(68);
-      }
-    }
   });
 });

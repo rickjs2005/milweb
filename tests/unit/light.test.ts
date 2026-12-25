@@ -10,6 +10,7 @@ import { SERVICES, servicePath } from "@/data/services";
 import { DICTIONARIES } from "@/i18n";
 import { HTML_LANG, LOCALES } from "@/i18n/config";
 import {
+  cameBack,
   EXPERIENCE_KEY,
   IMMERSIVE_PATH,
   LIGHT_PATH,
@@ -178,6 +179,20 @@ describe("the choice between the two experiences", () => {
     // The Light version's way back says so before it leaves: the home then stays the building.
     rememberExperience("immersive");
     expect(rememberedExperience()).toBe("immersive");
+  });
+
+  it("gives way to the browser's own Back, which is a choice too", () => {
+    const arrives = (type: string | null) =>
+      vi.stubGlobal("performance", {
+        getEntriesByType: () => {
+          if (type === null) throw new Error("not here");
+          return type ? [{ type }] : [];
+        },
+      });
+    for (const [type, back] of [["back_forward", true], ["navigate", false], ["reload", false], ["", false], [null, false]] as const) {
+      arrives(type);
+      expect(cameBack(), String(type)).toBe(back);
+    }
   });
 
   it("is forgotten, not obeyed, when it is anything else, and holds for the visit where storage is refused", () => {

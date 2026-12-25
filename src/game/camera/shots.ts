@@ -37,32 +37,36 @@ const plazaEye = EYE_HEIGHT;
 const terraceEye = HQ.podium.height + EYE_HEIGHT;
 
 /**
- * Where a character stands while the visitor chooses: the top of the stairs, on the axis,
- * with the portal behind. It is the best-lit spot of the exterior and just outside the
- * reach of the door sensor.
+ * Where a character stands while the visitor chooses: the top of the stairs, a step and a half to the left of the axis, with
+ * the portal behind. It is the best-lit spot of the exterior and just outside the reach of the door sensor. On the axis
+ * itself (until 24 Dec 2026) a post of the glass stood behind the face, and another across the monogram.
  */
-export const CASTING_SPOT: Vec3 = [0, HQ.podium.height, 5];
+export const CASTING_SPOT: Vec3 = [-1.5, HQ.podium.height, 5];
 /** Facing the plaza (and the camera). */
 export const CASTING_HEADING = 0;
 
-/** Where play begins: on the axis of the plaza, looking at the building. */
-export const SPAWN: Vec3 = [0, 0, 30];
+/** Where play begins: on the axis of the plaza, looking at the building, far enough from it to have it whole (arrival.ts). */
+export const SPAWN: Vec3 = [0, 0, 32];
 export const SPAWN_HEADING = Math.PI;
 
-/** The view of the character selection: low on the stairs, looking up at whoever stands there. */
+/**
+ * The view of the character selection: from the stairs, a little over the terrace, looking past whoever stands there into the
+ * lobby (24 Dec 2026, Rick's brief "Fachada e térreo", 01). The left third is the choices'; the figure is whole, from the
+ * head to the shoes, right of the middle; beside it, through the doors, the monogram whole over its desk and whoever
+ * receives, small, at work. Found by going through the places the camera can be: from here the glass has no post
+ * behind the face nor across the monogram (tests/unit/camera.test.ts holds it to that, for each shape of screen).
+ */
 export const CASTING_SHOT: Shot = {
   id: "casting",
-  fov: 34,
-  // The character sits right of centre; the choices are listed on the left.
-  from: { position: [2.3, 2.3, 10.6], target: [-0.95, 1.95, 5] },
-  to: { position: [1.9, 2.25, 9.7], target: [-0.9, 1.95, 5] },
+  fov: 30,
+  from: { position: [0.02, 2.12, 10.25], target: [-1.66, 1.99, 5] },
+  to: { position: [-0.2, 2.06, 9.65], target: [-1.6, 1.97, 5] },
   duration: 10,
-  // On an upright screen the choices fill the lower half, over the scene. The camera drops to
-  // the foot of the stairs and aims low, which lifts the candidate into the upper half: nothing
-  // is written across the character being chosen.
+  // On an upright screen the choices fill the lower half, over the scene. The camera aims low, which lifts the figure into
+  // the upper half, to the left, and leaves the monogram the right of it: nothing is written across either.
   portrait: {
-    from: { position: [0.3, 1.3, 12.2], target: [0, 0.75, 5] },
-    to: { position: [0.2, 1.25, 11.4], target: [0, 0.75, 5] },
+    from: { position: [0.62, 1.42, 12.5], target: [-0.93, 0.6, 5] },
+    to: { position: [0.56, 1.36, 11.9], target: [-0.9, 0.6, 5] },
   },
 };
 

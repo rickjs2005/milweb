@@ -93,6 +93,16 @@ test.describe("the Light version", () => {
     await expect(page).toHaveURL(/\/$/);
     await waitForPhase(page, "unsupported");
     await expect(page).toHaveURL(/\/$/);
+
+    // The browser's own way back is a choice as well: it leads where it says, and sends nobody on again.
+    await page.getByTestId("fallback-light").click();
+    await expect(page).toHaveURL(/\/light$/);
+    await page.goBack();
+    await waitForPhase(page, "unsupported");
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await waitForPhase(page, "unsupported");
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("the building's loading screen offers it, and the earlier site's addresses still redirect", async ({ page, request }) => {

@@ -24,10 +24,17 @@ export type LocomotionClip = (typeof LOCOMOTION_CLIPS)[number];
  * reach of the hand (the visitor's character uses what is within reach with it).
  */
 export const OPTIONAL_CLIPS = ["greet", "interact"] as const;
-/** Gestures no file carries, worked out from a figure's own skeleton when it is taught them (hand.ts). */
-export const MADE_GESTURES = ["indicateLeft", "indicateRight"] as const;
+/**
+ * Gestures no file carries, worked out from a figure's own skeleton when it is taught them (hand.ts, posture.ts): an open
+ * hand held out to either side, a hand that touches a screen, and a small wave with the elbow by the body.
+ */
+export const MADE_GESTURES = ["indicateLeft", "indicateRight", "touch", "wave"] as const;
 export type MadeGesture = (typeof MADE_GESTURES)[number];
 export type GestureClip = (typeof OPTIONAL_CLIPS)[number] | MadeGesture;
+
+/** Ways of standing no file carries either (posture.ts): held for as long as they are asked for, over the standing cycle. */
+export const STANCES = ["ease", "listen", "work", "casting"] as const;
+export type StanceName = (typeof STANCES)[number];
 
 /** The one material a packed character wears. */
 export const FIGURE_MATERIAL = "figure";

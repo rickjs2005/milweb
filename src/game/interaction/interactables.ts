@@ -18,7 +18,8 @@ import { cabinSpot, CABINS, faceVector, FLOORS, floorLevel, PLACES, ROOM, social
  *               given each frame (WorldDirector); the list here keeps her post
  *   model       at the miniature of the building, looking at it: its floors, one of them to be chosen
  *   call        at the panel between the two lifts: call one, for the floor that is chosen or for one chosen there
- *   memorial    by the slab of the waiting area: the sentences the lobby keeps, one at a time, and where each comes from
+ *   memorial    by the slab of the waiting area: the sentences the lobby keeps, and where each comes from
+ *   journal     at the reading table: the studio's notebook, open on it (how this building was drawn, and the sentences)
  *   exhibit     in front of a screen: the piece of work it shows (in the atelier, a sketch's own
  *               sheet of record, opened from its notebook: "see the study")
  *   clip        a film of the media floor chosen somewhere (the archive's gallery, the strip): sit
@@ -89,6 +90,7 @@ export type InteractionKind =
   | "model"
   | "call"
   | "memorial"
+  | "journal"
   | "exhibit"
   | "clip"
   | "cinema"
@@ -142,6 +144,8 @@ export interface Interactable {
   readonly page?: { readonly bench: BenchId; readonly page: number };
 }
 
+/** Before the end of the lobby's slab that has the sentence on it: from there it is read, and its notebook asked for. */
+export const MEMORIAL_STAND = { x: -11.7, z: -6.75 } as const;
 /** How far in front of a screen one stands to look at it. */
 const VIEWING_DISTANCE = 1.6;
 /** How far in front of a guide one stands to talk to them, and how near that is near enough. */
@@ -179,7 +183,10 @@ function build(): Interactable[] {
   });
   list.push({ id: "call", place: "ground", kind: "call", position: [CALL.stand.x, H, CALL.stand.z], radius: 1.15, index: 0, looks: [CALL.x, CALL.z] });
   // At the near end of the slab, between the miniature and the back of the sofa: out of the way of both.
-  list.push({ id: "memorial", place: "ground", kind: "memorial", position: [reception.model.x0 + 0.3, H, reception.model.z1 + 0.8], radius: 1.5, index: 0 });
+  // Between the sofa under the slab and the table; and round the table, whichever side one comes to it from.
+  const { table, reading: { book, stand } } = reception.decor;
+  list.push({ id: "memorial", place: "ground", kind: "memorial", position: [MEMORIAL_STAND.x, H, MEMORIAL_STAND.z], radius: 1.1, index: 0 });
+  list.push({ id: "journal", place: "ground", kind: "journal", position: [stand.x, H, stand.z], radius: 1, index: 0, looks: [book.x, book.z], area: { x0: table.x0 - 0.8, x1: table.x1 + 1.1, z0: table.z0 - 0.8, z1: table.z1 + 0.9, near: 0.9 } });
 
   // The things that lead out to a network, wherever the layouts put them: each is used from
   // where one stands in front of it. One that is within reach from more than one place (a token
@@ -425,13 +432,20 @@ export function withinReach(
     // A sheet on a page of its bench that is not shown is not there to be used.
     if (item.page && (atelierLink.pages[item.page.bench] ?? 0) !== item.page.page) return;
     const { area } = item;
+    const held = item === holding || (holding !== null && item.id === holding.id);
+    const lobby = place === "ground";
+    // Left by a step and no less, so that its edge is not a place where a thing comes and goes.
+    const more = held && lobby ? 0.25 : 0;
     const distance = area
-      ? x >= area.x0 && x <= area.x1 && z >= area.z0 && z <= area.z1 ? area.near : Infinity
+      ? x >= area.x0 - more && x <= area.x1 + more && z >= area.z0 - more && z <= area.z1 + more ? area.near : Infinity
       : Math.hypot(item.position[0] - x, item.position[2] - z);
-    const reach = (area ? area.near : item.radius) + (item === holding || (holding !== null && item.id === holding.id) ? 0.25 : 0);
-    if (distance <= reach && distance < bestDistance && offered(item)) {
+    // In the lobby three things stand within a few steps of one another: what is offered already gives way to another only when
+    // that one is well within its own reach and clearly nearer, and the two never take turns where they meet.
+    const reach = (area ? area.near : item.radius) + (held ? 0.25 : lobby && holding !== null && !area ? -0.18 : 0);
+    const rank = distance - (held && lobby ? 0.3 : 0);
+    if (distance <= reach && rank < bestDistance && offered(item)) {
       best = item;
-      bestDistance = distance;
+      bestDistance = rank;
     }
   };
   for (const item of interactablesAt(place)) if (!people || (item.kind !== "guide" && item.kind !== "reception")) consider(item);

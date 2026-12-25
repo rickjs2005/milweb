@@ -66,6 +66,8 @@ until the fragment is taken away (`camera/seatView.ts`); it moves nothing in the
 | Look and turn | click the scene once, then just move the mouse; Esc gives the cursor back. Or drag with the right button, without handing the mouse over | drag on the scene (a second finger works while the first holds the stick) |
 | Closer / further | scroll | — |
 | Use what is within reach | E, or click the prompt | the "Use" button that appears |
+| Answer whoever receives, or look at a floor in a list | the number beside it (1 to 9), the arrows, Tab and Enter, or a click | a tap |
+| At the panel between the lobby's lifts, choose or change the floor | 2, or its button | its button |
 | Open one of Rick's networks (the tokens over their table in his office) | E in front of it; or, with the mouse free, point at it and click (with the mouse held by the scene, a click opens the one within reach) | tap it, then the link on the card that comes up; or walk up to it and tap that link |
 | Close a panel | Esc, its ✕, or a click outside it | its ✕, or a tap outside it |
 | Change character, go straight to a floor, graphics | Menu, top right | Menu, top right |
@@ -73,7 +75,8 @@ until the fragment is taken away (`camera/seatView.ts`); it moves nothing in the
 
 Keys are read by physical position (`event.code`), so W-A-S-D sits where the hand expects it
 on any keyboard layout. At most one thing is within reach at a time, and the line at the foot
-of the screen says what the key will do there. Nobody has to walk to the lift: the menu lists
+of the screen says what the key will do there. On the plaza one thing is taught at a time, and only until it
+has been done (`play/FirstSteps.tsx`): how to walk, then how to look; the menu has all of them. Nobody has to walk to the lift: the menu lists
 every stop. Nor does anybody have to go up to the office to reach Rick's networks: the menu
 lists the five, as plain links.
 
@@ -94,6 +97,11 @@ second, where the game falls behind the clock.
 `--project=desktop` is 1440 × 810; `--project=phone` is a Pixel 7 viewport with touch and runs
 the tests tagged `@responsive`, including the touch stick. On an 8 GB machine run the suite in
 slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
+
+The ground floor's rehearsals (names, keys held down, every request and its way back, a mind changed, ten openings, a stop in a
+doorway, the page loaded again, the browser's own Back, other languages, a phone) are `ground.spec.ts`; the visits as they
+go are `reception.spec.ts`. An automated page is never really hidden: what happens with the tab behind another one has
+to be looked at in a browser of one's own.
 
 ## What exists
 
@@ -127,37 +135,45 @@ slices: `building.spec.ts` alone, `play.spec.ts` alone, the other five together.
   stone. Whoever stands still on the terrace and looks at it for five seconds on end sees a
   falling star. Nothing says so, nothing counts it down; it happens once a visit, and after it
   others go by on their own, 45 to 90 seconds of the terrace apart (see "The night outside").
-- **The lobby** (23 Dec 2026, Rick's brief "Recepção 01": see "The reception"): one tall room behind
-  the glass, with a way through it that stands free. On the left, before a slab of dark stone, a
-  miniature of the building one has just walked into, on a pedestal; ahead the desk, in front of a
-  panel with the monogram; on the right the lifts, in a band of stone as tall as the slab. At the
-  end of the desk, on the visitors' side of it, stands the receptionist, Stephany Bernardi, whoever
-  walks in. Somebody who looks at her has her eyes, and one short wave a visit; she says nothing until
-  she is spoken to. Spoken to (`E · Falar com Stephany`, a tap, or the menu), she offers three ways to
-  begin: be shown the building, choose a floor, or look around alone. She answers what a visitor may
-  be after (the sites, the films, artificial intelligence, a quote, Rick himself, the way out), and
-  gives WhatsApp, e-mail, Instagram and LinkedIn for the visitor to open.
-- **A floor is chosen once**, with her, at the miniature or at the lifts. Looking at one in the
-  directory only shows it. Choosing it writes it on the miniature's strip, sends light up its steps to
-  its door, and lights a line let into the floor from there to the panel between the two lifts, and up
-  to its button. The panel calls a lift; the one that answers is said, and stepping into it is the
-  ride. Whoever walks straight into a cabin finds the lift as it always was.
-- **Four sentences kept by the waiting area**, real and sourced, in the order they were said: Alan
-  Turing, 1950; Steve Jobs, 1995; Andrew Ng, 2017; Jensen Huang, 2025. They had a wall each; now the
-  slab says one line of the house's own ("Aprender a pensar.") and they are read from its near end, one
-  at a time, each with who said it, where, when, and — under a translation — the words as they were
-  said. The building's page of text has all four.
-- The room is furnished to be waited in: by the glass a lounge (a wool rug, two sofas, a low table, two
-  floor lamps), a bench by the back wall and one on the lifts' side, five trees in planters of dark
-  stone. At the end of the desk nearer the lifts lies a telephone, which is a telephone and nothing
-  more. Each dark mass carries a cove of light on its top: from the plaza the lobby is three horizontal
-  lines. The doors are as tall as the vestibule, two leaves of glass that meet without a stile: nothing
-  lies across the monogram, from the far end of the plaza to the foot of the desk. What is inside the
-  lobby reflects the lobby; what is outside reflects the plaza.
+- **Choosing who walks in** (24 Dec 2026, Rick's brief "Fachada e térreo"): Rafa or Nina at the top of the stairs, whole,
+  weight on one leg, turned a little to the doors; beside them, through the glass, the monogram over its desk and whoever
+  receives, at work. Under the name of the place, one sentence says what Rick does. Nothing has to be filled in, and
+  walking in never waits for anything.
+- **Arriving**: the first picture of the plaza has the building whole (both peaks, the name, the monogram, the door) and the
+  camera comes up behind the visitor as they walk. The first step sends an amber light ahead of it along the two white lines
+  to the foot of the stairs, and up three of their edges: once for each time one comes in. The plaza is dark satin stone;
+  what is sharp, and moves, is the water of the two pools.
+- **The lobby** (23 and 24 Dec 2026: see "The reception"): one tall room behind the glass, with a way through it that stands
+  free. Ahead the desk, faced with upright ribs of metal, a small screen and a lamp on it, in front of a panel with the
+  monogram; over both, five narrow blades of folded bronze hang as one line, one a floor. On the right the lifts, in a
+  band of stone. On the left, on a pedestal, a miniature of the building one has just walked into, and beyond it a
+  corner to read in: two sofas, a lamp, a short bookcase, a table with an open notebook on it. Three pools of light along
+  the line in the floor say which way the miniature is.
+- **Stephany Bernardi** receives, on the visitors' side of the desk, whoever walks in. She works at the small screen; somebody
+  who looks at her has her eyes, her shoulders and one short wave a visit; she says nothing until she is spoken to, and
+  follows nobody. Spoken to (`E · Falar com Stephany`, a tap, or the menu), she offers three ways to begin (see projects,
+  see the building, talk to Rick) and, in words beside them, more options, a floor, and looking around alone. Fifteen
+  things a visitor may be after are answered in three groups. Asked to, she walks to the miniature beside the visitor, waits when
+  they stop, shows it once and steps out of the picture.
+- **The miniature opens** (`E · Explorar maquete`): the front of its arch goes down into the pedestal and five trays are
+  behind it, one a floor, each with a small scene. The one looked at comes forward and is described; looking decides
+  nothing. "Traçar caminho" lights that tray, closes the panel and lights a line from the pedestal along the floor to the lifts.
+- **A lift is called.** Both doors are shut until one answers, from the panel between them or because somebody has walked right
+  up to it. The one that answers has an arrow over it, light round its door, the floor's number on the wall of its cabin and
+  the end of the line running into it; stepping in is the ride, once. With no floor decided on, the cabin has its list.
+- **The studio's notebook** (`E · Abrir caderno`), open on the reading table: how the building was drawn, in three pages whose
+  drawings are worked out from its own measures and say that they are studies, and, a press away, the four
+  sentences the lobby keeps: Alan Turing, 1950; Steve Jobs, 1995; Andrew Ng, 2017; Jensen Huang, 2025, each with who said
+  it, where, when, and, under a translation, the words as they were said. The slab over the sofa says one line of the
+  house's own ("Aprender a pensar.") and opens the sentences by themselves. The building's page of text has all four.
+- Five trees stand in planters of dark stone. Each dark mass carries a cove of light on its top: from the plaza the lobby is
+  three horizontal lines. The doors are as tall as the vestibule, two leaves of glass that meet without a stile: nothing
+  lies across the monogram, from the far end of the plaza to the foot of the desk. What is inside the lobby reflects the
+  lobby; what is outside reflects the plaza.
 - **Lifts**: two cabins. Over each door a strip names the stops (`T 01 02 03 04 05`), the one
-  the lift is at in orange; on the back wall of each cabin, the directory. Their doors part
-  for whoever comes near; inside, the key opens the panel of stops; a ride shuts the doors,
-  darkens the picture, brings the floor in (its real progress is the line under the floor's
+  the lift is at in orange; on the back wall of each cabin, the directory. On the floors their doors part
+  for whoever comes near (in the lobby they are called: above); inside, the key opens the panel of stops; a ride shuts the doors,
+  darkens the picture, and only then shows one number and one name, brings the floor in (its real progress is the line under the floor's
   number) and opens the doors on it. If the floor does not load the ride ends where it began,
   and says so — or in the lobby, if the floor it left has already been let go.
 - **Five floors**, each a room of its own with its own baked light:
@@ -707,7 +723,9 @@ src/
     quality/                tiers, GPU classification, adaptive pixel ratio, telemetry
     camera/                 shots (data), cinematic director, third-person follow, the rig
                             that hands the camera from one to the other, the curtain
-    characters/             asset contract, loader, avatar, animator, locomotion, manifest
+    characters/             asset contract, loader, avatar, animator, locomotion, manifest, and what is
+                            worked out from a skeleton: sitting (seat), an open hand (hand), ways of
+                            standing and small gestures (posture)
     input/                  InputState (what the visitor is asking for) and its bindings
     interaction/            everything that can be used, as points on the plan, and which
                             one is within reach; pointing at the tokens that lead to a
@@ -725,9 +743,12 @@ src/
       facade/               what the façade has beyond the baked stone: the wing's glass, the trees
                             (the same trees stand in the lobby's planters and in the office's)
       lobby/                the reception: its plan and the camera in the doorway (plan), what whoever
-                            receives does (reception, Greeter), the miniature, the way lit in the
-                            floor (floorWay), the metal, the signs and the panel of the lifts
-                            (fittings), and who does what, when (conduct)
+                            receives does (reception, Greeter), the miniature and what is inside it
+                            (Miniature, cutaway/), the way lit in the floor (floorWay), the lifts between a
+                            call and a ride (calls), the metal, the signs and the panel of the lifts
+                            (fittings), the blades over the desk (Sculpture), the lamps, the books and the
+                            plants (Furnishings), the notebook on the table (OpenBook), and who does what,
+                            when (conduct)
       office/               the host of the office (the figure that stands for Rick, who
                             walks to the lounge and sits), the console of light on his desk,
                             the wall of commits, and the tokens: the logos of his networks,
@@ -870,23 +891,34 @@ Everything the plaza, the terrace, the city and the office's window share of the
 
 ### The reception
 
-`src/game/world/lobby/`, `src/store/lobby.ts` and `components/interface/play/LobbyPanels.tsx`. The measures are
-`reception.guide`, `reception.model` and `reception.call` of `hq-layout.json`, which the Blender build reads too.
+`src/game/world/lobby/`, `src/store/lobby.ts`, `components/interface/play/LobbyPanels.tsx` and `StudioBook.tsx`. The measures are
+under `reception` in `hq-layout.json`, which the Blender build reads too.
 
 - **Four things that never stand for one another** (`store/lobby.ts`): the floor decided on, the floor only
-  looked at, what is being said, and the lift that has been called. The strip, the line, the plate by the lifts
-  and every panel read the first one from there, so there is one way lit at a time; taking the second away puts the
-  first back; ending the third ends neither. A ride clears all of it, and nothing here ever starts one but the lift's
-  own `requestTravel`.
-- **Being looked at** (`plan.ts`, `Attention`) is her face in the useful part of the picture, near its middle, for half
+  looked at, what is being said, and the lift that has been called. The miniature, the line, the blades over the desk, the plate
+  by the lifts, their cabins and every panel read the first one from there, so there is one way lit at a time; taking the
+  second away puts the first back; ending the third ends neither. A ride clears all of it.
+- **What whoever guides a visitor may use** is that store and nothing else: `destination` and `preview` to know, `look(floor)`
+  to show a floor without deciding on it, `confirm(floor, from, at)` to light the way, `cancel()` for a visitor who asks
+  for it, `chosen.count` to hear that it has happened. She never opens a door nor lights a line of her own.
+- **The lifts** (`calls.ts`, `LiftCalls`) are between a call and a ride: one answers at a time; going to the other door
+  moves the call there; the doorway is nobody's cabin until a body is quite inside; and the only thing it ever does is
+  `requestTravel`, once. `LiftDoors` holds the one that was called (`serve`); on the floors above, nothing changed.
+- **Being looked at** (`plan.ts`, `Attention`) is her face in the useful part of the picture, near its middle, for a third of
   a second, with nothing in between: a projection every frame, and a ray against the physics world seven times a
   second. It takes less to keep than to begin, so the edge of the picture does not flicker. Glass is not in the way; the
   visitor's own character is, so the camera goes a step to one side when the visitor looks at her from behind their own
   head, just as far as it takes (`stepAside`), and comes nearer when the two could talk. The view is never turned.
-- **What she does** (`reception.ts`) is a small state machine with a clock of its own: eyes, then shoulders, then the
-  hand; to the miniature by a free way beside the visitor, waiting for one who stops, never through one in her way; and
-  back. She has a body, as the staff upstairs do. The open hand is worked out from the skeleton (`characters/hand.ts`),
-  as sitting down is: no file carries it, and no bone is stretched.
+- **What she does** (`reception.ts`) is a state machine with a clock of its own; the table of its states is at the top of the
+  file. **How she does it** is worked out from her skeleton as the page loads (`characters/posture.ts`, `hand.ts`): four ways of standing
+  with the weight on one leg, a wave, a touch, an open hand, a step to turn on. No file carries them and no bone is
+  stretched. Her head turns thirty degrees to a side and twelve up or down; past that her shoulders come, and then her feet.
+- **The conversation** is written in the dictionaries (`lobby.lines`, `answers`, `requests`) and joined up in
+  `LobbyPanels.tsx`. "Back" goes back by the way it came. Nothing is sent: Rick's channels are links, followed by whoever
+  chooses one. The visitor's name is text, kept by the browser, and goes nowhere.
+- **The first pictures.** `camera/arrival.ts` is the plaza's: composed for the shape of the screen, and given up by as much as
+  the visitor walks; the first move of the mouse makes its height theirs. `ENTRY` in `plan.ts` is the lobby's: a step to the
+  visitor's left, looking a little higher, from when they are through the doors.
 - **The camera in the doorway** (`plan.ts`, `doorwayReach`). Glass does not stop it, so it used to stay outside at its whole
   distance until the visitor was five metres in, with the frames of the doors between the two. The doorway now counts as a
   narrow place does: the camera draws nearer on the way to it, goes through with the visitor, and has its distance back
@@ -894,14 +926,25 @@ Everything the plaza, the terrace, the city and the office's window share of the
   run, it would otherwise go back out through the doors behind them. Coming in along a side of the porch it comes round the
   steel before the steel is in between, and it never goes out through the west glass, on which the wing's rooms are drawn.
   It is asked together with the physics world (`playerLink.passage`), and only on the ground.
-- **The miniature** (`Miniature.ts`) is the building at 1:24, from the building's own outlines (`layout/massing.ts`): one mesh and
-  one picture painted at run time, some 1,200 triangles, no lamp and no script of its own. On Low it leaves out its fins and
-  posts. Close to it the camera stands a little higher (`raisedOver`), so that its strip is read, and gives way as the visitor
-  looks up; opened with her at its side the picture has both, and on a phone held sideways (`LOW_SCREEN`) the whole building
-  is over the words (`miniatureView`).
+- **The miniature** (`Miniature.ts`, `cutaway/`) is the building at 1:24, from the building's own outlines (`layout/massing.ts`). Shut, it is
+  one mesh and one picture painted at run time. Its front is a mesh of its own that goes down into the pedestal; what is
+  behind it (the floors, the five scenes, their light) is one more, each vertex knowing its tray, moved by a uniform. Any
+  change of mind goes on from where things are. Shut, none of it is drawn nor worked out. On Low it leaves out its thin
+  things. The scene says where each tray is in the picture (`link.ts`, `modelLink`) and the interface lays a button over it, cut to its
+  outline; the list beside it is the same thing for the keyboard and for a reader.
 - **The line in the floor** (`floorWay.ts`) is opaque, under everybody's feet, and carries in each vertex the moment the light
-  gets there: one number moves it. It lights from where the floor was chosen, runs once, and then stays as it is.
-- The lobby's small things are on a layer the plaza's mirror does not draw (`layer.ts`).
+  gets there: one number moves it. It lights from where the floor was chosen, runs once, and then stays as it is; its last
+  stretch, into the cabin that has answered, has a clock of its own.
+- **The notebook's drawings** (`layout/drawing.ts`) are worked out from the massing: the elevation, the same in volume with what is
+  hidden taken away, and the miniature open. Change a measure and they change.
+- **What moves nothing is not worked out**: the light of the arrival, the blades, the front of the miniature and its trays
+  return on the first line of their `update` while they rest.
+- The lobby's small things, the grasses and the light of the arrival are on a layer the plaza's mirror does not draw (`layer.ts`).
+  What only the screen draws is linked for the screen alone (`ExteriorRuntime.warmUp`, `apart`): linked for the probes and the
+  mirror too, it was twenty programs nobody drew with, and more than a second of the visitor's wait.
+- **The menu goes before everything** on this floor (`store/interaction.ts`, `menu`). It opens over a conversation and over the
+  miniature, which wait under it and hear no key; closed, the keyboard is back on the answer it was on. Going somewhere else
+  from it ends what it was opened over.
 
 ### Words
 
@@ -1481,6 +1524,23 @@ its own it holds 60 standing and 57 sprinting; measured last, after the other tw
 own probe and the rooms behind the wing's glass switched off it reads 58 sprinting and 60 in
 the lobby; with them, 57 and 58. *Automatic* gives this GPU Medium.
 
+**The ground floor after its round of 24 and 25 Dec 2026** (Rick's briefs "Fachada e térreo" and "Stephany Bernardi"): the
+same walk, before and after, on the same notebook (Intel UHD, 8 GB), Medium, 1440 × 810, in Chrome with a window and nothing
+else at work. Frames a second and the 95th percentile of a frame's time; draw calls and triangles, reflections included.
+
+| Stretch | Before | After |
+| --- | --- | --- |
+| Until one may go in (median of five visits to each, in turn) | 6.8 s | 6.5 s |
+| The plaza, walking | 60.1, 16.8 ms, 112 calls, 67,193 | 60.2, 16.8 ms, 126 calls, 78,981 |
+| The doors and the lobby | 60.2, 16.9 ms, 69 calls, 66,180 | 60.2, 16.8 ms, 76 calls, 68,566 |
+| Before the miniature | 60.1, 16.8 ms, 59 calls, 66,859 | 60.1, 16.8 ms, 66 calls, 69,501 |
+| The miniature open | 60.2, 16.8 ms, 53 calls, 53,015 | 60.2, 16.8 ms, 55 calls, 57,441 |
+| The lifts | 60.2, 16.8 ms, 75 calls, 65,470 | 60.2, 16.8 ms, 75 calls, 65,530 |
+| Textures, buffers and programs made | 23, 214, 83 | 26, 258, 83 |
+
+Read with two other jobs on the machine, the doors and the open miniature gave 57 a second and a 95th percentile of 33 ms: on
+this notebook a figure is only worth something with nothing else running.
+
 The building is 21 draw calls
 and 2,462 triangles, the city 3 draw calls and 10,200 triangles, the trees one draw call; a
 person adds two draw calls and about 6,000 triangles; a screen on a wall is two (the picture
@@ -1593,6 +1653,12 @@ Known and not done:
   other graphics card than its Intel UHD. A tier raised by hand while the visitor is on the Lab keeps
   the points it came with until the next visit. The brain is one person's, sampled; the six lights
   are put where they can be picked, and claim nothing of what a brain does there.
+- **The ground floor has been seen on one notebook** (Intel UHD), at 1440 × 900, 1920 × 870, 1280 × 720 and, as a phone, in a
+  390 × 844 window with a finger simulated: no real phone, no Safari or Firefox, and not the keyboard a phone lays over the name.
+  Whoever receives has no eyelids, brows nor lips to move, so attention is in her head, her shoulders and her feet; she has no
+  tablet, and looks at the desk's own screen. The language is the address's: it is chosen on the loading screen, and a
+  conversation does not change language half way. In the lobby and in the menu the message that opens in WhatsApp does not carry
+  the visitor's name, which the site promises to keep in the browser; on the Projects floor and in the office it still does.
 - The content security policy is sent as `Content-Security-Policy-Report-Only` (production
   only): it reports and blocks nothing. `tests/e2e/delivery.spec.ts` fails on any report; the
   header loses its suffix once that has held on the real host. When it does, Safari 15 and

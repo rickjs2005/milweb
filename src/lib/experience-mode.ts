@@ -8,6 +8,7 @@ import { PREFIX, type Locale } from "@/i18n/config";
  * writes it: following a link to the Light version says "light", its "full experience" link
  * says "immersive" before it leaves. The home reads it once, when it opens, and goes on to the
  * Light version only for "light" — so there is no way round from one to the other and back.
+ * The browser's own Back is a choice like the others: it leads where it says (`cameBack`).
  */
 export type ExperienceMode = "immersive" | "light";
 
@@ -45,5 +46,18 @@ export function rememberedExperience(): ExperienceMode | null {
     return value === "light" || value === "immersive" ? value : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether this page was come to with the browser's Back or Forward. Somebody who left the building for the Light version and
+ * goes back wants the building: sent on to what they had chosen before, they could never leave it that way.
+ */
+export function cameBack(): boolean {
+  try {
+    const [arrival] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    return arrival?.type === "back_forward";
+  } catch {
+    return false;
   }
 }

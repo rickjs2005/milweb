@@ -236,7 +236,7 @@ describe("things within reach", () => {
     }
   });
 
-  it("offer a lift in every cabin of every stop; and on the ground whoever receives, the miniature, the panel of the lifts and the sentences", () => {
+  it("offer a lift in every cabin of every stop; and on the ground whoever receives, the miniature, the panel of the lifts, the notebook and the sentences", () => {
     for (const place of PLACES) {
       expect(interactablesAt(place).filter((item) => item.kind === "lift")).toHaveLength(CABINS);
     }
@@ -244,7 +244,7 @@ describe("things within reach", () => {
       interactablesAt("ground")
         .map((item) => item.kind)
         .sort(),
-    ).toEqual(["call", "lift", "lift", "memorial", "model", "reception"]);
+    ).toEqual(["call", "journal", "lift", "lift", "memorial", "model", "reception"]);
     expect(interactablesAt("office").some((item) => item.kind === "contact")).toBe(true);
     // On the media floor a film is chosen in the archive or on the strip: no poster of one hangs there.
     expect(interactablesAt("media").filter((item) => item.kind === "clip")).toHaveLength(0);

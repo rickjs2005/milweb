@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { ExperiencePhase } from "@/store/experience";
+import HQ from "../../src/game/world/layout/hq-layout.json";
 
 /** Console noise that comes from libraries, not from this project. */
 const IGNORED_CONSOLE = [/deprecated parameters for the initialization function/];
@@ -116,7 +117,11 @@ export async function dragView(page: Page, dx: number, dy = 0) {
   await page.mouse.up({ button: "right" });
 }
 
-/** Whose the mouse is, as the interface says it: the scene's ("held") or the visitor's ("free"). */
+/**
+ * Whose the mouse is, as the interface says it upstairs: the scene's ("held") or the visitor's ("free"). On the ground
+ * floor nothing is written about it (FirstSteps.tsx says one thing at a time there); the HUD publishes it everywhere, as
+ * `data-pointer`.
+ */
 export const pointerHint = (page: Page) => page.getByTestId("pointer-hint");
 
 /** Where `holdMouse` clicks: clear of the interface, which keeps to the corners and the foot. */
@@ -141,7 +146,7 @@ export async function holdMouse(page: Page): Promise<boolean> {
 /** Gives the cursor back, as the visitor's Esc does (the key itself never reaches the page). */
 export async function freeMouse(page: Page) {
   await page.evaluate(() => document.exitPointerLock());
-  await expect(pointerHint(page)).toHaveAttribute("data-pointer", "free");
+  await expect(hud(page)).toHaveAttribute("data-pointer", "free");
 }
 
 /**
@@ -268,6 +273,108 @@ export async function walkTo(
   at = await player(page);
   if (at.zone && visited.at(-1) !== at.zone) visited.push(at.zone);
   return { reached, at, visited };
+}
+
+/* ------------------------------------------------------------------ the ground floor */
+
+const { guide, model: pedestal, call, decor } = HQ.reception;
+
+/**
+ * The lobby on the plan: what stands where, and where one stands for it. The measures are the building's own file, which the
+ * game and the Blender build read too; how near is near enough is interactables.ts's and lobby/plan.ts's.
+ */
+export const LOBBY = {
+  /** Whoever receives, at her desk; near enough to be spoken to (2.2 m); and where she goes once the miniature is the visitor's. */
+  her: guide.post,
+  byHer: { x: guide.post.x + 0.6, z: guide.post.z + 1.6 },
+  aside: guide.aside,
+  model: pedestal.origin,
+  byModel: { x: pedestal.stand.x + 0.5, z: pedestal.stand.z },
+  /** The table with the notebook on it; and the near end of the slab that keeps the sentences, which one faces to the west. */
+  book: { x: decor.reading.book.x, z: decor.reading.book.z },
+  byBook: { x: decor.reading.stand.x + 0.35, z: decor.reading.stand.z },
+  bySentences: { x: -11.7, z: -6.75 },
+  /** The panel between the lifts, and what one looks at from it. */
+  byPanel: call.stand,
+  lifts: { x: HQ.lifts.wallX, z: call.stand.z + 0.5 },
+  /** The middle of each doorway: 0 is on the right of whoever faces the two, 1 on the left. The wall they are in stands at x 14.4. */
+  doors: [HQ.lifts.centersZ[0]!, HQ.lifts.centersZ[1]!] as const,
+} as const;
+
+export interface LobbyState {
+  /** The floor decided on, and the one only looked at. */
+  destination: string;
+  preview: string;
+  /** What whoever receives says, or said last; and whether the visitor would rather be left alone. */
+  line: string;
+  quiet: boolean;
+  /** The lift that was called ("" for none), and whether it is there; and whether she is on her way to the miniature with the visitor. */
+  cabin: string;
+  ready: boolean;
+  escort: boolean;
+}
+
+/** What has been decided and called in the lobby, as the HUD publishes it (store/lobby.ts). */
+export async function lobby(page: Page): Promise<LobbyState> {
+  const [destination = "", preview = "", line = "", quiet = "", cabin = "", escort = "", ready = ""] = ((await hud(page).getAttribute("data-lobby")) ?? "").split(":");
+  return { destination, preview, line, quiet: quiet === "1", cabin, escort: escort === "1", ready: ready === "1" };
+}
+
+export interface ReceptionState {
+  /** What she is doing (lobby/reception.ts, Duty), and where. */
+  duty: string;
+  x: number;
+  z: number;
+  /** How many times she has waved, whether she is being looked at, and the gesture her hands are making. */
+  waves: number;
+  noticed: boolean;
+  gesture: string;
+  /** How much of the way in the floor is lit, "0.00" to "1.00"; "" with no floor decided on. */
+  way: string;
+}
+
+/** Whoever receives, as the scene has her (lobby/link.ts). */
+export async function reception(page: Page): Promise<ReceptionState> {
+  const [duty = "", at = "0,0", waves = "0", noticed = "0", gesture = "", way = ""] = ((await hud(page).getAttribute("data-reception")) ?? "").split(":");
+  const [x = 0, z = 0] = at.split(",").map(Number);
+  return { duty, x, z, waves: Number(waves), noticed: noticed === "1", gesture, way };
+}
+
+/** How far she is from a point of the plan (metres). */
+export const herFrom = async (page: Page, at: { x: number; z: number }) => {
+  const { x, z } = await reception(page);
+  return Math.hypot(x - at.x, z - at.z);
+};
+
+/** The miniature: how far open it is (0 to 1), the tray that is out and how far, and the floor its edge is lit for. */
+export async function miniature(page: Page) {
+  const [open = "0", tray = "", out = "0", destination = ""] = ((await hud(page).getAttribute("data-model")) ?? "").split(":");
+  return { open: Number(open), tray, out: Number(out), destination };
+}
+
+/** Turns the view until it looks at a point of the plan (or along a yaw), as somebody dragging the scene does. */
+export async function lookAt(page: Page, at: { x: number; z: number } | number, pitch = 0.12) {
+  const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));
+  for (let turn = 0; turn < 18; turn += 1) {
+    const [view, feet] = [await camera(page), await player(page)];
+    const yaw = typeof at === "number" ? at : Math.atan2(at.x - feet.x, at.z - feet.z) + Math.PI;
+    const off = Math.atan2(Math.sin(yaw - view.yaw), Math.cos(yaw - view.yaw));
+    if (Math.abs(off) < 0.03 && Math.abs(pitch - view.pitch) < 0.04) return;
+    // 0.0046 is what a dragged pixel turns (camera/follow.ts).
+    await dragView(page, clamp(-off / 0.0046, 800), clamp((pitch - view.pitch) / 0.0046, 200));
+    await page.waitForTimeout(260);
+  }
+}
+
+/** Puts the mouse where nothing of the interface is: what is under it afterwards is what the test puts there, and nothing else. */
+export async function restMouse(page: Page) {
+  await page.mouse.move(Math.round(page.viewportSize()!.width * 0.49), 120);
+}
+
+/** From the plaza, up the stairs and through the doors as they open, to the middle of the lobby. The view is not turned. */
+export async function intoTheHall(page: Page) {
+  expect((await walkTo(page, { x: 0, z: 3 }, { run: true })).reached).toBe(true);
+  expect((await walkTo(page, { x: 0, z: -7.4 }, { run: true })).reached).toBe(true);
 }
 
 /** Makes every WebGL context request fail, as on a device without hardware acceleration. */

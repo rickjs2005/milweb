@@ -12,10 +12,13 @@ import {
   SRGBColorSpace,
   Vector2,
   type Texture,
+  type Vector3,
 } from "three";
 import { HQ, STAIRS_BOTTOM_Z } from "@/game/world/layout";
 import { ARCH_LEFT, ARCH_OPENING, ARCH_RIGHT, DEPTH, LOBBY_MONOGRAM, MONOGRAM, SLAB, WING, WING_GLASS, type Point2 } from "@/game/world/layout/massing";
+import type { FloorId } from "@/game/world/places";
 import { heading, type Fonts } from "@/game/world/text";
+import { Cutaway, type CutawayState } from "./cutaway/Cutaway";
 import { MODEL } from "./plan";
 
 /**
@@ -24,10 +27,13 @@ import { MODEL } from "./plan";
  * the building's own numbers (layout/massing.ts, hq-layout.json): the two slabs of the arch, the wing with its
  * fins and its storeys, the dark slab with the monogram, the terrace, its six steps and the wall with the name.
  *
- * It is a model of it and not a copy: one mesh and one picture. The mesh is its solids; the picture is what is
- * lit in it at night, painted once, in elevation, twice over: what is behind the glass (the rooms, the lobby), and
- * what is on the masses in front of it (the lines of light, the letters). Each face shows the one that is its own. No lamp of its own, no glass that is seen through, nothing
- * that moves or thinks. Where the device is small it is drawn without its thin things (`plain`).
+ * It is a model of it and not a copy: its solids, and one picture. The picture is what is lit in it at night, painted
+ * once, in elevation, twice over: what is behind the glass (the rooms, the lobby), and what is on the masses in front of
+ * it (the lines of light, the letters). Each face shows the one that is its own. No lamp of its own, no glass that is
+ * seen through. Where the device is small it is drawn without its thin things (`plain`).
+ *
+ * Since 24 Dec 2026 it opens ("Fachada e térreo", part 05): the front of its arch goes down into the pedestal, and the
+ * building is seen in section, a tray for each floor (cutaway/). Shut, it is what it was.
  */
 
 /** Its solids' colours, as the eye takes the building's at night: pale stone, dark stone, metal. */
@@ -86,17 +92,21 @@ class Solids {
     this.face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], color);
   }
 
-  /** An outline (counter-clockwise from the plaza) given a depth. `edges` says what its sides show, by the edge they are on. */
-  prism(outline: readonly Point2[], z0: number, z1: number, color: Color, front: Uv = "night", edges: Readonly<Record<number, Uv>> = {}, back = false): void {
+  /**
+   * An outline (counter-clockwise from the plaza) given a depth. `edges` says what its sides show, by the edge they are on;
+   * a front or a side that is null is not there: something else closes it.
+   */
+  prism(outline: readonly Point2[], z0: number, z1: number, color: Color, front: Uv | null = "night", edges: Readonly<Record<number, Uv | null>> = {}, back = false): void {
     const flat = outline.map(([x, y]) => new Vector2(x, y));
     for (const [a, b, c] of ShapeUtils.triangulateShape(flat, []) as [number, number, number][]) {
       const at = (index: number, z: number) => [outline[index]![0], outline[index]![1], z] as const;
-      this.face([at(a, z1), at(b, z1), at(c, z1)], color, front);
+      if (front) this.face([at(a, z1), at(b, z1), at(c, z1)], color, front);
       if (back) this.face([at(c, z0), at(b, z0), at(a, z0)], color);
     }
     outline.forEach(([x, y], index) => {
       const [nx, ny] = outline[(index + 1) % outline.length]!;
-      this.face([[x, y, z1], [x, y, z0], [nx, ny, z0], [nx, ny, z1]], color, edges[index] ?? "night");
+      const side = edges[index];
+      if (side !== null) this.face([[x, y, z1], [x, y, z0], [nx, ny, z0], [nx, ny, z1]], color, side ?? "night");
     });
   }
 
@@ -114,12 +124,21 @@ class Solids {
 const across = (a: Point2, b: Point2, y: number): number => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
 const along = (a: Point2, b: Point2, x: number): number => a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
 
+/**
+ * What of it is asked for: all of it, closed, as one; or, for the miniature that opens (cutaway/), what stays where it
+ * is when the front of the arch goes down, hollow behind it, and that front by itself. Closed, the two are the first.
+ */
+export type MiniaturePart = "whole" | "shell" | "shutter";
+
 /** The solids of the miniature, in the building's metres. */
-export function miniatureGeometry(plain = false): BufferGeometry {
+export function miniatureGeometry(plain = false, part: MiniaturePart = "whole"): BufferGeometry {
   const { podium, stairs, cheek, signWall, wing, arch, portal, reception, doors } = HQ;
   const H = podium.height;
   const back = MODEL.cut;
+  const opens = part !== "whole";
   const solids = new Solids();
+  // Everything that closes the arch from one of its slabs to the other goes down with it.
+  const shutter = opens ? new Solids() : solids;
 
   // The ground it stands on: a plate of dark stone with an edge of metal, and the terrace.
   solids.box(-28.4, 28.4, -1.1, 0, back - 1.2, MODEL.apron, GROUND);
@@ -146,26 +165,34 @@ export function miniatureGeometry(plain = false): BufferGeometry {
   solids.prism(ARCH_RIGHT, 0, DEPTH.archFront, STONE, "masses", { 3: "washed" });
   // What there is behind them, closed.
   const outer: readonly Point2[] = [ARCH_LEFT[0]!, ARCH_RIGHT[1]!, ARCH_LEFT[3]!];
-  solids.prism(outer, back, -0.2, DARK, "night", {}, true);
+  solids.prism(outer, back, -0.2, DARK, opens ? null : "night", {}, true);
+  // Hollow, there is only what is right behind the two slabs.
+  if (opens) for (const slab of [ARCH_LEFT, ARCH_RIGHT]) solids.face(slab.map(([x, y]) => [x, y, -0.2] as const), DARK);
 
   // Between them the lobby's glass, and the gable over it: the picture, a little way in.
   const [leftIn, rightIn, apexIn] = ARCH_OPENING as readonly [Point2, Point2, Point2];
   const glass = -0.16;
   const inner = portal.halfWidth + 0.18;
   const over = portal.top + 0.18;
-  solids.prism([leftIn, [-inner, H], [-inner, along(leftIn, apexIn, -inner)]], glass - 0.02, glass, DARK, "glass");
-  solids.prism([[inner, H], rightIn, [inner, along(rightIn, apexIn, inner)]], glass - 0.02, glass, DARK, "glass");
-  solids.prism([[-inner, over], [inner, over], [inner, along(rightIn, apexIn, inner)], apexIn, [-inner, along(leftIn, apexIn, -inner)]], glass - 0.02, glass, DARK, "glass");
+  shutter.prism([leftIn, [-inner, H], [-inner, along(leftIn, apexIn, -inner)]], glass - 0.02, glass, DARK, "glass");
+  shutter.prism([[inner, H], rightIn, [inner, along(rightIn, apexIn, inner)]], glass - 0.02, glass, DARK, "glass");
+  shutter.prism([[-inner, over], [inner, over], [inner, along(rightIn, apexIn, inner)], apexIn, [-inner, along(leftIn, apexIn, -inner)]], glass - 0.02, glass, DARK, "glass");
   // The porch: a box of metal in the glass, the doors at its far end.
-  solids.box(-inner, -portal.halfWidth, H, over, glass, 0.05, STEEL, "night", "night", "washed");
-  solids.box(portal.halfWidth, inner, H, over, glass, 0.05, STEEL, "night", "night", "washed");
-  solids.box(-inner, inner, portal.top, over, glass, 0.05, STEEL);
-  solids.face([[-portal.halfWidth, H, -0.12], [portal.halfWidth, H, -0.12], [portal.halfWidth, portal.top, -0.12], [-portal.halfWidth, portal.top, -0.12]], DARK, "glass");
+  shutter.box(-inner, -portal.halfWidth, H, over, glass, 0.05, STEEL, "night", "night", "washed");
+  shutter.box(portal.halfWidth, inner, H, over, glass, 0.05, STEEL, "night", "night", "washed");
+  shutter.box(-inner, inner, portal.top, over, glass, 0.05, STEEL);
+  shutter.face([[-portal.halfWidth, H, -0.12], [portal.halfWidth, H, -0.12], [portal.halfWidth, portal.top, -0.12], [-portal.halfWidth, portal.top, -0.12]], DARK, "glass");
 
   // The wing: its glass, and the dark roof that climbs over it.
   const [wingWest, wingEast, eastTop, wingApex, westTip] = WING as readonly [Point2, Point2, Point2, Point2, Point2];
   const under: Point2 = [wing.apexX, wing.apexY - wing.roof];
-  solids.prism(WING_GLASS, back, -0.05, DARK, "glass", {}, true);
+  if (opens) {
+    // It goes on behind the arch, as far as the lobby's glass and a little before it: that much of it goes down too.
+    const [west, , eastHigh, high] = WING_GLASS as readonly [Point2, Point2, Point2, Point2];
+    const behind: Point2 = [wing.east, along(leftIn, apexIn, wing.east)];
+    solids.prism([west, leftIn, behind, eastHigh, high], back, -0.05, DARK, "glass", { 1: null }, true);
+    shutter.prism([leftIn, [wing.east, H], behind], glass, -0.05, DARK, "glass");
+  } else solids.prism(WING_GLASS, back, -0.05, DARK, "glass", {}, true);
   solids.prism([wingWest, under, wingApex, westTip], back, DEPTH.wingFront, DARK, "masses", { 0: "washed" }, true);
   solids.prism([under, [wingEast[0], eastTop[1] - wing.roof], eastTop, wingApex], back, DEPTH.wingFront, DARK, "masses", {}, true);
 
@@ -183,15 +210,15 @@ export function miniatureGeometry(plain = false): BufferGeometry {
     for (let x = -reception.halfWidth + 1.8; x < reception.halfWidth - 0.9; x += 1.8) {
       const top = Math.min(reception.ceiling, x < apexIn[0] ? along(leftIn, apexIn, x) : along(rightIn, apexIn, x));
       const bottom = Math.abs(x) < inner + 0.05 ? over : H;
-      if (top - bottom > 0.9) solids.box(x - 0.055, x + 0.055, bottom, top, glass, glass + 0.14, BAR);
+      if (top - bottom > 0.9) shutter.box(x - 0.055, x + 0.055, bottom, top, glass, glass + 0.14, BAR);
     }
-    solids.box(across(leftIn, apexIn, over) + 0.2, across(rightIn, apexIn, over) - 0.2, over - 0.05, over + 0.05, glass, glass + 0.15, BAR);
+    shutter.box(across(leftIn, apexIn, over) + 0.2, across(rightIn, apexIn, over) - 0.2, over - 0.05, over + 0.05, glass, glass + 0.15, BAR);
     // The two leaves of the door, and the posts either side of them.
-    for (const x of [0, doors.leafWidth, -doors.leafWidth, (portal.halfWidth + doors.leafWidth) / 2, -(portal.halfWidth + doors.leafWidth) / 2]) solids.box(x - 0.05, x + 0.05, H, portal.top, -0.12, 0, BAR);
+    for (const x of [0, doors.leafWidth, -doors.leafWidth, (portal.halfWidth + doors.leafWidth) / 2, -(portal.halfWidth + doors.leafWidth) / 2]) shutter.box(x - 0.05, x + 0.05, H, portal.top, -0.12, 0, BAR);
     // The line along the slab's top, and the two in the plaza that lead to the steps.
     for (const side of [-1, 1]) solids.box(side * 4.5 - 0.05, side * 4.5 + 0.05, 0, 0.03, STAIRS_BOTTOM_Z + 0.6, MODEL.apron - 0.5, GROUND, "night", "washed");
   }
-  return solids.geometry();
+  return (part === "shutter" ? shutter : solids).geometry();
 }
 
 /** The building at night in elevation, as light: what the miniature shows where it faces the plaza. */
@@ -331,7 +358,8 @@ export class Miniature {
   readonly root = new Group();
   private readonly material: MeshStandardMaterial;
   private readonly picture: CanvasTexture;
-  private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly shell: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly cutaway: Cutaway;
 
   constructor(fonts: Fonts, plain: boolean) {
     this.root.name = "Lobby:miniature";
@@ -346,15 +374,20 @@ export class Miniature {
       emissiveIntensity: 1.45,
       dithering: true,
     });
-    this.mesh = new Mesh(miniatureGeometry(plain), this.material);
-    this.mesh.name = "Lobby:building";
+    this.shell = new Mesh(miniatureGeometry(plain, "shell"), this.material);
+    this.shell.name = "Lobby:building";
+    this.shell.matrixAutoUpdate = false;
+    this.cutaway = new Cutaway(miniatureGeometry(plain, "shutter"), this.material, fonts, plain);
     // The building's x runs to its right as one faces it: into the room's -z. Its front looks at the room.
-    this.mesh.position.set(MODEL.origin.x, MODEL.ground, MODEL.origin.z);
-    this.mesh.rotation.y = Math.PI / 2;
-    this.mesh.scale.setScalar(MODEL.unit);
-    this.mesh.updateMatrix();
-    this.mesh.matrixAutoUpdate = false;
-    this.root.add(this.mesh);
+    const model = new Group();
+    model.name = "Lobby:model";
+    model.position.set(MODEL.origin.x, MODEL.ground, MODEL.origin.z);
+    model.rotation.y = Math.PI / 2;
+    model.scale.setScalar(MODEL.unit);
+    model.updateMatrix();
+    model.matrixAutoUpdate = false;
+    model.add(this.shell, ...this.cutaway.inModel);
+    this.root.add(model, ...this.cutaway.inRoom);
   }
 
   /** What its metal and stone reflect: the lobby round it. */
@@ -366,12 +399,33 @@ export class Miniature {
     }
   }
 
+  /** One frame: what is asked of it (cutaway/mechanism.ts). Shut, with nothing on its way and nothing new asked, it does nothing. */
+  update(delta: number, state: CutawayState): void {
+    this.cutaway.update(delta, state);
+  }
+
+  /** How open it is: 0 shut, 1 open, eased. */
+  get openness(): number {
+    return this.cutaway.openness;
+  }
+
+  /** The corners of a tray in the room, as it is now: the four of its open side first (Cutaway.ts). */
+  corners(floor: FloorId, into: Vector3[]): Vector3[] {
+    return this.cutaway.corners(floor, into);
+  }
+
+  /** "openness:tray that is forward:how far:destination", for tests and tools. */
+  get report(): string {
+    return this.cutaway.report;
+  }
+
   get triangles(): number {
-    return this.mesh.geometry.getAttribute("position").count / 3;
+    return this.shell.geometry.getAttribute("position").count / 3 + this.cutaway.triangles;
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
+    this.shell.geometry.dispose();
+    this.cutaway.dispose();
     this.material.dispose();
     this.picture.dispose();
     this.root.clear();

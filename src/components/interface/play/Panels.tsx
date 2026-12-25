@@ -18,6 +18,7 @@ import { LoungePanel } from "./LoungePanel";
 import { ModelPanel, ReceptionPanel, ReflectionsPanel } from "./LobbyPanels";
 import { Devices, Seals } from "./CaseParts";
 import { ProjectExperience, ProjectIndex } from "./ProjectPanels";
+import { StudioBookPanel } from "./StudioBook";
 import { PanelShell } from "./PanelShell";
 import { ComparePanel } from "./DeskPanels";
 import { ScenePanel } from "./ScenePanel";
@@ -62,6 +63,9 @@ export function Panels() {
       return <LiftPanel cabin={null} />;
     case "memorial":
       return <ReflectionsPanel />;
+    // The studio's notebook, on the reading table.
+    case "journal":
+      return <StudioBookPanel />;
     case "contact":
       return <ContactPanel />;
     case "lounge":
@@ -181,7 +185,8 @@ function LiftPanel({ cabin }: { cabin: number | null }) {
                   if (stop === "ground") return;
                   const at = { x: playerLink.position.x, z: playerLink.position.z };
                   useLobby.getState().confirm(stop, "call", at);
-                  useLobby.getState().callLift(cabinFor(at));
+                  // One that has answered already goes on waiting.
+                  if (!useLobby.getState().call) useLobby.getState().callLift(cabinFor(at));
                   close();
                 }}
                 disabled={here}

@@ -34,6 +34,14 @@ export interface PlayerStand {
   readonly heading: number;
 }
 
+/**
+ * While somebody is being chosen (24 Dec 2026, Rick's brief "Fachada e térreo", 01): whoever is picked shifts their weight and
+ * turns a little to the doors they are about to go in by. How far (radians), and over how long (seconds). Nothing waits
+ * for it: one may walk in on the next frame.
+ */
+const TO_THE_DOORS = 0.36;
+const TURNS_IN = 0.75;
+
 /** How fast the character takes that step (m/s): a walk. */
 const STEP_SPEED = 1.5;
 
@@ -80,9 +88,12 @@ export class PlayerSystem {
   private veil = 1;
   /** Whether the character has stepped out of the picture (see `stepAside`). */
   private away = false;
+  private wholly = false;
   /** A place a step away that the character is asked to stand at (see `stand`), and how far it has turned to it (0 to 1). */
   private post: PlayerStand | null = null;
   private turned = 0;
+  /** On the screen where somebody is chosen: how far the one who has been has turned to the doors (0 to 1); null anywhere else. */
+  private posing: number | null = null;
   private readonly here = new Vector3();
 
   constructor(
@@ -113,8 +124,11 @@ export class PlayerSystem {
     this.zoneListener = listener;
   }
 
-  /** Puts another roster entry on stage, where the last one stood and as it stood. */
-  cast(definition: CharacterDefinition): void {
+  /**
+   * Puts another roster entry on stage, where the last one stood. While somebody is being chosen, whoever comes on stands
+   * straight for an instant and then takes their own way of standing (at once, for somebody who asked for less movement).
+   */
+  cast(definition: CharacterDefinition, calm = false): void {
     const next = this.avatarOf(definition);
     if (next === this.avatar) return;
     this.root.remove(this.avatar.root);
@@ -123,6 +137,14 @@ export class PlayerSystem {
     next.setOpacity(1);
     this.root.add(next.root);
     this.avatar = next;
+    if (this.posing !== null) this.pose(calm);
+  }
+
+  /** Has whoever is on stage stand as somebody who has just been chosen. */
+  private pose(immediate: boolean): void {
+    this.posing = immediate ? 1 : 0;
+    this.avatar.setStance(null, true);
+    if (this.avatar.learnStance("casting")) this.avatar.setStance("casting", immediate);
   }
 
   /**
@@ -155,10 +177,12 @@ export class PlayerSystem {
   /**
    * Takes the character out of the picture, or lets it back in: it dissolves where it stands and
    * its body stays. For a moment in which the camera looks at something from where the
-   * character is (a piece of the sketch room, open): the visitor is then the one looking.
+   * character is (a piece of the sketch room, open): the visitor is then the one looking. `whole` takes its shadow with it:
+   * in the lobby the picture has the floor it stands on.
    */
-  stepAside(away: boolean): void {
+  stepAside(away: boolean, whole = false): void {
     this.away = away;
+    if (away) this.wholly = whole;
   }
 
   /**
@@ -189,6 +213,10 @@ export class PlayerSystem {
     this.avatar.setState("idle", true);
     this.avatar.setHeading(heading);
     this.avatar.setOpacity(1);
+    if (controlled) {
+      this.posing = null;
+      this.avatar.setStance(null, true);
+    } else this.pose(true);
     this.root.visible = true;
     this.body?.teleport(position[0], position[1], position[2]);
 
@@ -292,12 +320,17 @@ export class PlayerSystem {
       if (post && this.turned > 0) facing = motor.heading + shortestAngle(motor.heading, post.heading) * this.turned * this.turned * (3 - 2 * this.turned);
     }
 
+    if (this.posing !== null) {
+      this.posing = Math.min(1, this.posing + delta / TURNS_IN);
+      facing += TO_THE_DOORS * this.posing * this.posing * (3 - 2 * this.posing);
+    }
     avatar.setHeading(seated ? seated.heading : facing);
     const state = this.locomotion.update(Math.max(motor.speed, stepping), delta);
     avatar.setState(state);
     avatar.update(delta, Math.max(motor.speed, stepping), motor.grounded ? 0 : (this.body?.groundDistance() ?? 0), motor.backward);
     // Only the follow camera gets close enough to matter; composed shots keep their distance.
     if (this.controlled) avatar.setOpacity(closeUpOpacity(playerLink.cameraDistance, playerLink.closeFade ?? undefined) * this.veil);
+    avatar.setShadow(this.wholly ? this.veil : 1);
 
     // The head looks where the view looks, a little ahead of the body: round to it while the
     // body is still turning or is walking sideways, and up or down with the view's tilt. A

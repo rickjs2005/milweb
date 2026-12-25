@@ -157,7 +157,7 @@ export function SoundDirector({ lifts }: { lifts: LiftDoors }) {
   useEffect(() => {
     if (decided > 0) audio.ui("confirm");
   }, [decided]);
-  const called = useLobby((state) => state.call?.count ?? 0);
+  const called = useLobby((state) => state.calls);
   useEffect(() => {
     if (called > 0) audio.ui("choice");
   }, [called]);

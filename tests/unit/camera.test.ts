@@ -1,3 +1,4 @@
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { DESIGN_ASPECT, verticalFov } from "@/game/camera/framing";
 import {
@@ -208,6 +209,47 @@ describe("casting and spawn", () => {
         const depth = v[0]! * f[0]! + v[1]! * f[1]! + v[2]! * f[2]!;
         const half = Math.tan((verticalFov(CASTING_SHOT.fov, aspect) * Math.PI) / 360) * aspect;
         expect(Math.abs(x / depth / half), `aspect ${aspect.toFixed(2)}`).toBeLessThan(0.75);
+      }
+    }
+  });
+
+  it("leaves the face and the monogram clear of the glass's posts, whole, on every shape of screen, with whoever receives in sight", () => {
+    const { doors, portal, reception, lobbyMark, reception: { guide } } = HQ;
+    const middle = (doors.leafWidth + portal.halfWidth) / 2;
+    /** The upright steel at the doors: a jamb with the leaf's own stile, the post between it and the porch, and the porch's end. */
+    const posts = [-1, 1].flatMap((side) => [[side * (doors.leafWidth - 0.06), side * (doors.leafWidth + 0.07)], [side * (middle - 0.025), side * (middle + 0.025)], [side * (portal.halfWidth - 0.07), side * portal.halfWidth]].map(([a, b]) => [Math.min(a!, b!), Math.max(a!, b!)] as const));
+    const wall = reception.backZ + lobbyMark.proud;
+    for (const [width, height] of [[1440, 900], [1920, 870], [1280, 720], [1024, 768], [390, 844], [360, 740]] as const) {
+      const aspect = width / height;
+      const move = shotMove(CASTING_SHOT, aspect);
+      for (const pose of [move.from, move.to]) {
+        const [cx, , cz] = pose.position;
+        /** Where the line to a point crosses the doors. */
+        const crosses = (x: number, z: number) => cx + ((x - cx) * (cz - doors.z)) / (cz - z);
+        const clear = (x: number, z: number, half: number, label: string) => {
+          const [a, b] = [crosses(x - half, z), crosses(x + half, z)];
+          for (const [p, q] of posts) expect(b < p || a > q, `${width}x${height}: a post (${p.toFixed(2)}) over ${label} (${a.toFixed(2)} to ${b.toFixed(2)})`).toBe(true);
+        };
+        clear(CASTING_SPOT[0], CASTING_SPOT[2], 0.14, "the face");
+        clear(0, wall, lobbyMark.width / 2, "the monogram");
+        clear(guide.post.x, guide.post.z, 0.12, "whoever receives");
+
+        const lens = new PerspectiveCamera(verticalFov(CASTING_SHOT.fov, aspect), aspect, 0.1, 100);
+        lens.position.set(...pose.position);
+        lens.lookAt(...pose.target);
+        lens.updateMatrixWorld();
+        const across = (x: number, y: number, z: number) => (new Vector3(x, y, z).project(lens).x + 1) / 2;
+        const down = (x: number, y: number, z: number) => (1 - new Vector3(x, y, z).project(lens).y) / 2;
+        const mark = { left: across(-lobbyMark.width / 2, lobbyMark.centerY, wall), right: across(lobbyMark.width / 2, lobbyMark.centerY, wall), top: down(0, lobbyMark.centerY + lobbyMark.height / 2, wall) };
+        const figure = across(CASTING_SPOT[0], CASTING_SPOT[1] + 1.4, CASTING_SPOT[2]);
+        expect(mark.right, `${width}x${height}`).toBeLessThan(0.985);
+        expect(mark.top, `${width}x${height}`).toBeGreaterThan(0.03);
+        // Beside the figure, and not behind it.
+        expect(mark.left - figure, `${width}x${height}`).toBeGreaterThan(0.12);
+        // From the head to the shoes; and, on a wide screen, with the left third left to the choices.
+        expect(down(CASTING_SPOT[0], CASTING_SPOT[1], CASTING_SPOT[2]), `${width}x${height}`).toBeLessThan(0.95);
+        expect(down(CASTING_SPOT[0], CASTING_SPOT[1] + 1.8, CASTING_SPOT[2]), `${width}x${height}`).toBeGreaterThan(0.08);
+        if (aspect > 1) expect(across(CASTING_SPOT[0] - 0.4, CASTING_SPOT[1] + 1, CASTING_SPOT[2]), `${width}x${height}`).toBeGreaterThan(0.4);
       }
     }
   });

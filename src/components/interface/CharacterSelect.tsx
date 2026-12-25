@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CornerMenu } from "@/components/interface/CornerMenu";
 import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
 import { SoundToggle } from "@/components/interface/SoundToggle";
+import { useKeyboard } from "@/components/interface/useKeyboard";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { CHARACTERS, type CharacterId } from "@/data/characters";
 import { VISITOR_NAME_MAX } from "@/data/visitor";
@@ -35,6 +36,9 @@ function CharacterSelectPanel() {
   const setVisitorName = useSettings((state) => state.setVisitorName);
   const [leaving, setLeaving] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
+  const keyboard = useKeyboard();
+  /** With a phone's keyboard up there is room for whom one goes as, over it, and on it for the name and the way in: nothing else. */
+  const typing = keyboard > 0;
 
   const provisional = CHARACTERS.some((entry) => CHARACTER_ASSETS[entry.model].provisional);
 
@@ -75,15 +79,17 @@ function CharacterSelectPanel() {
   return (
     <div
       className="hq-over-scene pointer-events-none absolute inset-0 z-20 flex flex-col justify-between px-6 py-7 sm:px-10 sm:py-9"
+      style={typing ? { paddingBottom: keyboard } : undefined}
       data-testid="character-select"
       data-character={character}
+      data-typing={typing}
     >
       <div
         className="pointer-events-none absolute inset-y-0 left-0 -z-10 hidden w-[40rem] bg-linear-to-r from-ink/95 via-ink/75 to-transparent sm:block"
         data-scrim
       />
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[30rem] bg-linear-to-t from-ink/90 via-ink/60 to-transparent sm:hidden"
+        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[31rem] bg-linear-to-t from-ink/95 from-30% via-ink/75 via-80% to-transparent sm:hidden"
         data-scrim
       />
       {/* Upright, the header lies over the lit concrete above the portal. */}
@@ -95,9 +101,9 @@ function CharacterSelectPanel() {
       <header className="flex items-start justify-between gap-6">
         <div>
           <Wordmark />
-          <p className="hq-label mt-3 whitespace-nowrap text-smoke">
-            {words.stage}
-            <span className="hidden sm:inline"> — {words.stageName}</span>
+          {/* Who this is and what they do, in a sentence: until 24 Dec 2026 the version of a prototype was written here. */}
+          <p className="mt-3 max-w-[15rem] text-sm leading-relaxed text-paper/80 sm:max-w-[19rem]" data-testid="select-promise">
+            {words.promise}
           </p>
         </div>
         <div className="pointer-events-auto -mt-3">
@@ -110,12 +116,15 @@ function CharacterSelectPanel() {
         </div>
       </header>
 
-      <section className="pointer-events-auto w-full sm:max-w-sm" aria-labelledby="hq-select-title">
-        <p className="hq-label text-paper" id="hq-select-title">
+      <section
+        className={`pointer-events-auto ${typing ? "-ml-6 w-[calc(100%+3rem)] bg-ink/90 px-6 pb-3 pt-4 sm:ml-0 sm:w-[26rem]" : "w-full sm:max-w-sm"}`}
+        aria-labelledby="hq-select-title"
+      >
+        <p className={typing ? "sr-only" : "hq-label text-paper"} id="hq-select-title">
           {words.title}
         </p>
 
-        <div className="mt-4 sm:mt-6" role="radiogroup" aria-labelledby="hq-select-title">
+        <div className={`mt-4 sm:mt-6 ${typing ? "hidden" : ""}`} role="radiogroup" aria-labelledby="hq-select-title">
           {CHARACTERS.map((entry, index) => {
             const chosen = entry.id === character;
             return (
@@ -157,7 +166,7 @@ function CharacterSelectPanel() {
         {/* What to be called: the receptionist says it, and the office's message starts with it.
             Optional, and kept in this browser only. Enter walks in, as on the button. */}
         <form
-          className="mt-5 sm:mt-7"
+          className={typing ? "" : "mt-5 sm:mt-7"}
           onSubmit={(event) => {
             event.preventDefault();
             leave(() => useExperience.getState().startPlaying());
@@ -184,12 +193,12 @@ function CharacterSelectPanel() {
             className="mt-2.5 block h-11 w-full max-w-[17rem] border-b border-line-strong bg-transparent font-display text-lg font-semibold tracking-tight text-paper placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-smoke focus:border-signal focus:outline-none"
             data-testid="visitor-name"
           />
-          <p className="mt-2 max-w-xs text-xs leading-relaxed text-smoke" id="hq-visitor-name-hint">
+          <p className={`mt-2 max-w-xs text-xs leading-relaxed text-smoke ${typing ? "sr-only" : ""}`} id="hq-visitor-name-hint">
             {words.name.hint}
           </p>
         </form>
 
-        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 sm:mt-8">
+        <div className={`flex flex-wrap items-center gap-x-8 gap-y-3 ${typing ? "mt-4" : "mt-6 sm:mt-8"}`}>
           <button
             ref={confirm}
             type="button"
@@ -204,7 +213,7 @@ function CharacterSelectPanel() {
           </button>
           <button
             type="button"
-            className="hq-label hq-link inline-flex min-h-11 items-center"
+            className={`hq-label hq-link min-h-11 items-center ${typing ? "hidden" : "inline-flex"}`}
             disabled={leaving}
             onClick={() => leave(() => useExperience.getState().openTour())}
             data-testid="open-tour"

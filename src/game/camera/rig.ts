@@ -8,6 +8,7 @@ import { FollowCamera, widening, type ObstructionQuery } from "./follow";
 import { verticalFov } from "./framing";
 import { cameraSeat } from "./seatView";
 import { cameraCompose, type Composition } from "./compose";
+import { openingLeft, plazaOpening, PLAZA_PITCH } from "./arrival";
 import type { Shot } from "./shots";
 
 /** How far the view leans towards the pointer, as a fraction of the distance to the target. */
@@ -26,6 +27,9 @@ const COMPOSE_HOLD = 2.5;
 /** Seated, the camera is not behind the character: it is not what decides how solid the character is drawn. */
 const SEATED_DISTANCE = 6;
 
+/** Further out than this on the plaza (metres before the glass), somebody has just arrived and has the building ahead of them. */
+const PLAZA_FROM = 20;
+
 type Mode = "cinematic" | "follow";
 
 /**
@@ -42,6 +46,9 @@ export class CameraRigController {
   private cameraIsPresence = false;
   /** The follow camera still has to be put behind the character (on its next frame). */
   private snapPending = false;
+  /** Play has just begun, on the plaza: the picture it begins with (arrival.ts), where from, and how far the visitor has gone since. */
+  private arriving = false;
+  private readonly arrivedAt = { x: 0, z: 0, walked: 0 };
   /** Degrees the view is open beyond FOLLOW_FOV right now, for a run. */
   private wide = 0;
   /** How far the camera has gone from behind the character to a conversation's view: 0..1. */
@@ -100,6 +107,7 @@ export class CameraRigController {
     clearPresence("camera");
     this.director.stop();
     this.snapPending = true;
+    this.arriving = true;
   }
 
   /** Writes this frame's camera. `pointer` is in -1..1 on both axes. */
@@ -113,6 +121,17 @@ export class CameraRigController {
         this.snapPending = false;
         playerLink.cameraSnap = false;
         this.follow.snapBehind(playerLink.position, playerLink.heading, playerLink.cameraSnapPitch ?? undefined, playerLink.cameraSnapTurn ?? 0);
+        // From the choosing of a character, on the plaza: the whole building first. From a lift, or anywhere else, as ever.
+        const { x, z } = playerLink.position;
+        this.arriving = this.arriving && playerLink.cameraSnapPitch === null && playerLink.cameraSnapTurn === null && z > PLAZA_FROM;
+        if (this.arriving) {
+          this.follow.pitch = PLAZA_PITCH;
+          this.arrivedAt.x = x;
+          this.arrivedAt.z = z;
+          this.arrivedAt.walked = 0;
+          this.follow.open(plazaOpening(aspect));
+          this.follow.settle();
+        }
         playerLink.cameraSnapPitch = null;
         playerLink.cameraSnapTurn = null;
         // Put behind the character anew: no composition is under way, and nobody has touched it yet.
@@ -167,18 +186,26 @@ export class CameraRigController {
           if (Math.abs(this.follow.lift) < 0.004) this.follow.lift = 0;
         }
       }
+      if (this.arriving) {
+        // By how far they have gone, and never back: whoever turns round does not push the camera away from them again.
+        const { x, z } = playerLink.position;
+        this.arrivedAt.walked = Math.max(this.arrivedAt.walked, Math.hypot(x - this.arrivedAt.x, z - this.arrivedAt.z));
+        const left = openingLeft(this.arrivedAt.walked);
+        this.follow.open(this.follow.opened && left > 0 ? plazaOpening(aspect) : null, left);
+        this.arriving = this.follow.opened;
+      }
       this.follow.local = playerLink.cameraLocal;
       this.follow.update(playerLink.position, delta, playerLink.passage ? this.clearance : playerLink.sight, this.pose);
       playerLink.cameraLift = this.follow.lift;
       playerLink.cameraYaw = this.follow.yaw;
-      playerLink.cameraPitch = this.follow.pitch;
+      playerLink.cameraPitch = this.follow.height;
       playerLink.cameraDistance = this.follow.actualDistance;
       playerLink.cameraWanted = this.follow.distance;
 
       // A run opens the view a little; somebody who asked for less motion keeps one view.
       const open = this.reducedMotion ? 0 : widening(playerLink.speed, PLAYER_MOTOR.walkSpeed, PLAYER_MOTOR.runSpeed);
       this.wide = MathUtils.damp(this.wide, open, WIDENING_DAMPING, delta);
-      fov = FOLLOW_FOV + this.wide;
+      fov = FOLLOW_FOV + this.wide + this.follow.widened;
 
       if (view) {
         // From another seat, one that says how long it takes is gone over to: most of the way in that time, with no cut.

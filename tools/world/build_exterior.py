@@ -56,6 +56,9 @@ ALBEDO = {
     "asphalt": (0.030, 0.030, 0.030),
     "water": (0.012, 0.014, 0.017),  # the two pools: nearly black, so they are all reflection
 }
+# The lobby's own wool (24 Dec 2026): linen, and a third darker than the office's. As pale as that it came out white under the
+# lobby's light, and a lamp to read by had nothing to be brighter than.
+HERE = {**ALBEDO, "rug": (0.255, 0.23, 0.195)}
 
 # A warm white for every lamp, as in the reference for the building. The one colour is the
 # signal colour of the interface, international orange, and it appears once: the monogram.
@@ -445,6 +448,8 @@ def design(L):
         reveal.rect("-y", door_top, clad_x, cab_x0, dz0, dz1)
         terrace.rect("+y", H, rw, cab_x0, dz0, dz1)
         light("light_line", 20).rect("-x", clad_x - LIFT, dz0, dz1, door_top + 0.18, door_top + 0.22)
+        light("light_line", 9, EDGE).rect("+z", dz0 + LIFT, clad_x + 0.03, clad_x + 0.05, H + 0.06, door_top - 0.06)
+        light("light_line", 9, EDGE).rect("-z", dz1 - LIFT, clad_x + 0.03, clad_x + 0.05, H + 0.06, door_top - 0.06)
         # The cabin: brushed steel, a floor of stone, one panel of light.
         terrace.rect("+y", H, cab_x0, cab_x1, cz0, cz1)
         cabin = surface("steel", 1.0)
@@ -462,7 +467,10 @@ def design(L):
     stone.rect("+z", ME["nearZ"], -rw, mem_x, H, ME["top"], weight=0.7)
     stone.rect("-z", ME["farZ"], -rw, mem_x, H, ME["top"], weight=0.7)
     stone.rect("+y", ME["top"], -rw, mem_x, ME["farZ"], ME["nearZ"], weight=0.4)
-    light("light_base", 24, EDGE).rect("+y", H + LIFT, mem_x + 0.27, mem_x + 0.36, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
+    # Where a sofa stands against it (24 Dec 2026) there is no line of light at its foot: it would be under the seat.
+    against = [s for s in re["decor"]["sofas"] if s["along"] == "z" and s["back"] < 0]
+    foot_z = min([ME["nearZ"] - 0.45] + [s["z0"] - 0.3 for s in against])
+    light("light_base", 24, EDGE).rect("+y", H + LIFT, mem_x + 0.27, mem_x + 0.36, ME["farZ"] + 0.45, foot_z)
     light("light_cove", COVE * 0.72, EDGE).rect("+y", ME["top"] + LIFT, -rw + 0.01, -rw + 0.08, ME["farZ"] + 0.45, ME["nearZ"] - 0.45)
     seat = ME["bench"]
     surface("blackstone", 1.0).box(seat["x0"], seat["x1"], H + 0.08, H + seat["height"], seat["z0"], seat["z1"], skip="-y")
@@ -515,7 +523,11 @@ def design(L):
     # Its lit entrance, as wide as the arch and as tall as the lobby's glass, looking into the room.
     hidden(3.2).rect("+x", m_x + 0.16, m_z - 13 * per, m_z + 13 * per, m_top + 0.05, m_top + 11 * per)
     # And a lamp over it, as over anything a room is there to show; another over whoever receives.
-    spot((m_x + 3.3, ceiling - 0.05, m_z + 0.6), (m_x + 0.15, m_top + 0.4, m_z), 900, 17, LOBBY, 0.9)
+    spot((m_x + 3.3, ceiling - 0.05, m_z + 0.6), (m_x + 0.15, m_top + 0.4, m_z), 15000, 19, LOBBY, 0.9)
+    # Along the line in the floor three pools of light, each a little stronger than the last, from beside the desk to where one
+    # stands before it (24 Dec 2026, Rick's brief "Fachada e terreo", 03): which way it is, for somebody who has just come in.
+    for px, watts in ((-4.7, 9000), (-7.2, 13000), (MO["stand"]["x"], 19000)):
+        spot((px, ceiling - 0.05, m_z), (px, H, m_z), watts, 13, EDGE, 1.0, 0.05)
     guide = re["guide"]["post"]
     spot((guide["x"] + 1.7, ceiling - 0.05, guide["z"] + 3.4), (guide["x"], H + 0.6, guide["z"]), 520, 15, LOBBY, 0.9)
 
@@ -536,16 +548,46 @@ def design(L):
             light("light_base", 9).box(x0 + 0.08, x1 - 0.08, H, H + 0.08, z0 + 0.08, z1 - 0.08, skip="+y -y")
             # The cushion is the seat's whole top: nothing of the stone shows round it.
             surface("rug", 1.0).box(x0, x1, seat, seat + SO["cushion"], z0, z1, skip="-y")
-            b0, b1 = (z1, z1 + SO["backDepth"]) if sofa["back"] > 0 else (z0 - SO["backDepth"], z0)
-            surface("blackstone", 1.0).box(x0, x1, H + 0.08, H + SO["back"], b0, b1, skip="-y")
+            # Its back is on one side of the way it runs (`along`): layout/index.ts, lobbySofaFootprint, says the same.
+            deep = SO["backDepth"]
+            if sofa["along"] == "z":
+                b0, b1 = (x1, x1 + deep) if sofa["back"] > 0 else (x0 - deep, x0)
+                surface("rug", 1.0).box(b0, b1, H + 0.08, H + SO["back"], z0, z1, skip="-y")
+            else:
+                b0, b1 = (z1, z1 + deep) if sofa["back"] > 0 else (z0 - deep, z0)
+                surface("rug", 1.0).box(x0, x1, H + 0.08, H + SO["back"], b0, b1, skip="-y")
 
         table = D["table"]
         tx0, tx1, tz0, tz1, ttop = table["x0"], table["x1"], table["z0"], table["z1"], H + table["height"]
         surface("blackstone", 1.0).box(tx0, tx1, H + 0.08, ttop, tz0, tz1, skip="-y")
         light("light_base", 9).box(tx0 + 0.08, tx1 - 0.08, H, H + 0.08, tz0 + 0.08, tz1 - 0.08, skip="+y -y")
-        # Something left on it to read: two pale sheets, one across the other's corner.
-        surface("plaster", 1.0).rect("+y", ttop + LIFT, tx0 + 0.27, tx0 + 0.9, tz0 + 0.18, tz1 - 0.24)
-        surface("plaster", 1.0).rect("+y", ttop + 2 * LIFT, tx0 + 0.63, tx0 + 1.17, tz0 + 0.3, tz1 - 0.15)
+        # What there is to read lies on it, and is the runtime's (lobby/OpenBook.ts).
+
+        # The corner to read in (24 Dec 2026, Rick's brief "Fachada e terreo", 07): a short bookcase beside the slab, open to
+        # the room, a line of light under each of its shelves; the block the reading lamp stands on; and the lamp's own light.
+        # The lamp, the books and the plants are the runtime's (lobby/Furnishings.ts).
+        RD = D["reading"]
+        SH = RD["shelf"]
+        sx0, sx1, sz0, sz1, stop = SH["x0"], SH["x1"], SH["z0"], SH["z1"], H + SH["height"]
+        side_t = 0.045
+        case = surface("blackstone", 1.0)
+        case.box(sx0, sx1, H, stop, sz0, sz0 + side_t, skip="-y -x")
+        case.box(sx0, sx1, H, stop, sz1 - side_t, sz1, skip="-y -x")
+        case.box(sx0, sx1, stop - side_t, stop, sz0 + side_t, sz1 - side_t, skip="-x -z +z")
+        # Its back is the room's own pale stone: what the lines of light under the shelves fall on, behind the books.
+        surface("concrete", 1.0).rect("+x", sx0 + 0.02, sz0 + side_t, sz1 - side_t, H, stop - side_t)
+        rows = SH["shelves"]
+        for row in range(rows):
+            y = H + 0.1 + (SH["height"] - side_t - 0.1) * row / rows
+            case.box(sx0 + 0.02, sx1 - 0.012, y - side_t, y, sz0 + side_t, sz1 - side_t, skip="-x -z +z")
+            # Under the shelf over this one, at its front: what is on the shelf is lit, and the lamp is not seen.
+            over = H + 0.1 + (SH["height"] - side_t - 0.1) * (row + 1) / rows - side_t
+            light("light_base", 24, EDGE).rect("-y", over - LIFT, sx1 - 0.075, sx1 - 0.05, sz0 + side_t + 0.05, sz1 - side_t - 0.05)
+        SD = RD["side"]
+        surface("blackstone", 1.0).box(SD["x0"], SD["x1"], H + 0.06, H + SD["height"], SD["z0"], SD["z1"], skip="-y")
+        light("light_base", 7).box(SD["x0"] + 0.07, SD["x1"] - 0.07, H, H + 0.06, SD["z0"] + 0.07, SD["z1"] - 0.07, skip="+y -y")
+        LA, head = RD["lamp"], RD["lamp"]["head"]
+        spot((head["x"], H + LA["height"] - 0.1, head["z"]), (head["x"] + 0.42, H + 0.4, head["z"] - 0.4), 170, 112, EDGE, 0.7, 0.06)
 
         bench = D["bench"]
         surface("blackstone", 1.0).box(
@@ -555,22 +597,12 @@ def design(L):
             bench["x0"] + 0.08, bench["x1"] - 0.08, H, H + 0.08, bench["z0"] + 0.08, bench["z1"] - 0.08, skip="+y -y"
         )
 
-        # Floor lamps: a post of steel with a line of light down the side that looks at the sofa.
-        LP = D["lamp"]
-        for lamp in D["lamps"]:
-            x, z, half = lamp["x"], lamp["z"], LP["post"] / 2
-            surface("steel", 0.6).box(x - half, x + half, H, H + LP["height"], z - half, z + half, skip="-y")
-            toward = 1 if lamp["toward"] > 0 else -1
-            light("light_line", 26).rect(
-                "+x" if toward > 0 else "-x", x + toward * (half + LIFT), z - 0.012, z + 0.012, H + 0.45, H + LP["height"] - 0.06
-            )
-
         # Planters: a block of dark stone and, set into its top on the room's side, the lamp
         # that lights its tree from below. The tree itself is the runtime's (facade/Trees.ts).
         for planter in D["planters"]:
             x, z, half, ptop = planter["x"], planter["z"], planter["size"] / 2, H + D["planter"]["height"]
             surface("blackstone", 1.0).box(x - half, x + half, H, ptop, z - half, z + half, skip="-y")
-            light("light_ground", 8).rect("+y", ptop + LIFT, x - 0.15, x + 0.15, z - half + 0.1, z - half + 0.18)
+            light("light_ground", 28).rect("+y", ptop + LIFT, x - 0.16, x + 0.16, z - half + 0.1, z - half + 0.121)
 
         # Over the desk, a bar of light held out from the panel behind it by two arms: it brings the
         # tall room down to the height of the person one talks to. It hung from the ceiling on two
@@ -587,6 +619,11 @@ def design(L):
 
         # On the desk, at the end one works at, a screen that faces whoever works there: from the room, its back.
         desk_top = H + desk["height"]
+        # And a small lamp: its body is the runtime's (lobby/Furnishings.ts), its light is baked, under the shade.
+        dl = desk["lamp"]
+        hidden(15, EDGE).box(
+            dl["x"] - 0.045, dl["x"] + 0.045, desk_top + dl["height"] - 0.16, desk_top + dl["height"] - 0.09, dl["z"] - 0.045, dl["z"] + 0.045
+        )
         for screen in D["screens"]:
             sz = desk["backZ"] + 0.24
             surface("steel", 0.6).box(screen["x0"], screen["x1"], desk_top, desk_top + 0.34, sz, sz + 0.03, skip="-y")
@@ -805,7 +842,7 @@ def main():
     pieces = design(L)
 
     # ---- bake scene -------------------------------------------------------------------
-    surface_materials = {name: diffuse_material(name, color) for name, color in ALBEDO.items()}
+    surface_materials = {name: diffuse_material(name, color) for name, color in HERE.items()}
     static = assemble("HQ_Static", pieces["static"], lambda p: surface_materials[p.material])
 
     bake_emitters = {}
@@ -860,7 +897,7 @@ def main():
     report = {
         "blender": bpy.app.version_string,
         "counts": counts,
-        "albedo": {name: list(color) for name, color in ALBEDO.items()},
+        "albedo": {name: list(color) for name, color in HERE.items()},
         "lightColor": {name: list(color) for name, color in LIGHT_COLOR.items()},
         # Lightmap value of a surface that sees the whole night sky and nothing else.
         "skyAmbient": SKY_STRENGTH * (0.2126 * SKY_COLOR[0] + 0.7152 * SKY_COLOR[1] + 0.0722 * SKY_COLOR[2]),

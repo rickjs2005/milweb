@@ -27,8 +27,12 @@ import { cutWall } from "./wall";
 
 /** Scene-linear exposure the night scene is graded at. */
 const EXPOSURE = 1.15;
-/** The plaza's stone, a little less of a mirror than the surface it is made from: what it shows has soft edges. */
-const PLAZA_FINISH = { paving: { roughness: 0.205, reflections: 0.85 } } as const;
+/**
+ * The plaza's stone (24 Dec 2026, Rick's brief "Fachada e térreo", 02): dark satin basalt. Until then it was as much of a mirror
+ * as the pools beside it: the building stood in it whole, upside down, and the visitor's feet could not be told from their
+ * reflection. Now it keeps the light of the façade as a glow with no edges; what is sharp, and moves, is the water.
+ */
+const PLAZA_FINISH = { paving: { roughness: 0.38, reflections: 0.3 } } as const;
 /** Where the reflection probe stands: over the plaza, facing the entrance. */
 const PROBE_POSITION = new Vector3(0, 3.2, 13);
 /**
@@ -198,6 +202,10 @@ export class ExteriorRuntime {
   /**
    * Compiles every program and captures the reflection probe. Resolves true when the scene
    * is ready to be shown, false when `isCancelled` turned true along the way.
+   *
+   * `apart` is what neither the probes nor the mirror ever draw (it is on a layer of its own, lobby/layer.ts): it is linked for
+   * the screen and for nothing else. Linked for the other passes too, the lobby's things were twenty programs that nobody
+   * drew with, and more than a second of the visitor's wait (measured on the Intel UHD, 25 Dec 2026).
    */
   async warmUp(
     gl: WebGLRenderer,
@@ -206,6 +214,7 @@ export class ExteriorRuntime {
     probe: ProbeSettings,
     isCancelled: () => boolean,
     onProgress: (fraction: number, activity: string) => void,
+    apart: readonly Object3D[] = [],
   ): Promise<boolean> {
     gl.toneMappingExposure = EXPOSURE;
     // The asphalt is cut to the headquarters' block with clipping planes of its own.
@@ -225,7 +234,7 @@ export class ExteriorRuntime {
     try {
       for (let bounce = 0; bounce < probe.bounces; bounce += 1) {
         onProgress(0.96 + (0.03 * bounce) / probe.bounces, bounce === 0 ? activity.compile : activity.reflect);
-        await this.linkFor(gl, scene, camera, offscreen);
+        await this.linkFor(gl, scene, camera, offscreen, apart);
         if (isCancelled()) return false;
 
         // The mirror pass belongs to the main camera: keep it out of the probe's six views.
@@ -284,11 +293,15 @@ export class ExteriorRuntime {
    * without drawing. The programs are created before this returns; only the waiting for
    * them is asynchronous, so the target is back to what it was by then.
    */
-  private linkFor(gl: WebGLRenderer, scene: Scene, camera: Camera, target: WebGLRenderTarget | null): Promise<unknown> {
+  private linkFor(gl: WebGLRenderer, scene: Scene, camera: Camera, target: WebGLRenderTarget | null, apart: readonly Object3D[] = []): Promise<unknown> {
     const previous = gl.getRenderTarget();
+    // Out of the scene for as long as it takes to go through it, and back where it was before anything else runs.
+    const homes = apart.map((thing) => thing.parent);
+    for (const thing of apart) thing.removeFromParent();
     gl.setRenderTarget(target);
     const pending = gl.compileAsync(scene, camera);
     gl.setRenderTarget(previous);
+    apart.forEach((thing, index) => homes[index]?.add(thing));
     return pending;
   }
 

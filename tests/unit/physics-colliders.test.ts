@@ -17,13 +17,12 @@ describe("the lobby's furniture", () => {
   const H = HQ.podium.height;
   const { decor } = HQ.reception;
 
-  it("is solid: sofas, table, bench, lamps and planters stop a body", () => {
+  it("is solid: sofas, table, bench and planters stop a body", () => {
     for (const sofa of decor.sofas) {
       expect(hits((sofa.x0 + sofa.x1) / 2, H, (sofa.z0 + sofa.z1) / 2)).toContain(sofa.id);
     }
     expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (decor.table.z0 + decor.table.z1) / 2)).toContain("lounge-table");
     expect(hits((decor.bench.x0 + decor.bench.x1) / 2, H, (decor.bench.z0 + decor.bench.z1) / 2)).toContain("lobby-bench");
-    for (const lamp of decor.lamps) expect(hits(lamp.x, H, lamp.z)).toContain(lamp.id);
     for (const planter of decor.planters) expect(hits(planter.x, H, planter.z)).toContain(planter.id);
   });
 
@@ -42,14 +41,20 @@ describe("the lobby's furniture", () => {
     expect(byId("desk-post").kind).toBe("bounds");
   });
 
-  it("leaves a way between the two sofas, on both sides of the table", () => {
-    const [window, room] = decor.sofas;
-    const between = (window!.z0 + room!.z1) / 2;
-    // Along the lounge's length, beside the table, and in from either end.
-    expect(hits(decor.table.x0 - 0.6, H, between)).toEqual([]);
-    expect(hits(decor.table.x1 + 0.6, H, between)).toEqual([]);
-    expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (window!.z0 + decor.table.z1) / 2)).toEqual([]);
-    expect(hits((decor.table.x0 + decor.table.x1) / 2, H, (room!.z1 + decor.table.z0) / 2)).toEqual([]);
+  it("leaves a way round the reading table: in from the hall, from the miniature, and past either sofa", () => {
+    const { table, reading, sofas } = decor;
+    const [slab, window] = sofas;
+    const middle = { x: (table.x0 + table.x1) / 2, z: (table.z0 + table.z1) / 2 };
+    // Where one stands to read, and along each side of the table.
+    expect(hits(reading.stand.x, H, reading.stand.z)).toEqual([]);
+    expect(hits(middle.x, H, (table.z1 + window!.z0) / 2)).toEqual([]);
+    expect(hits((slab!.x1 + table.x0) / 2, H, middle.z)).toEqual([]);
+    for (let z = HQ.reception.model.z1 + 0.5; z < table.z0 - 0.4; z += 0.2) expect(hits(middle.x, H, z), `z=${z.toFixed(1)}`).toEqual([]);
+    // From the hall straight to it.
+    for (let x = -5; x > reading.stand.x; x -= 0.4) expect(hits(x, H, reading.stand.z), `x=${x.toFixed(1)}`).toEqual([]);
+    // The bookcase and the block its lamp stands on are things, and not pictures of them.
+    expect(hits((reading.side.x0 + reading.side.x1) / 2, H, (reading.side.z0 + reading.side.z1) / 2)).toContain("reading-side");
+    expect(byId("reading-shelf").kind).toBe("solid");
   });
 
   it("stands on the lobby's floor, clear of the axis, of the lifts and of the memorial", () => {
@@ -58,7 +63,9 @@ describe("the lobby's furniture", () => {
     for (const item of solids) {
       // Nothing between the doors and the desk: as wide a way as the plaza's two lines mark.
       expect(Math.min(Math.abs(item.x0), Math.abs(item.x1))).toBeGreaterThan(HQ.axisLights.x + 0.9);
-      expect(Math.max(Math.abs(item.x0), Math.abs(item.x1))).toBeLessThan(reception.halfWidth - 0.9);
+      // Off the side walls; but for the sofa of the slab, which has its back to it.
+      if (!("along" in item) || item.along === "x") expect(Math.max(Math.abs(item.x0), Math.abs(item.x1))).toBeLessThan(reception.halfWidth - 0.9);
+      else expect(item.x0 - decor.sofa.backDepth).toBeGreaterThan(-reception.halfWidth + memorial.thickness);
       expect(item.z1).toBeLessThan(-0.9);
     }
     for (const planter of decor.planters) {

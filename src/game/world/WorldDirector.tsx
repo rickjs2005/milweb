@@ -34,7 +34,10 @@ import type { LabWave } from "./lobby/labWave";
 import type { Miniature } from "./lobby/Miniature";
 import { callReception } from "./lobby/call";
 import { LobbyConduct } from "./lobby/conduct";
-import { LOW_SCREEN } from "./lobby/plan";
+import type { ArrivalLight } from "./exterior/ArrivalLight";
+import type { Furnishings } from "./lobby/Furnishings";
+import type { OpenBook } from "./lobby/OpenBook";
+import type { Sculpture } from "./lobby/Sculpture";
 import { receptionLink } from "./lobby/link";
 import { cabinFor, doorwayReach } from "./lobby/plan";
 import { useLobby } from "@/store/lobby";
@@ -57,7 +60,7 @@ import { genesisLink } from "./floors/lab/genesisDoor";
 import { audio } from "@/game/audio/AudioEngine";
 import { useNeural } from "@/store/neural";
 import { GENESIS_GAZE, GENESIS_SIDE, genesisView, inGenesisPicture } from "./floors/lab/genesisView";
-import { HQ } from "./layout";
+import { HQ, STAIRS_BOTTOM_Z } from "./layout";
 import { worksOf } from "@/data/portfolio";
 import { MEDIA_ARRIVAL, onStrip, sees, SET_DOOR, STRIP } from "./floors/studio/plan";
 import { speakerLink, walkLink } from "./floors/studio/link";
@@ -89,6 +92,11 @@ export interface DirectedStage {
   readonly fittings: Fittings;
   readonly way: FloorWay;
   readonly wave: LabWave | null;
+  readonly sculpture: Sculpture;
+  readonly furnishings: Furnishings;
+  readonly book: OpenBook;
+  /** The light that goes ahead of the visitor's first step on the plaza. */
+  readonly arrival: ArrivalLight;
 }
 
 interface Props {
@@ -220,14 +228,19 @@ export function WorldDirector({ stage, places }: Props) {
       stage.lifts.moveTo(place);
       stage.signs.moveTo(place);
       if (onGround) stage.exterior.restoreEnvironment(scene);
+      // A ride asked for in the first second of the visit: what was running on the plaza does not finish on the way back.
+      else stage.arrival.reset();
     },
     [places, stage, scene],
   );
 
   // Leaving the game — to choose somebody else, or for the tour — always ends on the ground.
   // The phase changes behind the curtain, so nobody sees the floor go.
+  const arrived = useRef(false);
   useEffect(() => {
     if (phase === "playing") return;
+    arrived.current = false;
+    stage.arrival.reset();
     // The exhibition first: closing what was opened over its stage would give the stage back.
     useShow.getState().leave();
     useInteraction.getState().reset();
@@ -271,6 +284,7 @@ export function WorldDirector({ stage, places }: Props) {
       await until(() => stage.lifts.shut, 1600);
       await curtain.close(dipSeconds(reduced, 0.5));
       if (signal.aborted) return;
+      world().darken();
       const started = performance.now();
       let arrived = false;
       let fallback: PlaceId = travel.from;
@@ -312,6 +326,7 @@ export function WorldDirector({ stage, places }: Props) {
         }
         playerLink.cameraSnap = true;
         arrived = true;
+        if (travel.to !== "ground") useLobby.getState().visit(travel.to);
       } catch (error) {
         if (signal.aborted) return;
         console.error("[hq] the lift could not reach the floor:", error);
@@ -455,13 +470,23 @@ export function WorldDirector({ stage, places }: Props) {
       const lobby = stage.exterior.lobbyEnvironment;
       stage.miniature?.reflect(lobby);
       stage.fittings.reflect(lobby);
+      stage.sculpture.reflect(lobby);
+      stage.furnishings.reflect(lobby);
+      stage.book.reflect(lobby);
+      // The first step of the visit, by whatever control: the light goes ahead of it to the stairs. Once for each time one comes in.
+      if (visitor && !arrived.current && visitor.z > STAIRS_BOTTOM_Z && playerLink.speed > 0.4) {
+        arrived.current = true;
+        stage.arrival.begin(visitor.z, calm.matches);
+      }
+      stage.arrival.update(delta);
       reception.update(delta, stage, {
         visitor,
         camera: camera as PerspectiveCamera,
         panel: interaction.panel,
         target: interaction.target,
         calm: calm.matches,
-        short: state.size.height <= LOW_SCREEN,
+        width: state.size.width,
+        height: state.size.height,
       });
     } else {
       reception.leave(stage);
@@ -786,7 +811,9 @@ export function WorldDirector({ stage, places }: Props) {
       // Coming up to the exhibition's stage, the character goes to the picture's left and the work has its middle.
       const coming = world.place === "projects" && onStage && !world.travel && !interaction.panel && (camera as PerspectiveCamera).aspect >= 1 && approaching(feet.x, feet.z, yaw);
       // In the lobby, looking at whoever receives: a step to one side, so that the visitor's own head is not over hers.
-      const hall = world.place === "ground" && onStage && !world.travel && !interaction.panel && world.zone === "reception" ? reception.beside((camera as PerspectiveCamera).aspect < 1) : null;
+      // (For somebody who asked for less movement, so it stays while they talk: the camera goes nowhere for that.)
+      const facing = !interaction.panel || (calm.matches && interaction.panel.kind === "reception");
+      const hall = world.place === "ground" && onStage && !world.travel && facing && world.zone === "reception" ? reception.beside((camera as PerspectiveCamera).aspect < 1) : null;
       playerLink.cameraLocal = hall ? hall : coming ? APPROACH : free && atDoor && Math.abs(yaw) < 0.8 ? doorTouch : free && inRoom && east ? GENESIS_CAMERA.room : null;
     }
     const making = onStage && !world.travel && interaction.panel?.kind === "hole" && inCavern;
@@ -971,7 +998,7 @@ export function WorldDirector({ stage, places }: Props) {
       const view = reviewSeat.view ?? lobby ?? study ?? project ?? core ?? aquarium ?? showcase ?? concept ?? atelierSeat ?? core04 ?? joining ?? board ?? guide;
       cameraSeat.view = view;
       stage.player.sit(null);
-      stage.player.stepAside(view !== null && view !== joining && view !== reviewSeat.view && !(view === project && shown !== "inspect" && shown !== "duet"));
+      stage.player.stepAside(view !== null && view !== joining && view !== reviewSeat.view && !(view === project && shown !== "inspect" && shown !== "duet"), view === lobby);
     }
 
     // The atelier is told what the visitor has open and with what camera, before its frame, and which
@@ -1006,7 +1033,7 @@ export function WorldDirector({ stage, places }: Props) {
     // The tokens of the floor on stage: they turn whether or not anybody is pointing.
     const marks = stage.floors.tokens;
     const opened = interaction.opened?.count ?? 0;
-    if (!onStage || world.travel || interaction.panel) {
+    if (!onStage || world.travel || interaction.panel || (interaction.menu && world.place === "ground")) {
       interaction.setTarget(null);
       interaction.setPointed(null);
       social.rest(marks, gl.domElement, opened, delta);
@@ -1065,10 +1092,10 @@ export function WorldDirector({ stage, places }: Props) {
       else if (used.kind === "neural") useNeural.getState().open();
       // Whoever receives is spoken to: what she says first is worked out as it opens.
       else if (used.kind === "reception") callReception();
-      // At the lifts with a floor decided on in the lobby, it has been chosen once: the panel calls one, and in a cabin it is the ride.
-      else if (used.kind === "call" && useLobby.getState().destination && !useLobby.getState().call) {
+      // The panel between the lifts calls one, whether or not a floor has been decided on; pressed again, it is the same call.
+      else if (used.kind === "call") {
         stage.fittings.press();
-        useLobby.getState().callLift(cabinFor({ x, z }));
+        if (!useLobby.getState().call) useLobby.getState().callLift(cabinFor({ x, z }));
       } else if (used.kind === "lift" && onGround && useLobby.getState().destination) world.requestTravel(useLobby.getState().destination!, used.index);
       // The strip opens no panel either: it is gone through with the feet; and, while it is, watched from there.
       else if (used.kind === "walk") {

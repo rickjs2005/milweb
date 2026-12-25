@@ -193,11 +193,14 @@ function Player({ player }: { player: PlayerSystem }) {
   const character = useSettings((state) => state.character);
   // With a panel open, or in a moving lift, the keys are not for walking.
   const held = useInteraction((state) => state.panel !== null);
+  // Nor, on the ground floor, with the menu open over the scene.
+  const ground = useWorld((state) => state.place === "ground");
+  const choosing = useInteraction((state) => state.menu) && ground;
   const riding = useWorld((state) => state.travel !== null);
 
   useEffect(() => {
-    player.suspend(held || riding);
-  }, [held, riding, player]);
+    player.suspend(held || choosing || riding);
+  }, [held, choosing, riding, player]);
 
   useEffect(() => {
     if (!body.current || !collider.current) return;
@@ -215,7 +218,7 @@ function Player({ player }: { player: PlayerSystem }) {
   }, [world, rapier, player]);
 
   useEffect(() => {
-    player.cast(characterById(character));
+    player.cast(characterById(character), window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, [character, player]);
 
   // Phase changes that move the character happen behind the curtain (see the interface).

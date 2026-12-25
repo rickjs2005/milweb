@@ -39,6 +39,15 @@ function satin(): CanvasTexture {
 /** A body this close to a doorway (on the plan) is waited for. */
 const OPEN_RADIUS = 3.2;
 const CLOSE_RADIUS = 3.9;
+/**
+ * In the lobby a lift is called (24 Dec 2026, Rick's brief "Fachada e térreo", 04). At the panel between the two doors both
+ * were within those three metres: they opened together, before anybody had chosen anything, and no arrow could say
+ * which one had answered. There the doors stay shut until one of them answers (`serve`), or until somebody walks right
+ * up to it, and that counts as a call too (world/lobby/conduct.ts).
+ */
+export const LOBBY_SENSOR = { open: 1.6, close: 2.3 } as const;
+/** How far to either side of the middle of a doorway a body still stands in it (metres), past the opening's own half. */
+const IN_THE_WAY = 0.25;
 /** Seconds for the leaves to part or to meet. */
 const TRAVEL_TIME = 0.9;
 /** The same storey: the floors stand twelve metres apart. */
@@ -59,7 +68,7 @@ interface Door {
  * so the same leaves stand wherever the visitor is.
  *
  * They part for whoever comes near and meet behind whoever leaves, except while the lift is
- * moving: then they stay shut.
+ * moving: then they stay shut. In the lobby only the one that was called parts, and the other waits.
  */
 export class LiftDoors {
   readonly root = new Group();
@@ -71,6 +80,8 @@ export class LiftDoors {
   private locked = false;
   private level = floorLevel("ground");
   private onGround = true;
+  /** In the lobby: the cabin that has answered a call, and holds its door. */
+  private serving: number | null = null;
 
   constructor() {
     const { lifts } = HQ;
@@ -97,8 +108,14 @@ export class LiftDoors {
   moveTo(place: PlaceId): void {
     this.level = floorLevel(place);
     this.onGround = place === "ground";
+    this.serving = null;
     this.finish();
     this.place();
+  }
+
+  /** The cabin that has answered a call in the lobby: its door is held open until it is let go of (null). */
+  serve(cabin: number | null): void {
+    this.serving = cabin;
   }
 
   /**
@@ -148,10 +165,14 @@ export class LiftDoors {
       let near = false;
       if (here && body) {
         const distance = Math.hypot(body.x - lifts.wallX, body.z - door.centre);
-        // Somebody inside the cabin is always "near" its door, whatever the distance says.
-        near = cabinAt(body.x, body.z) === cabin || distance < (door.wantsOpen ? CLOSE_RADIUS : OPEN_RADIUS);
+        const [open, close] = this.onGround ? [LOBBY_SENSOR.open, LOBBY_SENSOR.close] : [OPEN_RADIUS, CLOSE_RADIUS];
+        // Somebody inside the cabin, or standing in its doorway, is always "near" its door, whatever the distance says.
+        const within = cabinAt(body.x, body.z) === cabin || (body.x > lifts.wallX - 0.45 && Math.abs(body.z - door.centre) < lifts.doorWidth / 2 + IN_THE_WAY);
+        // One at a time: while the other one is held for a call, this one is not kept open for somebody merely near it.
+        const other = this.onGround && this.serving !== null && this.serving !== cabin;
+        near = within || distance < (door.wantsOpen && !other ? close : open);
       }
-      door.wantsOpen = near && !this.locked;
+      door.wantsOpen = (near || (here && this.onGround && this.serving === cabin)) && !this.locked;
       const target = door.wantsOpen ? 1 : 0;
       const step = delta / TRAVEL_TIME;
       door.openness = MathUtils.clamp(door.openness + Math.sign(target - door.openness) * step, 0, 1);

@@ -60,6 +60,13 @@ test.describe("choosing a character", () => {
     await expect(selection(page)).toHaveAttribute("data-character", "rafa");
     await expect(selection(page).getByRole("radio")).toHaveCount(2);
     await expect(page.getByTestId("provisional-note")).toHaveCount(0);
+    // Whose place this is and what they do, in a sentence, where the version of a prototype used to be written.
+    await expect(page.getByTestId("select-promise")).toHaveText("Rick Januário cria sites, lojas virtuais e sistemas para empresas.");
+    await expect(selection(page)).not.toContainText(/prot[óo]tipo|est[áa]gio/i);
+    // Nobody has to say who they are: the way in is open, and has the keyboard, with the field as it came.
+    await expect(page.getByTestId("visitor-name")).toHaveValue("");
+    await expect(page.getByTestId("start-playing")).toBeEnabled();
+    await expect(page.getByTestId("start-playing")).toBeFocused();
 
     await page.keyboard.press("ArrowRight");
     await expect(selection(page)).toHaveAttribute("data-character", "nina");
@@ -83,6 +90,17 @@ test.describe("choosing a character", () => {
     await page.keyboard.press("Enter");
     await waitForPhase(page, "select");
     await expect(selection(page)).toHaveAttribute("data-character", "nina");
+  });
+
+  test("says what is done here in the language of the address", async ({ page }) => {
+    for (const [path, promise, enter] of [
+      ["/en", "Rick Januário builds websites, online stores and systems for companies.", "Enter the headquarters"],
+      ["/es", "Rick Januário crea sitios web, tiendas online y sistemas para empresas.", "Entrar a la sede"],
+    ] as const) {
+      await enterSelection(page, path);
+      await expect(page.getByTestId("select-promise")).toHaveText(promise);
+      await expect(page.getByTestId("start-playing")).toContainText(enter);
+    }
   });
 
   test("draws the character and the building, not a black frame", async ({ page }) => {
@@ -130,6 +148,12 @@ test.describe("choosing a character", () => {
       // Comfortable to hit with a thumb.
       expect(Math.min(box.width, box.height), id).toBeGreaterThanOrEqual(32);
     }
+    // The sentence at the top is whole, beside the menu and clear of the choices: the figure stands between the two.
+    const [promise, menu, title] = [await page.getByTestId("select-promise").boundingBox(), await page.getByTestId("graphics-toggle").boundingBox(), await page.getByTestId("character-rafa").boundingBox()];
+    expect(promise!.x).toBeGreaterThanOrEqual(0);
+    expect(promise!.x + promise!.width).toBeLessThanOrEqual(viewport.width);
+    expect(promise!.y + promise!.height < menu!.y || promise!.x + promise!.width <= menu!.x || promise!.y >= menu!.y + menu!.height).toBe(true);
+    expect(title!.y - (promise!.y + promise!.height)).toBeGreaterThan(viewport.height * 0.2);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from "three";
+import type { Opening } from "./arrival";
 
 export interface FollowConfig {
   /** Height above the character's feet the camera orbits and looks at. */
@@ -68,6 +69,8 @@ export interface CameraLocal {
   readonly pitch: number;
   /** How much less room than straight behind the visitor the camera may have to one side (metres) before it stays behind: 0.35, when not said. */
   readonly slack?: number;
+  /** How much wider the lens is there (degrees of vertical field of view at 16:9): nothing, when not said. */
+  readonly wide?: number;
 }
 
 /**
@@ -114,9 +117,19 @@ export class FollowCamera {
   lift = 0;
   /** The floor's touch where the visitor stands, or null (see CameraLocal); and how far it has eased in. */
   local: CameraLocal | null = null;
+  /**
+   * The picture play begins with (arrival.ts), or null; how much of it is left of the distance and the aim, and how much of
+   * the height, which is the visitor's from the moment they turn the camera.
+   */
+  private opening: Opening | null = null;
+  private far = 0;
+  private low = 0;
+  /** The visitor has asked it nearer: the rest of the opening goes by itself. And the way it looked when it began. */
+  private nearing = false;
+  private ahead = 0;
   /** The slack of the last touch: it holds while that one eases out. */
   private slack = 0.35;
-  private readonly eased = { side: 0, lift: 0, cap: 0, pitch: 0, weight: 0 };
+  private readonly eased = { side: 0, lift: 0, cap: 0, pitch: 0, wide: 0, weight: 0 };
 
   private readonly pivot = new Vector3();
   private readonly origin = new Vector3();
@@ -134,8 +147,60 @@ export class FollowCamera {
     return this.clearDistance;
   }
 
+  /** The height the camera looks from, as it is now (radians): the visitor's own, or on its way to it. */
+  get height(): number {
+    return this.opening ? MathUtils.lerp(this.pitch, this.opening.pitch, this.low) : this.pitch;
+  }
+
+  /** How far back it is asked to be, as it is now (metres). */
+  get reach(): number {
+    return this.opening ? MathUtils.lerp(this.distance, this.opening.distance, this.far) : this.distance;
+  }
+
+  /** How much wider the lens is where the visitor stands (degrees; see CameraLocal). */
+  get widened(): number {
+    return this.eased.wide * this.eased.weight;
+  }
+
+  /** Whether any of the picture it began with is left. */
+  get opened(): boolean {
+    return this.opening !== null;
+  }
+
+  /** Puts the camera at the distance it is asked to be, with nothing to catch up on. */
+  settle(): void {
+    this.clearDistance = this.reach;
+  }
+
+  /** Begins from a composed picture (with null, from none): `left` of it, 1 for all of it. It only ever gets less. */
+  open(opening: Opening | null, left = 1): void {
+    if (!opening) {
+      this.opening = null;
+      this.far = this.low = 0;
+      this.nearing = false;
+      return;
+    }
+    if (!this.opening) {
+      this.far = this.low = left;
+      this.ahead = this.yaw;
+    }
+    this.opening = opening;
+    this.far = Math.min(this.far, left);
+    this.low = Math.min(this.low, left);
+    if (this.far <= 0) this.open(null);
+  }
+
+  /** The visitor has taken the camera: its height is theirs from where it is. */
+  private take(): void {
+    if (this.low === 0) return;
+    this.pitch = this.height;
+    this.low = 0;
+  }
+
   /** Pointer travel in CSS pixels. Dragging right swings the view to the right. */
   orbit(dx: number, dy: number): void {
+    if (dx === 0 && dy === 0) return;
+    this.take();
     const { sensitivity, minPitch, maxPitch } = this.config;
     this.yaw -= dx * sensitivity;
     this.pitch = MathUtils.clamp(this.pitch + dy * sensitivity, minPitch, maxPitch);
@@ -143,7 +208,10 @@ export class FollowCamera {
 
   /** Positive moves the camera away. One wheel notch is about 1. */
   zoom(amount: number): void {
+    if (amount === 0) return;
     const { minDistance, maxDistance } = this.config;
+    // Asked to come nearer while it is still where play began: it comes, over a moment, to where the visitor has it.
+    if (amount < 0 && this.far > 0) this.nearing = true;
     this.distance = MathUtils.clamp(this.distance * Math.exp(amount * 0.12), minDistance, maxDistance);
   }
 
@@ -154,6 +222,7 @@ export class FollowCamera {
    */
   snapBehind(feet: Vector3, heading: number, pitch = REST_PITCH, turn = 0): void {
     this.yaw = heading + Math.PI + turn;
+    this.open(null);
     this.lift = 0;
     this.pitch = MathUtils.clamp(pitch, this.config.minPitch, this.config.maxPitch);
     this.pivot.set(feet.x, feet.y + this.config.pivotHeight, feet.z);
@@ -178,11 +247,19 @@ export class FollowCamera {
     const eased = this.eased;
     const ease = 1 - Math.exp(-delta * 2.6);
     // Coming in from nothing, it starts from the camera as it is: no dip on the way in.
+    if (this.nearing) {
+      this.far = this.far < 0.004 ? 0 : MathUtils.damp(this.far, 0, 2.4, delta);
+      this.low = Math.min(this.low, this.far);
+      if (this.far === 0) this.open(null);
+    }
+    const own = this.height;
+    const reach = this.reach;
     if (local && eased.weight < 0.002) {
       eased.side = 0;
       eased.lift = 0;
-      eased.cap = this.distance;
-      eased.pitch = this.pitch;
+      eased.cap = reach;
+      eased.pitch = own;
+      eased.wide = 0;
     }
     eased.weight += ((local ? 1 : 0) - eased.weight) * ease;
     if (local) {
@@ -191,11 +268,12 @@ export class FollowCamera {
       eased.lift += (local.lift - eased.lift) * ease;
       eased.cap += (local.cap - eased.cap) * ease;
       eased.pitch += (local.pitch - eased.pitch) * ease;
+      eased.wide += ((local.wide ?? 0) - eased.wide) * ease;
     } else if (eased.weight < 0.002) {
       eased.weight = 0;
     }
     const w = eased.weight;
-    const pitch = Math.max(this.pitch, this.pitch + (Math.max(this.pitch, eased.pitch) - this.pitch) * w);
+    const pitch = Math.max(own, own + (Math.max(own, eased.pitch) - own) * w);
     const cosPitch = Math.cos(pitch);
     this.direction.set(Math.sin(this.yaw) * cosPitch, Math.sin(pitch), Math.cos(this.yaw) * cosPitch);
     // To the side of the view: no further than the room there is (a wall beside the visitor).
@@ -206,7 +284,7 @@ export class FollowCamera {
       side = Math.sign(side) * Math.max(0, Math.min(Math.abs(side), obstruction(this.pivot, toward, Math.abs(side) + 0.3) - 0.3));
     }
     this.origin.copy(this.pivot).addScaledVector(this.right, side);
-    const wanted = w > 0 ? Math.min(this.distance, this.distance + (Math.min(this.distance, eased.cap) - this.distance) * w) : this.distance;
+    const wanted = w > 0 ? Math.min(reach, reach + (Math.min(reach, eased.cap) - reach) * w) : reach;
 
     let allowed = wanted;
     let limit = wanted;
@@ -231,6 +309,11 @@ export class FollowCamera {
 
     out.target.copy(this.origin);
     out.target.y += this.lift + eased.lift * w;
+    if (this.opening) {
+      // It looks over the visitor's head at the building, and at nothing else: turned away from it, it looks at them.
+      const turned = Math.abs(Math.atan2(Math.sin(this.yaw - this.ahead), Math.cos(this.yaw - this.ahead)));
+      out.target.y += this.opening.lift * this.far * (1 - MathUtils.smoothstep(turned, 0.35, 1.1));
+    }
     out.position.copy(this.origin).addScaledVector(this.direction, this.clearDistance);
   }
 }

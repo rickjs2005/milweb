@@ -98,26 +98,35 @@ test.describe("the Neural Core", () => {
       await dragView(page, Math.max(-700, Math.min(700, -off / 0.0046)));
       await page.waitForTimeout(250);
     }
-    await expect(prompt(page)).toHaveAttribute("data-kind", "model");
-    await page.keyboard.press("KeyE");
-    await expect(page.getByTestId("model-panel")).toBeVisible();
+    // Decided on with a button of its own: the list goes with it, and is opened again for another.
+    const open = async () => {
+      if ((await page.getByTestId("model-panel").count()) > 0) return;
+      await expect(prompt(page)).toHaveAttribute("data-kind", "model");
+      await page.keyboard.press("KeyE");
+      await expect(page.getByTestId("model-panel")).toBeVisible();
+    };
+    const decide = async (floor: string) => {
+      await open();
+      await page.getByTestId(`floor-${floor}`).click();
+      await page.getByTestId("floor-trace").click();
+      await expect(page.getByTestId("lobby-way")).toHaveAttribute("data-destination", floor);
+    };
+    await open();
     expect((await wave()).waves).toBe(0);
     // Looked at, and not chosen: nothing.
     await page.getByTestId("floor-lab").hover();
     await page.waitForTimeout(400);
     expect((await wave()).waves).toBe(0);
 
-    await page.getByTestId("floor-lab").click();
+    await decide("lab");
     await expect.poll(async () => (await wave()).waves).toBe(1);
-    await expect(page.getByTestId("lobby-directory")).toHaveAttribute("data-destination", "lab");
     // The choice waits for nothing: another floor in the middle of the wave, and it is put out.
-    await page.getByTestId("floor-media").click();
-    await expect(page.getByTestId("lobby-directory")).toHaveAttribute("data-destination", "media");
+    await decide("media");
     await expect.poll(async () => (await wave()).along, { timeout: 3000 }).toBe("");
     await page.waitForTimeout(1600);
     expect((await wave()).waves).toBe(1);
     // Back to the Lab: one more, once, and the miniature as it was after it.
-    await page.getByTestId("floor-lab").click();
+    await decide("lab");
     await expect.poll(async () => (await wave()).waves).toBe(2);
     await expect.poll(async () => (await wave()).along, { timeout: 5000 }).toBe("");
     await page.waitForTimeout(1500);
@@ -125,7 +134,6 @@ test.describe("the Neural Core", () => {
     // Nothing of the Lab has been fetched for it.
     expect(await page.evaluate(() => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/experiments/neural")).length)).toBe(0);
 
-    await page.getByTestId("model-follow").click();
     await expect(page.getByTestId("model-panel")).toHaveCount(0);
     await page.getByTestId("menu-toggle").click();
     await page.getByTestId("go-lab").click();

@@ -47,7 +47,8 @@ export interface Tower {
   readonly glass: boolean;
 }
 
-function mulberry32(seed: number): () => number {
+/** Chance that comes out the same every time, from a number to begin with. */
+export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -114,4 +115,93 @@ export function buildDistrict(seed = 1554): Tower[] {
     }
   }
   return towers;
+}
+
+/**
+ * How the city's windows are lit (24 Dec 2026, Rick's brief for the ground floor). Until then each window was drawn by
+ * itself — lit or not, as bright as it pleased, one in four with a blind half down — and from the plaza every tower was the
+ * same noise. But people sit in offices: two to five windows side by side are lit as one, by one of three lamps, and more
+ * than half of the floors have gone home. All of it together gives the light it gave before.
+ *
+ * One set of numbers, for the shader that draws the windows (CityDistrict.ts) and for `windowLight`, which counts them.
+ */
+export const WINDOWS = {
+  /** Floor to floor, and from one window to the next: the ordinary city has masonry between them, glass towers hardly any. */
+  storey: 3.7,
+  bay: { plain: 2.9, glass: 1.55 },
+  /** How busy a tower is, from the quietest to the busiest, and what being an ordinary one or a glass one does to it. */
+  busy: { least: 0.05, most: 0.3, plain: 0.85, glass: 1.2 },
+  /** The share of its floors that is dark from end to end: the busier, the fewer. */
+  dark: { most: 0.66, less: 0.95 },
+  /** The share at work from end to end, for how busy it is; and of the offices of such a floor, how many are lit. */
+  work: { share: 0.42, lit: 0.88 },
+  /** Of the offices of any other floor, how many are lit: the busier, the more. */
+  open: { least: 0.28, more: 0.75 },
+  /** The windows there are to an office, a dark one after it included: these, or one or two more, by the glass tower. */
+  office: { least: 4, kinds: 3 },
+  /** The brightest lamp. The second is half of it and the third a quarter: where in the draw each of them begins. */
+  lamp: 0.52,
+  half: 0.46,
+  quarter: 0.8,
+  /** How often the window at one end of an office is a lamp down from the others. */
+  odd: 0.7,
+  /** Desks, sills, whatever stands before the lower third of a window. */
+  sill: { height: 0.36, light: 0.62 },
+  /** The ground floor is a lobby, and it is lit from end to end. */
+  lobby: 0.72,
+} as const;
+
+const fract = (value: number) => value - Math.floor(value);
+
+/** The shader's own lots (CityDistrict.ts): one drawn with two numbers. */
+function draw(a: number, b: number): number {
+  let [x, y, z] = [fract(a * 0.1031), fract(b * 0.1031), fract(a * 0.1031)];
+  const mixed = x * (y + 33.33) + y * (z + 33.33) + z * (x + 33.33);
+  [x, y, z] = [x + mixed, y + mixed, z + mixed];
+  return fract((x + y) * z);
+}
+
+/** And three, for the price of one. */
+function draws(a: number, b: number): readonly [number, number, number] {
+  let [x, y, z] = [fract(a * 0.1031), fract(b * 0.103), fract(a * 0.0973)];
+  const mixed = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33);
+  [x, y, z] = [x + mixed, y + mixed, z + mixed];
+  return [fract((x + y) * z), fract((x + z) * y), fract((y + z) * x)];
+}
+
+/** What a tower's people do at night: in a floor's draw, where its dark floors end and where those at work begin; how many offices are lit on the others; and the windows there are to an office. */
+export function habitsOf({ seed, glass }: Pick<Tower, "seed" | "glass">): { readonly dark: number; readonly work: number; readonly open: number; readonly office: number } {
+  const { busy, dark, work, open, office } = WINDOWS;
+  const people = (busy.least + (busy.most - busy.least) * draw(seed * 13.1, 7)) * (glass ? busy.glass : busy.plain);
+  return {
+    dark: dark.most - dark.less * people,
+    work: 1 - work.share * people,
+    open: open.least + open.more * people,
+    office: office.least + (glass ? Math.floor(office.kinds * fract(seed * 41.3)) : 0),
+  };
+}
+
+/** The four walls of a tower, by the number the shader tells them apart with. */
+export const WALLS = { west: 1, south: 2, east: 5, north: 6 } as const;
+
+/**
+ * How bright a window over the ground floor is: 0, or one of the few lights there are. The shader works out the same, the
+ * same way; this is for whoever has to count them. (The three windows of a wall that keep their own hours are not in it.)
+ */
+export function windowLight(tower: Pick<Tower, "seed" | "glass">, wall: number, storey: number, bay: number): number {
+  const { work, lamp, half, quarter, odd } = WINDOWS;
+  const habits = habitsOf(tower);
+  const floor = draws(storey, tower.seed * 91.7 + wall);
+  const working = floor[0] >= habits.work;
+  const lit = floor[0] < habits.dark ? 0 : working ? work.lit : habits.open;
+  const along = bay + Math.floor(floor[1] * habits.office);
+  const office = Math.floor((along + 0.5) / habits.office);
+  const at = along - office * habits.office;
+  const own = draws(office + tower.seed * 57, storey + wall * 13.7);
+  const run = working ? habits.office - 1 : 2 + Math.floor(own[1] * (habits.office - 2));
+  const first = Math.floor(fract(own[1] * 8) * (habits.office - run));
+  const last = first + run - 1;
+  if (own[0] < 1 - lit || at < first || at > last) return 0;
+  const down = at === (fract(own[2] * 8) < 0.5 ? first : last) && fract(own[2] * 16) < odd;
+  return lamp * (own[2] < half ? 1 : own[2] < quarter ? 0.5 : 0.25) * (down ? 0.5 : 1);
 }

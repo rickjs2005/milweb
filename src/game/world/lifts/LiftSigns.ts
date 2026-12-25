@@ -1,7 +1,7 @@
 import { Group, type CanvasTexture, type Mesh, type MeshBasicMaterial, type PlaneGeometry } from "three";
 import { HQ } from "@/game/world/layout";
 import { CABINS, floorLevel, levelNumber, type PlaceId } from "@/game/world/places";
-import { heading, INK, label, paintedTexture, repaint, track, wallText, type Fonts } from "@/game/world/text";
+import { fit, heading, INK, label, paintedTexture, repaint, track, wallText, type Fonts } from "@/game/world/text";
 
 /** A stop as the lift names it: its mark on the panel ("T", "03") and its name. */
 export interface LiftStop {
@@ -23,12 +23,17 @@ type Sign = Mesh<PlaneGeometry, MeshBasicMaterial>;
  * camera looks at as the visitor walks in — the directory of the building. Like the doors, there
  * is one set for the whole building: it stands at the stop the visitor is at and is repainted
  * for it.
+ *
+ * With a floor already decided on in the lobby there is nothing to choose in the cabin: its wall has that floor's
+ * number and name, and no list (24 Dec 2026).
  */
 export class LiftSigns {
   readonly root = new Group();
   private readonly signs: Sign[] = [];
   private readonly strip: CanvasTexture;
   private readonly directory: CanvasTexture;
+  private here = 0;
+  private bound: number | null = null;
 
   /** @param stops every stop, the lobby first (the order of the lift's own numbers) */
   constructor(
@@ -69,9 +74,39 @@ export class LiftSigns {
   /** Stands the signs at a stop and lights that stop on them. */
   moveTo(place: PlaceId): void {
     const here = levelNumber(place);
+    this.here = here;
+    this.bound = null;
     this.root.position.y = floorLevel(place);
     repaint(this.strip, (ctx, width, height) => this.paintStrip(ctx, width, height, here));
-    repaint(this.directory, (ctx, width, height) => this.paintDirectory(ctx, width, height, here));
+    this.writeWall();
+  }
+
+  /** The floor the cabins are going to, when the visitor has decided on one: its number, and not the list. Null for the list. */
+  bind(place: PlaceId | null): void {
+    const bound = place === null ? null : levelNumber(place);
+    if (bound === this.bound) return;
+    this.bound = bound;
+    this.writeWall();
+  }
+
+  private writeWall(): void {
+    const { bound, here } = this;
+    repaint(this.directory, (ctx, width, height) => (bound === null ? this.paintDirectory(ctx, width, height, here) : this.paintBound(ctx, width, height, bound)));
+  }
+
+  private paintBound(ctx: CanvasRenderingContext2D, width: number, height: number, bound: number): void {
+    const stop = this.stops[bound];
+    if (!stop) return;
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK.paper;
+    ctx.font = heading(Math.round(height * 0.3), this.fonts);
+    track(ctx, 0);
+    ctx.fillText(stop.mark, width / 2, height * 0.56);
+    ctx.fillStyle = INK.signal;
+    ctx.fillRect(width * 0.44, height * 0.63, width * 0.12, 6);
+    ctx.fillStyle = INK.ash;
+    fit(ctx, stop.name, width * 0.9, Math.round(height * 0.088), 24, (size) => heading(size, this.fonts));
+    ctx.fillText(stop.name, width / 2, height * 0.76);
   }
 
   private paintStrip(ctx: CanvasRenderingContext2D, width: number, height: number, here: number): void {

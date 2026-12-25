@@ -20,7 +20,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { HQ } from "@/game/world/layout";
 import { LOBBY_MONOGRAM } from "@/game/world/layout/massing";
 import { body, fit, heading, INK, label, paintedTexture, repaint, track, wallText, type Fonts } from "@/game/world/text";
-import { CALL, MODEL } from "./plan";
+import { CALL, KEYS, MODEL, sideOf } from "./plan";
 import { barAtRest } from "./floorWay";
 
 /**
@@ -45,8 +45,9 @@ export interface FittingWords {
   readonly destination: string;
   /** On the plate by the lifts, with nothing chosen. */
   readonly choose: string;
-  /** ... and once a cabin has answered: which, for somebody facing the two doors. */
-  readonly cabins: readonly [string, string];
+  /** ... and once a cabin has answered: which to wait for, and which to step into, for somebody facing the two doors (the one on the left, the one on the right). */
+  readonly wait: readonly [string, string];
+  readonly enter: readonly [string, string];
 }
 
 const { podium, reception, lifts, lobbyMark } = HQ;
@@ -83,11 +84,15 @@ export const STRIP = (() => {
   return { front, back: front - deep, low: MODEL.top, high: MODEL.top + tall, z0: origin.z - strip.length / 2, z1: origin.z + strip.length / 2, tilt: strip.tilt, width: strip.width, length: strip.length } as const;
 })();
 
+/** How much larger than the strip the wedge it lies on is, all round (metres); and its sloping face, in section, from its low edge to its high one. */
+const MARGIN = 0.018;
+export const WEDGE_FACE = { x1: STRIP.front + MARGIN, low: STRIP.low, x0: STRIP.back - MARGIN, high: STRIP.high + MARGIN * 0.6 } as const;
+
 /** Three-cornered in section: low at the front, high at the back. */
-function wedge(margin: number): BufferGeometry {
-  const { front, back, low, high, z0, z1 } = STRIP;
-  const [x1, x0, a, b] = [front + margin, back - margin, z0 - margin, z1 + margin];
-  const top = high + margin * 0.6;
+function wedge(): BufferGeometry {
+  const { z0, z1 } = STRIP;
+  const { x1, x0, low, high: top } = WEDGE_FACE;
+  const [a, b] = [z0 - MARGIN, z1 + MARGIN];
   const faces: number[][][] = [
     [[x1, low, b], [x1, low, a], [x0, top, a], [x0, top, b]],
     [[x0, low, a], [x0, low, b], [x0, top, b], [x0, top, a]],
@@ -113,13 +118,18 @@ function wedge(margin: number): BufferGeometry {
   return made;
 }
 
-/** Lays a flat thing on the strip's slope: its own x along it, its y up the slope. */
+/**
+ * Lays a flat thing on the strip's slope: its own x along it, its y up the slope. On the face of the wedge itself, and not on
+ * the strip's own plane: that one is under the wedge's lower half, by up to nine millimetres, and what was written there showed
+ * only by how it was drawn; on a large screen its last line went out.
+ */
 function onTheStrip(thing: Object3D, lift = 0.0015): void {
-  const { front, back, low, high, z0, z1, tilt } = STRIP;
+  const { z0, z1 } = STRIP;
+  const { x1, x0, low, high } = WEDGE_FACE;
   const right = new Vector3(0, 0, -1);
-  const up = new Vector3(-Math.cos(tilt), Math.sin(tilt), 0);
-  const out = new Vector3(Math.sin(tilt), Math.cos(tilt), 0);
-  const middle = new Vector3((front + back) / 2, (low + high) / 2, (z0 + z1) / 2).addScaledVector(out, lift);
+  const up = new Vector3(x0 - x1, high - low, 0).normalize();
+  const out = new Vector3(up.y, -up.x, 0);
+  const middle = new Vector3((x1 + x0) / 2, (low + high) / 2, (z0 + z1) / 2).addScaledVector(out, lift);
   thing.matrix.copy(new Matrix4().makeBasis(right, up, out).setPosition(middle));
   thing.matrix.decompose(thing.position, thing.quaternion, thing.scale);
 }
@@ -127,17 +137,26 @@ function onTheStrip(thing: Object3D, lift = 0.0015): void {
 /* ------------------------------------------------------------------ the lifts */
 
 /** Where the plate with the destination hangs, and the panel with the button, on the stone between the two doors. */
-export const PLATE = { width: 0.82, height: 0.62, centre: 1.62, thick: 0.022 } as const;
+export const PLATE = { width: 1.2, height: 0.8, centre: 1.66, thick: 0.022 } as const;
 const PANEL = { width: 0.15, height: 0.34, thick: 0.02, ring: 0.036 } as const;
 /** The frames of the doors: how wide they are, and how far they stand off the stone. */
 const FRAME = { width: 0.085, proud: 0.035 } as const;
 /** The line of light over each door, as the building has it (tools/world/build_exterior.py): where the one of the colour of the house goes over it. */
 const OVER_DOOR = { low: 0.17, high: 0.23 } as const;
+/** What says that a lift has answered: an arrow up over its door, and a thread of light round the opening, over the frame's own line of metal. */
+const ARROW = { over: 0.92, half: 0.17, rise: 0.15, thick: 0.036 } as const;
+const THREAD = 0.024;
 /** The word over the lifts. */
 const WORD = { width: 4.6, height: 0.42, centre: 4.05 } as const;
 
+/**
+ * On the pale stone at the back of the hall, right of the desk: where the lifts are, for whoever has just come in. They stand
+ * in the side wall, behind the right edge of the first picture of the room (24 Dec 2026, Rick's brief, 03).
+ */
+const POINTER = { x: 7.55, width: 2.5, height: 0.34, centre: 2.32 } as const;
+
 const STRIP_PIXELS = 620;
-const PLATE_PIXELS = 620;
+const PLATE_PIXELS = 520;
 
 export class Fittings {
   readonly root = new Group();
@@ -148,8 +167,10 @@ export class Fittings {
   private readonly plate: CanvasTexture;
   private readonly button: Mesh<BufferGeometry, MeshBasicMaterial>;
   private readonly answered: Mesh<BufferGeometry, MeshBasicMaterial>;
+  private readonly arrow: Mesh<BufferGeometry, MeshBasicMaterial>;
   private readonly boards: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   private shownStrip = "";
+  private narrow = false;
   private shownPlate = "";
   private pressed = 0;
 
@@ -189,7 +210,7 @@ export class Fittings {
       "Lobby:graphite",
       this.graphite,
       joined([
-        wedge(0.018),
+        wedge(),
         block(face - PANEL.thick, face, CALL.y - PANEL.height / 2, CALL.y + PANEL.height / 2, CALL.z - PANEL.width / 2, CALL.z + PANEL.width / 2),
         block(face - PLATE.thick, face, H + PLATE.centre - PLATE.height / 2, H + PLATE.centre + PLATE.height / 2, CALL.plaqueZ - PLATE.width / 2, CALL.plaqueZ + PLATE.width / 2),
         ...doors.flatMap(({ z0, z1, head }) => [
@@ -205,11 +226,23 @@ export class Fittings {
     this.button = new Mesh(ring, new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
     this.button.name = "Lobby:button";
     this.button.position.set(face - PANEL.thick - 0.0015, CALL.y, CALL.z);
-    // The line over the door of the cabin that has answered.
-    this.answered = new Mesh(block(-0.008, 0, OVER_DOOR.low, OVER_DOOR.high, -lifts.doorWidth / 2, lifts.doorWidth / 2), new MeshBasicMaterial({ color: new Color(INK.signal).multiplyScalar(1.25), toneMapped: false }));
+    // Round the door of the cabin that is there, and over it; and the arrow, which is up from the moment it is called.
+    const half = lifts.doorWidth / 2;
+    this.answered = new Mesh(
+      joined([
+        block(-0.008, 0, OVER_DOOR.low, OVER_DOOR.high, -half, half),
+        ...[-1, 1].map((side) => block(-FRAME.proud - 0.004, -FRAME.proud + 0.004, -lifts.doorHeight, THREAD, side * (half - 0.004), side * (half - 0.004 + THREAD))),
+        block(-FRAME.proud - 0.004, -FRAME.proud + 0.004, 0, THREAD, -half, half),
+      ]),
+      new MeshBasicMaterial({ toneMapped: false }),
+    );
     this.answered.name = "Lobby:answered";
-    this.answered.position.set(face - 0.008, H + lifts.doorHeight, 0);
-    this.answered.visible = false;
+    this.arrow = new Mesh(chevron(), new MeshBasicMaterial({ toneMapped: false }));
+    this.arrow.name = "Lobby:arrow";
+    for (const sign of [this.answered, this.arrow]) {
+      sign.position.set(face - 0.008, H + lifts.doorHeight + (sign === this.arrow ? ARROW.over : 0), 0);
+      sign.visible = false;
+    }
 
     // The monogram behind the desk has a thickness, and a glow on the stone round it.
     this.add("Lobby:monogram", new MeshBasicMaterial({ color: new Color(INK.signal).multiplyScalar(0.42), toneMapped: false }), monogramSides());
@@ -233,14 +266,17 @@ export class Fittings {
     word.name = "Lobby:lifts";
     word.position.set(face - 0.012, H + WORD.centre, (lifts.centersZ[0]! + lifts.centersZ[1]!) / 2);
     word.rotation.y = -Math.PI / 2;
-    this.boards.push(halo, strip, plate, word);
+    const pointer = wallText(paintedTexture(px(POINTER.width, 260), px(POINTER.height, 260), (ctx, width, height) => this.paintPointer(ctx, width, height)), POINTER.width, POINTER.height);
+    pointer.name = "Lobby:lifts:way";
+    pointer.position.set(POINTER.x, H + POINTER.centre, reception.backZ + 0.012);
+    this.boards.push(halo, strip, plate, word, pointer);
 
-    this.root.add(this.button, this.answered, ...this.boards);
+    this.root.add(this.button, this.answered, this.arrow, ...this.boards);
     for (const still of [this.button, ...this.boards]) {
       still.updateMatrix();
       still.matrixAutoUpdate = false;
     }
-    this.show({ destination: null, preview: null, cabin: null });
+    this.show({ destination: null, preview: null, cabin: null, ready: false });
   }
 
   private add(name: string, material: MeshStandardMaterial | MeshBasicMaterial, geometry: BufferGeometry): void {
@@ -249,6 +285,11 @@ export class Fittings {
     mesh.matrixAutoUpdate = false;
     this.meshes.push(mesh);
     this.root.add(mesh);
+  }
+
+  /** The two metals of the room, for what else is made of them (Furnishings.ts): lent, and given back by whoever puts them away. */
+  get metals(): { readonly pale: MeshStandardMaterial; readonly graphite: MeshStandardMaterial } {
+    return { pale: this.pale, graphite: this.graphite };
   }
 
   /** What the metal reflects: the lobby. */
@@ -266,23 +307,26 @@ export class Fittings {
   }
 
   /** Writes what is chosen, and what is only looked at, on the strip and the plate. Nothing is painted that has not changed. */
-  show({ destination, preview, cabin }: { readonly destination: string | null; readonly preview: string | null; readonly cabin: number | null }): void {
+  show({ destination, preview, cabin, ready, narrow = false }: { readonly destination: string | null; readonly preview: string | null; /** The lift that was called, and whether it is there. */ readonly cabin: number | null; readonly ready: boolean; /** On a phone held upright. */ readonly narrow?: boolean }): void {
     const strip = preview && preview !== destination ? `preview:${preview}` : destination ? `destination:${destination}` : "idle";
-    if (strip !== this.shownStrip) {
+    if (strip !== this.shownStrip || narrow !== this.narrow) {
       this.shownStrip = strip;
+      this.narrow = narrow;
       repaint(this.strip, (ctx, width, height) => this.paintStrip(ctx, width, height, preview && preview !== destination ? preview : destination, preview !== null && preview !== destination));
     }
     // The plate tells the way of what is confirmed, and of nothing else: a floor looked at from across the hall is not on it.
-    const plate = destination ? `${destination}:${cabin ?? ""}` : "idle";
-    if (plate !== this.shownPlate) {
-      this.shownPlate = plate;
-      repaint(this.plate, (ctx, width, height) => this.paintPlate(ctx, width, height, destination, cabin));
-    }
-    this.answered.visible = cabin !== null;
-    if (cabin !== null) {
-      this.answered.position.z = lifts.centersZ[cabin] ?? lifts.centersZ[0]!;
-      this.answered.updateMatrix();
-    }
+    const plate = destination || cabin !== null ? `${destination ?? ""}:${cabin ?? ""}${ready ? ":in" : ""}` : "idle";
+    if (plate === this.shownPlate) return;
+    this.shownPlate = plate;
+    repaint(this.plate, (ctx, width, height) => this.paintPlate(ctx, width, height, destination, cabin, ready));
+    // The colour of the house is what a floor decided on looks like: a lift called with none in mind answers in the lamps' own.
+    const light = new Color(destination ? INK.signal : "#f0dfc2");
+    this.arrow.visible = cabin !== null;
+    this.answered.visible = cabin !== null && ready;
+    this.arrow.material.color.copy(light).multiplyScalar(ready ? 1.25 : 0.5);
+    this.answered.material.color.copy(light).multiplyScalar(destination ? 1.25 : 1.05);
+    if (cabin === null) return;
+    for (const sign of [this.arrow, this.answered]) sign.position.z = lifts.centersZ[cabin] ?? lifts.centersZ[0]!;
   }
 
   /** The button has been pressed: it answers. */
@@ -299,83 +343,86 @@ export class Fittings {
   }
 
   private paintStrip(ctx: CanvasRenderingContext2D, width: number, height: number, floor: string | null, looking: boolean): void {
-    const { fonts, words } = this;
+    const { fonts, words, narrow } = this;
     const stop = floor ? this.stops[floor] : undefined;
-    const left = height * 0.3;
-    const line = height * 0.66;
-    const note = (text: string, colour: string) => {
-      ctx.font = label(Math.round(height * 0.17), fonts);
-      track(ctx, height * 0.03);
+    const left = narrow ? width * (KEYS.upright / STRIP.length) : height * 0.26;
+    const line = height * 0.52;
+    // The words have the left of the strip; the rest of it is the five keys' (lobby/cutaway, KEYS).
+    const room = width * (KEYS.words / STRIP.length) - left;
+    const note = (text: string, colour: string, from: number) => {
+      ctx.font = label(Math.round(height * 0.145), fonts);
+      track(ctx, height * 0.026);
       ctx.fillStyle = colour;
-      ctx.textAlign = "right";
-      ctx.fillText(text.toUpperCase(), width - left, line - height * 0.04);
-      ctx.textAlign = "left";
+      ctx.fillText(text.toUpperCase(), from, height * 0.79);
+      track(ctx, 0);
     };
     if (!stop) {
       ctx.fillStyle = INK.paper;
-      ctx.font = heading(Math.round(height * 0.34), fonts);
       track(ctx, 0);
+      fit(ctx, words.idle, room, Math.round(height * 0.34), 20, (at) => heading(at, fonts));
       ctx.fillText(words.idle, left, line);
-      note(words.floors, INK.ash);
+      note(words.floors, INK.ash, left);
       return;
     }
-    const size = Math.round(height * 0.5);
-    ctx.font = heading(size, fonts);
+    // Looked at, the number is as pale as its name; decided on, it is the colour of the house, and the word under them says which.
+    // Where there is no room for both, the number is on its key, which is lit.
+    ctx.font = heading(Math.round(height * 0.54), fonts);
     track(ctx, 0);
-    const wide = ctx.measureText(stop.mark).width;
-    if (looking) {
-      // Looked at: both half lit, and the word beside them says so. Decided on, both come up whole.
-      ctx.fillStyle = "rgb(255 79 0 / 0.55)";
-      ctx.fillText(stop.mark, left, line + height * 0.03);
-    } else {
-      ctx.fillStyle = INK.signal;
-      ctx.fillText(stop.mark, left, line + height * 0.03);
-    }
-    ctx.fillStyle = looking ? INK.ash : INK.paper;
-    fit(ctx, stop.name, width * 0.52, Math.round(height * 0.42), 20, (at) => body(at, fonts, 500));
-    ctx.fillText(stop.name, left + wide + height * 0.24, line);
-    note(looking ? words.preview : words.destination, looking ? INK.ash : INK.signal);
+    ctx.fillStyle = looking ? INK.ash : INK.signal;
+    if (!narrow) ctx.fillText(stop.mark, left, height * 0.64);
+    const from = narrow ? left : left + ctx.measureText(stop.mark).width + height * 0.22;
+    ctx.fillStyle = INK.paper;
+    fit(ctx, stop.name, room - (from - left), Math.round(height * 0.34), 18, (at) => body(at, fonts, 500));
+    ctx.fillText(stop.name, from, line);
+    note(looking ? words.preview : words.destination, looking ? INK.ash : INK.signal, from);
   }
 
-  private paintPlate(ctx: CanvasRenderingContext2D, width: number, height: number, floor: string | null, cabin: number | null): void {
+  private paintPlate(ctx: CanvasRenderingContext2D, width: number, height: number, floor: string | null, cabin: number | null, ready: boolean): void {
     const { fonts, words } = this;
     const stop = floor ? this.stops[floor] : undefined;
     const left = width * 0.1;
-    if (!stop) {
+    const colour = stop ? INK.signal : INK.paper;
+    track(ctx, 0);
+    if (stop) {
+      ctx.fillStyle = INK.signal;
+      ctx.font = heading(Math.round(height * 0.34), fonts);
+      ctx.fillText(stop.mark, left, height * 0.38);
+      ctx.fillStyle = INK.paper;
+      fit(ctx, stop.name, width * 0.82, Math.round(height * 0.2), 16, (at) => body(at, fonts, 500));
+      ctx.fillText(stop.name, left, height * 0.61);
+    } else if (cabin === null) {
       ctx.fillStyle = INK.ash;
       fit(ctx, words.choose, width * 0.8, Math.round(height * 0.17), 16, (at) => body(at, fonts, 500));
       ctx.fillText(words.choose, left, height * 0.56);
-      ctx.fillStyle = INK.signal;
+      ctx.fillStyle = INK.smoke;
       ctx.fillRect(left, height * 0.7, width * 0.12, 3);
-      return;
     }
-    ctx.fillStyle = INK.signal;
-    ctx.font = heading(Math.round(height * 0.34), fonts);
-    track(ctx, 0);
-    ctx.fillText(stop.mark, left, height * 0.4);
-    ctx.fillStyle = INK.paper;
-    fit(ctx, stop.name, width * 0.82, Math.round(height * 0.2), 16, (at) => body(at, fonts, 500));
-    ctx.fillText(stop.name, left, height * 0.64);
     if (cabin === null) return;
-    // The cabin that answered: an arrow to its side, and which it is.
-    const side = lifts.centersZ[cabin]! > CALL.z ? 1 : -1;
-    const y = height * 0.83;
-    const from = left;
-    const long = width * 0.1;
-    ctx.strokeStyle = INK.signal;
-    ctx.lineWidth = Math.max(3, height * 0.012);
+    // The lift that has answered: an arrow to its side, and what to do about it. Until it is there, both are paler.
+    const side = sideOf(cabin) === "right" ? 1 : -1;
+    const long = width * (stop ? 0.13 : 0.24);
+    const y = height * (stop ? 0.815 : 0.36);
+    const tip = side > 0 ? left + long : left;
+    ctx.globalAlpha = ready ? 1 : 0.6;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(3, height * (stop ? 0.018 : 0.03));
     ctx.beginPath();
-    ctx.moveTo(from, y);
-    ctx.lineTo(from + long, y);
-    const tip = side > 0 ? from + long : from;
-    ctx.moveTo(tip - side * long * 0.32, y - long * 0.26);
+    ctx.moveTo(left, y);
+    ctx.lineTo(left + long, y);
+    ctx.moveTo(tip - side * long * 0.36, y - long * 0.3);
     ctx.lineTo(tip, y);
-    ctx.lineTo(tip - side * long * 0.32, y + long * 0.26);
+    ctx.lineTo(tip - side * long * 0.36, y + long * 0.3);
     ctx.stroke();
-    ctx.fillStyle = INK.ash;
-    const text = words.cabins[side > 0 ? 1 : 0];
-    fit(ctx, text, width * 0.7, Math.round(height * 0.14), 12, (at) => body(at, fonts, 500));
-    ctx.fillText(text, from + long * 1.4, y + height * 0.045);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ready ? INK.paper : INK.ash;
+    const text = (ready ? words.enter : words.wait)[side > 0 ? 1 : 0];
+    if (stop) {
+      fit(ctx, text, width * 0.64, Math.round(height * 0.13), 12, (at) => body(at, fonts, 500));
+      ctx.fillText(text, left + long * 1.35, y + height * 0.042);
+    } else {
+      fit(ctx, text, width * 0.8, Math.round(height * 0.17), 14, (at) => body(at, fonts, 500));
+      ctx.fillText(text, left, height * 0.72);
+    }
   }
 
   private paintWord(ctx: CanvasRenderingContext2D, width: number, height: number): void {
@@ -394,6 +441,28 @@ export class Fittings {
     ctx.textAlign = "left";
   }
 
+  /** "Lifts", and an arrow to the right: dark on the pale stone, as the letters over the doors are pale on the dark one. */
+  private paintPointer(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const text = this.words.lifts.toUpperCase();
+    const size = Math.round(height * 0.5);
+    const arrow = height * 1.05;
+    ctx.fillStyle = ctx.strokeStyle = INK.ink;
+    track(ctx, size * 0.2);
+    fit(ctx, text, width - arrow - size * 0.9, size, 16, (at) => `600 ${at}px ${this.fonts.display}`);
+    ctx.fillText(text, 2, height * 0.68);
+    const from = 2 + ctx.measureText(text).width + size * 0.45;
+    const y = height * 0.5;
+    const tip = from + arrow;
+    ctx.lineWidth = Math.max(3, height * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(from, y);
+    ctx.lineTo(tip, y);
+    ctx.moveTo(tip - arrow * 0.26, y - arrow * 0.24);
+    ctx.lineTo(tip, y);
+    ctx.lineTo(tip - arrow * 0.26, y + arrow * 0.24);
+    ctx.stroke();
+  }
+
   dispose(): void {
     for (const mesh of this.meshes) {
       mesh.geometry.dispose();
@@ -401,7 +470,7 @@ export class Fittings {
     }
     this.pale.dispose();
     this.graphite.dispose();
-    for (const mesh of [this.button, this.answered]) {
+    for (const mesh of [this.button, this.answered, this.arrow]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
@@ -412,6 +481,14 @@ export class Fittings {
     }
     this.root.clear();
   }
+}
+
+/** An arrow up, as two bars that meet: it faces the hall. */
+function chevron(): BufferGeometry {
+  const { half, rise, thick } = ARROW;
+  const long = Math.hypot(half, rise);
+  const tilt = Math.atan2(rise, half);
+  return joined([-1, 1].map((side) => new BoxGeometry(0.008, thick, long + thick * 0.6).rotateX(side * tilt).translate(0, 0, (side * half) / 2)));
 }
 
 /** The sides of the monogram's strokes, from the stone to the light on their front (the building has that: a hand proud of the panel). */

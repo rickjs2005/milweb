@@ -15,7 +15,7 @@ import { SHOTS } from "@/game/camera/shots";
 import { classifyGpu, parseQualityParam, resolveTier } from "@/game/quality/detect";
 import { preloadExterior } from "@/game/world/exterior/preload";
 import { readReviewSeat } from "@/game/camera/seatView";
-import { LIGHT_PATH, rememberedExperience } from "@/lib/experience-mode";
+import { cameBack, LIGHT_PATH, rememberedExperience, rememberExperience } from "@/lib/experience-mode";
 import { probeWebGL } from "@/lib/webgl";
 import { useCamera } from "@/store/camera";
 import { isOnStage, useExperience } from "@/store/experience";
@@ -94,9 +94,13 @@ export function Experience({ locale, children }: { locale: Locale; children?: Re
   useEffect(() => {
     // Whoever chose the Light version last time is taken to it before anything of the building
     // is asked for. Its own link back says "immersive" first, so this never sends them round.
+    // Come back to with the browser's own button, the building is what they want now.
     if (rememberedExperience() === "light") {
-      window.location.replace(LIGHT_PATH[locale]);
-      return;
+      if (!cameBack()) {
+        window.location.replace(LIGHT_PATH[locale]);
+        return;
+      }
+      rememberExperience("immersive");
     }
     const report = probeWebGL();
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;

@@ -6,6 +6,7 @@ import { isNetworkId, socialUrl } from "@/data/social";
 import { worksOf } from "@/data/portfolio";
 import { playerInput } from "@/game/input/InputState";
 import type { Interactable } from "@/game/interaction/interactables";
+import { sideOf } from "@/game/world/lobby/plan";
 import { staffOf } from "@/game/staff/reach";
 import { useDictionary, useLocale } from "@/i18n/LocaleProvider";
 import { stageOf } from "@/data/stage";
@@ -106,11 +107,10 @@ function Hello() {
 }
 
 /**
- * In a cabin with a floor decided on, the key rides there: it has been chosen once. This is the way to choose
- * another: a click, a tap, or the key 2, said beside it.
+ * At the panel between the lifts: the way to choose a floor there, or another one. It is the second thing to do at it, after
+ * calling the lift: a click, a tap, or the key 2, said beside it.
  */
-function OtherFloor({ target, touch }: { target: Interactable; touch: boolean }) {
-  const { lobby } = useDictionary();
+function OtherFloor({ target, touch, label }: { target: Interactable; touch: boolean; label: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -129,7 +129,7 @@ function OtherFloor({ target, touch }: { target: Interactable; touch: boolean })
       data-testid="lift-other"
     >
       {!touch && <kbd className="border border-line-strong px-2 py-0.5 font-mono text-xs">2</kbd>}
-      <span>{lobby.lift.other}</span>
+      <span>{label}</span>
     </button>
   );
 }
@@ -192,14 +192,16 @@ function SocialCard({ target, keyed, touch }: { target: Interactable; keyed: boo
 export function InteractPrompt({ touch }: { touch: boolean }) {
   const target = useInteraction((state) => state.target);
   const pointed = useInteraction((state) => state.pointed);
+  // Nor is anything offered on a ride: from the moment it is asked for, the cabin has nothing written over it.
   const open = useInteraction((state) => state.panel !== null);
+  const riding = useWorld((state) => state.travel !== null);
   const { interact, guides, studio, stage, lobby } = useDictionary();
   const stop = useStops();
   // On a phone held on its side the lobby's prompt goes to the foot of the screen, beside the stick: over the middle it would cover whoever it is about.
   const ground = useWorld((state) => state.place === "ground");
-  // At the lifts, the floor decided on in the lobby; and whether a lift has answered for it.
+  // At the lifts, the floor decided on in the lobby; which lift has been called, and whether it is there.
   const destination = useLobby((state) => (target?.place === "ground" ? state.destination : null));
-  const called = useLobby((state) => state.call?.cabin ?? null);
+  const call = useLobby((state) => state.call);
   const locale = useLocale();
   const staged = useShow((state) => state.slug);
   const exploring = useInteraction((state) => state.exploring);
@@ -235,25 +237,28 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
             studio.walk.here
           : target.kind === "reception"
             ? lobby.talk(firstName(RECEPTIONIST.name))
-            : target.kind === "lift" && destination
-              ? lobby.lift.go(stop(destination))
-              : target.kind === "call" && destination
-                ? called === null
-                  ? lobby.lift.call(stop(destination))
-                  : lobby.lift.change
+            : target.kind === "call"
+              ? destination
+                ? lobby.lift.callFor(stop(destination))
+                : lobby.lift.call
+              : target.kind === "lift" && ground
+                ? lobby.lift.choose
         : interact.prompts[target.kind]
     : null;
-  // Stepping into the lift that answered is the ride: nothing is asked again there.
-  const riding = target?.kind === "lift" && destination !== null && called === target.index;
+  // Called, the lift is not called again: what is said is which one to wait for, and then which to step into. In a cabin with
+  // a floor decided on, stepping in was the ride: nothing is asked there.
+  const answered = ground && call !== null && (target === null || target.kind === "call") && !open;
+  const taken = target?.kind === "lift" && destination !== null;
 
   return (
     <div
       className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-6 ${touch ? (ground ? "bottom-44 [@media(max-height:500px)]:bottom-7" : "bottom-44") : "bottom-24"}`}
       aria-live="polite"
     >
-      {!open && <Hello />}
-      {!open && <LobbyCaption />}
+      {!open && !riding && <Hello />}
+      {!open && !riding && <LobbyCaption />}
       {!open &&
+        !riding &&
         cards.map((card) => (
           <SocialCard key={card.slug} target={card} keyed={keyed?.kind === "social" && keyed.slug === card.slug} touch={touch} />
         ))}
@@ -266,7 +271,17 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
           {studio.crew.doing[near.doing]}
         </p>
       )}
-      {label && target && !open && !within && !riding && (
+      {answered && !riding && (
+        <p
+          className={`inline-flex min-h-12 items-center border bg-ink/75 px-5 text-sm text-paper ${call.ready && destination ? "border-signal" : "border-line-strong"}`}
+          data-testid="lift-says"
+          data-cabin={call.cabin}
+          data-ready={call.ready}
+        >
+          {(call.ready ? lobby.lift.enter : lobby.lift.wait)[sideOf(call.cabin)]}
+        </p>
+      )}
+      {label && target && !open && !within && !riding && !taken && !(answered && target.kind === "call") && (
         <button
           type="button"
           className="pointer-events-auto inline-flex min-h-12 items-center gap-4 border border-line-strong bg-ink/70 px-5 text-sm text-paper backdrop-blur-sm transition-colors hover:border-signal focus-visible:border-signal"
@@ -283,7 +298,7 @@ export function InteractPrompt({ touch }: { touch: boolean }) {
           <span>{label}</span>
         </button>
       )}
-      {target?.kind === "lift" && destination && !open && !riding && <OtherFloor target={target} touch={touch} />}
+      {target?.kind === "call" && !open && !riding && <OtherFloor target={target} touch={touch} label={destination ? lobby.lift.change : lobby.lift.choose} />}
     </div>
   );
 }

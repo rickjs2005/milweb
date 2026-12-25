@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import {
   ARRIVAL_PITCH,
@@ -10,6 +10,10 @@ import {
   widening,
   type ObstructionQuery,
 } from "@/game/camera/follow";
+import { openingLeft, PLAZA_PITCH, plazaOpening } from "@/game/camera/arrival";
+import { verticalFov } from "@/game/camera/framing";
+import { FOLLOW_FOV } from "@/game/camera/rig";
+import { SPAWN } from "@/game/camera/shots";
 import { PLAYER_MOTOR } from "@/game/player/motor";
 import { HQ } from "@/game/world/layout";
 import { floorById, ROOM } from "@/game/world/places";
@@ -200,5 +204,103 @@ describe("the view while running", () => {
     // A few degrees: enough to be felt at the edges of the picture, not enough to bend it.
     expect(RUN_WIDENING).toBeGreaterThan(2);
     expect(RUN_WIDENING).toBeLessThan(6);
+  });
+});
+
+describe("the picture play begins with", () => {
+  const START = new Vector3(...SPAWN);
+  const begin = (aspect: number) => {
+    const camera = new FollowCamera();
+    camera.snapBehind(START, Math.PI);
+    camera.pitch = PLAZA_PITCH;
+    camera.open(plazaOpening(aspect));
+    camera.settle();
+    return camera;
+  };
+  /** Where a point lands in the picture, from its left and from its top (0 to 1). */
+  const lands = ({ position, target }: { position: Vector3; target: Vector3 }, aspect: number, point: readonly [number, number, number]) => {
+    const lens = new PerspectiveCamera(verticalFov(FOLLOW_FOV, aspect), aspect, 0.1, 500);
+    lens.position.copy(position);
+    lens.lookAt(target);
+    lens.updateMatrixWorld();
+    const at = new Vector3(...point).project(lens);
+    return [(at.x + 1) / 2, (1 - at.y) / 2] as const;
+  };
+  const { slab, wing, arch, sign, monogram, podium, signWall } = HQ;
+
+  it("has the building whole on a wide screen: both peaks, the name, the monogram and the door, the visitor's head under it", () => {
+    for (const [width, height] of [[1440, 900], [1920, 870], [1280, 720], [1366, 768]] as const) {
+      const aspect = width / height;
+      const picture = run(begin(aspect), START, 0.02);
+      const inside = (point: readonly [number, number, number], label: string) => {
+        const [x, y] = lands(picture, aspect, point);
+        expect(x, `${width}x${height} ${label} x`).toBeGreaterThan(0.005);
+        expect(x, `${width}x${height} ${label} x`).toBeLessThan(0.995);
+        expect(y, `${width}x${height} ${label} y`).toBeGreaterThan(0.02);
+        expect(y, `${width}x${height} ${label} y`).toBeLessThan(0.98);
+      };
+      inside([wing.apexX, wing.apexY, wing.eaveZ], "wing");
+      inside([slab.summitX, slab.summitY, slab.frontZ], "slab");
+      inside([arch.apexX, arch.outerApexY, arch.frontZ], "arch");
+      inside([sign.left, sign.centerY, podium.frontZ], "name");
+      inside([monogram.centerX + monogram.width / 2, monogram.centerY + monogram.height / 2, slab.frontZ], "monogram");
+      const [, threshold] = lands(picture, aspect, [0, podium.height, 0]);
+      const [, head] = lands(picture, aspect, [0, 1.8, SPAWN[2]]);
+      const [, feet] = lands(picture, aspect, [0, 0, SPAWN[2]]);
+      expect(head, `${width}x${height}`).toBeGreaterThan(threshold);
+      expect(feet, `${width}x${height}`).toBeLessThan(1);
+      expect(signWall.top).toBeGreaterThan(sign.centerY);
+    }
+  });
+
+  it("on an upright screen has the opening of the arch from side to side, and the visitor no smaller for the rest of it", () => {
+    const aspect = 390 / 844;
+    const picture = run(begin(aspect), START, 0.02);
+    const [left] = lands(picture, aspect, [arch.left.innerX, podium.height, 0]);
+    const [right] = lands(picture, aspect, [arch.right.innerX, podium.height, 0]);
+    expect(left).toBeGreaterThan(-0.12);
+    expect(right).toBeLessThan(1.12);
+    const tall = lands(picture, aspect, [0, 0, SPAWN[2]])[1] - lands(picture, aspect, [0, 1.8, SPAWN[2]])[1];
+    expect(tall).toBeGreaterThan(0.1);
+  });
+
+  it("comes up behind the visitor by as much as they walk, with no jump, and never goes away from them again", () => {
+    const camera = begin(1.6);
+    let distance = Infinity;
+    for (let walked = 0; walked <= 19; walked += 0.03) {
+      camera.open(camera.opened && openingLeft(walked) > 0 ? plazaOpening(1.6) : null, openingLeft(walked));
+      const { position, target } = run(camera, new Vector3(0, 0, SPAWN[2] - walked), DT);
+      expect(position.distanceTo(target)).toBeGreaterThan(1);
+      expect(camera.reach).toBeLessThanOrEqual(distance + 1e-9);
+      if (distance !== Infinity) expect(distance - camera.reach).toBeLessThan(0.06);
+      distance = camera.reach;
+    }
+    expect(camera.opened).toBe(false);
+    expect(camera.reach).toBe(FOLLOW_CAMERA.defaultDistance);
+    expect(camera.height).toBeCloseTo(PLAZA_PITCH, 6);
+  });
+
+  it("is the visitor's from the first move of the mouse: its height does not jump, and is not taken back", () => {
+    const camera = begin(1.6);
+    const before = camera.height;
+    camera.orbit(0, 0);
+    expect(camera.height).toBe(before);
+    camera.orbit(40, 30);
+    expect(camera.height).toBeCloseTo(before + 30 * FOLLOW_CAMERA.sensitivity, 6);
+    const theirs = camera.height;
+    for (let walked = 0; walked < 12; walked += 0.05) {
+      camera.open(plazaOpening(1.6), openingLeft(walked));
+      run(camera, new Vector3(0, 0, SPAWN[2] - walked), DT);
+    }
+    expect(camera.height).toBeCloseTo(theirs, 6);
+    // Asked nearer, it comes, over a moment: no cut.
+    const wheel = begin(1.6);
+    wheel.zoom(-1);
+    const from = wheel.reach;
+    run(wheel, START, DT);
+    expect(from - wheel.reach).toBeLessThan(0.6);
+    run(wheel, START, 4);
+    expect(wheel.opened).toBe(false);
+    expect(wheel.reach).toBeLessThan(FOLLOW_CAMERA.defaultDistance);
   });
 });

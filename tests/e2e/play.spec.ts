@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { SPAWN } from "@/game/camera/shots";
 import {
   camera,
   dragView,
@@ -29,8 +30,14 @@ const DESK_FRONT_Z = -12.45;
 const TERRACE_EDGE_Z = 6.3;
 const WALK_SPEED = 1.75;
 const RUN_SPEED = 4.4;
-/** `heldReach`: what a pixel of a held mouse's travel is worth, in dragged pixels (bindings.ts). */
-const CAMERA = { default: 5.4, min: 2.2, max: 9, radiansPerPixel: 0.0046, heldReach: 0.6 };
+/** Where play begins, on the axis of the plaza: the scene's own figure, since it moves with the composition of the first picture. */
+const START_Z = SPAWN[2];
+/**
+ * `heldReach`: what a pixel of a held mouse's travel is worth, in dragged pixels (bindings.ts). `opening`: play begins with
+ * the camera further back than anywhere else, and it comes up as the visitor walks (camera/arrival.ts): how far exactly is
+ * a matter of composition, so what is held here is that it is a good deal further than the usual, and not out in the street.
+ */
+const CAMERA = { default: 5.4, min: 2.2, max: 9, opening: { least: 8, most: 15 }, radiansPerPixel: 0.0046, heldReach: 0.6 };
 
 const SOFTWARE =
   "This browser draws WebGL in software (about 2 fps): the game falls behind the clock. Gameplay needs a GPU.";
@@ -50,27 +57,56 @@ test.describe("playing", () => {
     await startPlaying(page);
   });
 
-  test("starts on the plaza, behind the chosen character, with the controls on screen", async ({ page }) => {
+  test("starts on the plaza, behind the chosen character and well back from them, with one thing to learn", async ({ page }) => {
     const errors = trackErrors(page);
     const start = await player(page);
     expect(start.zone).toBe("plaza");
     expect(Math.abs(start.x)).toBeLessThan(0.05);
-    expect(start.z).toBeCloseTo(30, 1);
+    expect(start.z).toBeCloseTo(START_Z, 1);
     expect(Math.abs(start.y)).toBeLessThan(0.03);
     expect(start.state).toBe("idle");
     expect(start.grounded).toBe(true);
 
-    // Right behind a character that faces the building.
+    // Right behind a character that faces the building, far enough for the whole of it to be in the picture; the distance
+    // the visitor is said to have asked for is the usual one all the same.
     const view = await camera(page);
     expect(Math.cos(view.yaw)).toBeCloseTo(1, 3);
-    expect(view.distance).toBeCloseTo(CAMERA.default, 1);
+    expect(view.distance).toBeGreaterThan(CAMERA.opening.least);
+    expect(view.distance).toBeLessThan(CAMERA.opening.most);
+    expect(view.wanted).toBeCloseTo(CAMERA.default, 2);
 
     await expect(page.getByTestId("zone-label")).toHaveText("Praça");
-    const guide = page.getByTestId("controls-guide");
-    await expect(guide).toHaveAttribute("data-visible", "true");
-    await expect(guide).toContainText("W A S D");
+    // One line, and not eight: how to walk. The rest of the keys are in the menu, whenever they are wanted.
+    const lesson = page.getByTestId("first-steps");
+    await expect(lesson).toHaveAttribute("data-lesson", "walk");
+    await expect(lesson).toHaveText("Segure W ou ↑ para andar");
+    await expect(page.getByTestId("controls-guide")).toHaveCount(0);
+    await expect(pointerHint(page)).toHaveCount(0);
     await expect(page.getByTestId("character-select")).toHaveCount(0);
+    await page.getByTestId("menu-toggle").click();
+    for (const keys of ["W A S D", "Shift", "Mouse", "Rolar", "E", "M"]) await expect(page.getByTestId("menu-panel").locator("dt", { hasText: new RegExp(`^${keys}$`) })).toHaveCount(1);
     expect(errors).toEqual([]);
+  });
+
+  test("the camera comes up behind the visitor by as much as they walk, and never goes away from them again", async ({ page }) => {
+    const first = await camera(page);
+    // Turned by hand, it is theirs: the view goes round, and neither its height nor its distance jumps for it.
+    await dragView(page, 60);
+    await expect.poll(async () => first.yaw - (await camera(page)).yaw).toBeCloseTo(60 * CAMERA.radiansPerPixel, 2);
+    const turned = await camera(page);
+    expect(turned.pitch).toBeCloseTo(first.pitch, 2);
+    expect(turned.distance).toBeCloseTo(first.distance, 1);
+
+    // Part of the way across, part of the way up.
+    expect((await walkTo(page, { x: 0, z: 20 }, { run: true })).reached).toBe(true);
+    const between = await camera(page);
+    expect(between.distance).toBeLessThan(first.distance - 1);
+    expect(between.distance).toBeGreaterThan(CAMERA.default + 0.3);
+    // At the foot of the stairs it is where it always is, and it stays there for whoever turns back.
+    expect((await walkTo(page, { x: 0, z: 11 }, { run: true })).reached).toBe(true);
+    await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.default, 1);
+    expect((await walkTo(page, { x: 0, z: 24 }, { run: true })).reached).toBe(true);
+    await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.default, 1);
   });
 
   test("walks, runs, and stops when the keys are released", async ({ page }) => {
@@ -146,11 +182,11 @@ test.describe("playing", () => {
     page,
   }) => {
     const errors = trackErrors(page);
-    await expect(pointerHint(page)).toHaveAttribute("data-pointer", "free");
-    await expect(pointerHint(page)).toContainText("Clique na cena");
+    await expect(hud(page)).toHaveAttribute("data-pointer", "free");
     test.skip(!(await holdMouse(page)), "This browser does not lock the pointer for an automated click.");
-    await expect(pointerHint(page)).toHaveAttribute("data-pointer", "held");
-    await expect(pointerHint(page)).toContainText("Esc");
+    await expect(hud(page)).toHaveAttribute("data-pointer", "held");
+    // Whose the mouse is, is not written down here: it was a line that never went away, conversation and all.
+    await expect(pointerHint(page)).toHaveCount(0);
 
     // No button is down: moving the mouse to the right swings the view to the right. First the
     // automation's own mouse, as a hand would move it; then the rest of the way by its travel.
@@ -166,7 +202,7 @@ test.describe("playing", () => {
     await expect.poll(facingTheView(page), { timeout: 5_000 }).toBeGreaterThan(0.999);
     const stand = await player(page);
     expect(stand.speed).toBe(0);
-    expect(stand.z).toBeCloseTo(30, 1);
+    expect(stand.z).toBeCloseTo(START_Z, 1);
     expect(Math.abs(stand.x)).toBeLessThan(0.05);
 
     // Forward is now where the mouse points: to the right of the axis, towards the building.
@@ -192,7 +228,6 @@ test.describe("playing", () => {
 
     // The cursor back (the visitor's Esc): the mouse is the visitor's, and turns nothing.
     await freeMouse(page);
-    await expect(pointerHint(page)).toContainText("Clique na cena");
     const free = await camera(page);
     await page.mouse.move(300, 300);
     await page.mouse.move(900, 420, { steps: 8 });
@@ -242,18 +277,19 @@ test.describe("playing", () => {
     const stand = await player(page);
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
 
-    await page.mouse.wheel(0, 100);
-    await expect.poll(async () => (await camera(page)).wanted).toBeGreaterThan(CAMERA.default + 0.4);
-    // The camera travels there; it does not jump.
-    await expect
-      .poll(async () => (await camera(page)).distance, { timeout: 8_000 })
-      .toBeGreaterThan(CAMERA.default + 0.4);
-
-    for (let notch = 0; notch < 12; notch += 1) await page.mouse.wheel(0, 100);
-    await expect.poll(async () => (await camera(page)).wanted).toBeCloseTo(CAMERA.max, 2);
+    // Asked nearer from the first picture of the plaza, the camera gives that picture up and comes all the way in.
     for (let notch = 0; notch < 24; notch += 1) await page.mouse.wheel(0, -100);
     await expect.poll(async () => (await camera(page)).wanted).toBeCloseTo(CAMERA.min, 2);
-    await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.min, 1);
+    await expect.poll(async () => (await camera(page)).distance, { timeout: 10_000 }).toBeCloseTo(CAMERA.min, 1);
+
+    // One notch out. The camera travels there; it does not jump.
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await camera(page)).wanted).toBeGreaterThan(CAMERA.min + 0.2);
+    await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeGreaterThan(CAMERA.min + 0.2);
+
+    for (let notch = 0; notch < 24; notch += 1) await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await camera(page)).wanted).toBeCloseTo(CAMERA.max, 2);
+    await expect.poll(async () => (await camera(page)).distance, { timeout: 8_000 }).toBeCloseTo(CAMERA.max, 1);
 
     const after = await player(page);
     expect(after.x).toBeCloseTo(stand.x, 2);
@@ -273,8 +309,8 @@ test.describe("playing", () => {
     expect(terrace.at.grounded).toBe(true);
     // Within reach of the sensor now.
     await expect(hud(page)).toHaveAttribute("data-doors", "open", { timeout: 10_000 });
-    // Having walked this far, the visitor no longer needs the controls spelled out.
-    await expect(page.getByTestId("controls-guide")).toHaveAttribute("data-visible", "false");
+    // Having walked this far, nobody has to be told how to.
+    await expect(page.locator('[data-testid="first-steps"][data-lesson="walk"]')).toHaveCount(0);
 
     // Keep going, well past the desk: it must not be reachable.
     const inside = await walkTo(page, { x: 0, z: DESK_FRONT_Z - 2 }, { timeout: 30_000 });
@@ -284,6 +320,8 @@ test.describe("playing", () => {
     expect(inside.at.z).toBeGreaterThan(DESK_FRONT_Z + BODY_RADIUS - 0.05);
     expect(inside.at.z).toBeLessThan(DESK_FRONT_Z + BODY_RADIUS + 0.4);
     await expect(page.getByTestId("zone-label")).toHaveText("Recepção");
+    // In here there is somebody to talk to: what was not learnt outside (nobody has turned the view yet) is not taught inside.
+    await expect(page.getByTestId("first-steps")).toHaveCount(0);
 
     // Walk back out; with nobody near, the doors close behind.
     const out = await walkTo(page, { x: 0, z: 14 }, { run: true });
@@ -400,8 +438,10 @@ test.describe("playing", () => {
 
   test("goes back to the selection from the menu and returns as someone else", async ({ page }) => {
     await page.keyboard.down("KeyW");
-    await expect.poll(async () => (await player(page)).z, { timeout: 8_000 }).toBeLessThan(28.5);
+    await expect.poll(async () => (await player(page)).z, { timeout: 8_000 }).toBeLessThan(START_Z - 1.5);
     await page.keyboard.up("KeyW");
+    // Off with their eyes somewhere else: whoever comes on next does not begin half turned to it.
+    await dragView(page, 300);
 
     await page.getByTestId("menu-toggle").click();
     await expect(page.getByTestId("menu-panel")).toContainText("Rafa");
@@ -414,9 +454,13 @@ test.describe("playing", () => {
     await startPlaying(page);
 
     await expect(hud(page)).toHaveAttribute("data-character", "nina");
-    // Play starts again from the plaza mark, not from where the last character stood.
-    expect((await player(page)).z).toBeCloseTo(30, 1);
-    expect((await camera(page)).distance).toBeCloseTo(CAMERA.default, 1);
+    // Play starts again from the plaza mark, not from where the last character stood, and with its first picture. Walking has
+    // been learnt: it is not taught again to the same person in other shoes.
+    expect((await player(page)).z).toBeCloseTo(START_Z, 1);
+    const view = await camera(page);
+    expect(view.distance).toBeGreaterThan(CAMERA.opening.least);
+    expect(Math.cos(view.yaw)).toBeCloseTo(1, 3);
+    await expect(page.locator('[data-testid="first-steps"][data-lesson="walk"]')).toHaveCount(0);
   });
 
   test("keys held while the window loses focus do not keep the character walking", async ({ page }) => {
@@ -440,7 +484,7 @@ test.describe("playing", () => {
     await page.waitForTimeout(1_000);
     const back = await player(page);
     expect(back.speed).toBe(0);
-    expect(back.z).toBeCloseTo(30, 1);
+    expect(back.z).toBeCloseTo(START_Z, 1);
     await page.keyboard.up("KeyW");
   });
 });
@@ -457,7 +501,9 @@ test.describe("playing on a phone", () => {
 
     const stick = page.getByTestId("touch-stick");
     await expect(stick).toBeVisible();
-    await expect(page.getByTestId("controls-guide")).toContainText("Direcional");
+    const lesson = page.getByTestId("first-steps");
+    await expect(lesson).toHaveText("Arraste o direcional para andar");
+    await expect(page.getByTestId("controls-guide")).toHaveCount(0);
 
     const viewport = page.viewportSize()!;
     const box = (await stick.boundingBox())!;
@@ -465,11 +511,12 @@ test.describe("playing on a phone", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-    // The guide stands beside the stick, whole, not written across it.
-    const guideBox = (await page.getByTestId("controls-guide").boundingBox())!;
-    expect(guideBox.x).toBeGreaterThanOrEqual(box.x + box.width);
-    expect(guideBox.x + guideBox.width).toBeLessThanOrEqual(viewport.width);
-    expect(guideBox.y + guideBox.height).toBeLessThanOrEqual(viewport.height);
+    // The line stands over the stick, whole, not written across it.
+    const lineBox = (await lesson.boundingBox())!;
+    expect(lineBox.x).toBeGreaterThanOrEqual(0);
+    expect(lineBox.x + lineBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(lineBox.y).toBeGreaterThanOrEqual(0);
+    expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(box.y);
 
     const client = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number; id: number }[]) =>
@@ -482,6 +529,9 @@ test.describe("playing on a phone", () => {
     await touch("touchStart", [{ ...centre, id: 1 }]);
     await touch("touchMove", [{ x: centre.x, y: centre.y - 24, id: 1 }]);
     await expect.poll(state(page), { timeout: 6_000 }).toBe("walk");
+    // Done, it is not said any longer; how to look is, for as long as nobody has.
+    await expect(page.locator('[data-testid="first-steps"][data-lesson="walk"]')).toHaveCount(0);
+    await expect(lesson).toHaveText("Arraste a tela para olhar", { timeout: 8_000 });
 
     // To the rim: running.
     const rim = { x: centre.x, y: centre.y - 60, id: 1 };
@@ -499,6 +549,7 @@ test.describe("playing on a phone", () => {
     // state before the character had slowed down (`node .audit/touch-probe.mjs` shows both).
     await touch("touchEnd", [{ x: look.x - 160, y: look.y, id: 2 }]);
     await expect.poll(async () => (await camera(page)).yaw).toBeGreaterThan(before.yaw + 0.5);
+    await expect(lesson).toHaveCount(0);
     // The stick is still held: the character is still running, now along the new heading.
     await expect.poll(state(page), { timeout: 6_000 }).toBe("run");
     await page.waitForTimeout(700);

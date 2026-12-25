@@ -52,6 +52,17 @@ export function inLobbyVolume(point: Vec3): boolean {
  */
 export const LOBBY_FACE_REACH = 0.12;
 
+/**
+ * The floor a sofa of the lobby stands on, its back and all. `along` is the way it runs; its back is on the side of that
+ * way that `back` says: past its far edge (1) or before its near one (-1).
+ */
+export function lobbySofaFootprint(sofa: (typeof HQ.reception.decor.sofas)[number]): { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number } {
+  const deep = HQ.reception.decor.sofa.backDepth;
+  const { x0, x1, z0, z1, back } = sofa;
+  if (sofa.along === "z") return { x0: back < 0 ? x0 - deep : x0, x1: back > 0 ? x1 + deep : x1, z0, z1 };
+  return { x0, x1, z0: back < 0 ? z0 - deep : z0, z1: back > 0 ? z1 + deep : z1 };
+}
+
 /** Height of a standing visitor's eyes above whatever they stand on. */
 export const EYE_HEIGHT = 1.62;
 

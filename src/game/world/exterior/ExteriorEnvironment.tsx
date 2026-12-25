@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import type { PerspectiveCamera } from "three";
+import type { Object3D, PerspectiveCamera } from "three";
 import type { QualityProfile } from "@/game/quality/profiles";
 import { useExperience } from "@/store/experience";
 import { useWorld } from "@/store/world";
@@ -12,12 +12,14 @@ interface Props {
   /** Owned by whoever loaded the exterior; this component only drives it. */
   runtime: ExteriorRuntime;
   profile: QualityProfile;
+  /** What only the screen ever draws (see ExteriorRuntime.warmUp): the same list for as long as the stage is the same. */
+  apart: readonly Object3D[];
   /** Fired once the scene is compiled and its reflections captured: safe to show. */
   onReady: () => void;
 }
 
 /** React host of the exterior. All behaviour lives in ExteriorRuntime. */
-export function ExteriorEnvironment({ runtime, profile, onReady }: Props) {
+export function ExteriorEnvironment({ runtime, profile, apart, onReady }: Props) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
@@ -50,7 +52,7 @@ export function ExteriorEnvironment({ runtime, profile, onReady }: Props) {
     const experience = useExperience.getState();
 
     runtime
-      .warmUp(gl, scene, camera, { size: probeSize, bounces: probeBounces }, () => cancelled, experience.reportProgress)
+      .warmUp(gl, scene, camera, { size: probeSize, bounces: probeBounces }, () => cancelled, experience.reportProgress, apart)
       .then((ready) => {
         if (!ready) return;
         warmed.current = settings;
@@ -69,7 +71,7 @@ export function ExteriorEnvironment({ runtime, profile, onReady }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [runtime, gl, scene, camera, probeSize, probeBounces, onReady, onGround]);
+  }, [runtime, gl, scene, camera, probeSize, probeBounces, apart, onReady, onGround]);
 
   useFrame((state, delta) => {
     runtime.update(delta, state.gl, state.scene, state.camera);

@@ -14,7 +14,7 @@ import {
   Vector4,
 } from "three";
 import { nightUniforms } from "@/game/world/night/night";
-import { buildDistrict, CITY_HAZE, CITY_HAZE_DENSITY, DISTRICT, type Tower } from "./district";
+import { buildDistrict, CITY_HAZE, CITY_HAZE_DENSITY, DISTRICT, WINDOWS, type Tower } from "./district";
 
 /** What distance does to the city: it sinks into the glow of its own lights. */
 export const HAZE = /* glsl */ `
@@ -37,6 +37,17 @@ float hash( vec2 p ) {
 }
 `;
 
+/** A number as a shader writes it: never without its point. */
+const float = (value: number) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
+
+/** The numbers the windows are drawn and counted with (district.ts, WINDOWS). */
+const WALL = /* glsl */ `
+#define STOREY ${float(WINDOWS.storey)}
+#define BAY( glass ) mix( ${float(WINDOWS.bay.plain)}, ${float(WINDOWS.bay.glass)}, glass )
+#define WORKING ${float(WINDOWS.work.lit)}
+#define LOBBY ${float(WINDOWS.lobby)}
+`;
+
 const TOWER_VERTEX = /* glsl */ `
 attribute vec4 aTower; // width, height, depth, seed
 attribute float aGlass;
@@ -47,13 +58,29 @@ varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec4 vTower;
 varying float vGlass;
-flat varying vec3 vCrew; // the offices of this wall that keep their own hours: which three bays, which floor, how lit
+flat varying vec3 vCrew; // the windows of this wall that keep their own hours: which three bays, which floor, how lit
+flat varying vec4 vHabit; // what the tower's people do at night (see habitsOf)
+flat varying float vUsual; // how many windows that comes to, on its usual floors taken together
 
+${WALL}
 ${HASH}
 
+// A tower has its habits, and they are its own whatever window is asked about: in the draw of a
+// floor, where the dark ones end and where those at work from end to end begin; on the others, how
+// many offices are lit; and how many windows there are to an office, the dark one after it included.
+vec4 habitsOf( float seed, float glass ) {
+	float people = mix( ${float(WINDOWS.busy.least)}, ${float(WINDOWS.busy.most)}, hash( vec2( seed * 13.1, 7.0 ) ) ) * mix( ${float(WINDOWS.busy.plain)}, ${float(WINDOWS.busy.glass)}, glass );
+	return vec4(
+		${float(WINDOWS.dark.most)} - ${float(WINDOWS.dark.less)} * people,
+		1.0 - ${float(WINDOWS.work.share)} * people,
+		${float(WINDOWS.open.least)} + ${float(WINDOWS.open.more)} * people,
+		${float(WINDOWS.office.least)} + glass * floor( ${float(WINDOWS.office.kinds)} * fract( seed * 41.3 ) )
+	);
+}
+
 // Once in a while somebody goes home, or comes back for something. On half of the walls of the
-// city one group of three offices keeps its own hours: it goes out, or comes on, over a couple of
-// seconds, once in a minute or two. Which group, and when, is written in the tower and the wall:
+// city three windows side by side keep their own hours: they go out, or come on, over a couple of
+// seconds, once in a minute or two. Which three, and when, is written in the tower and the wall:
 // turning round draws nothing anew. Worked out here, once a wall, and not for every window.
 vec3 crewOf( float seed, vec3 size, float glass ) {
 	float side = dot( abs( normal.xz ), vec2( 1.0, 2.0 ) ) + ( normal.x + normal.z > 0.0 ? 4.0 : 0.0 );
@@ -61,7 +88,7 @@ vec3 crewOf( float seed, vec3 size, float glass ) {
 	if ( abs( normal.y ) > 0.5 || hash( key ) > 0.5 ) return vec3( -9.0, -9.0, 0.0 );
 	float along = abs( normal.x ) > 0.5 ? size.z : size.x;
 	float own = hash( key + 3.1 );
-	float bays = floor( along / mix( 2.9, 1.55, glass ) / 3.0 );
+	float bays = floor( along / BAY( glass ) / 3.0 );
 	float spell = 45.0 + 60.0 * own;
 	float beat = uNight / spell + own * 17.0;
 	float count = floor( beat );
@@ -69,7 +96,7 @@ vec3 crewOf( float seed, vec3 size, float glass ) {
 	float now = step( 0.5, hash( vec2( count, own * 97.0 ) ) );
 	return vec3(
 		floor( hash( key + 5.7 ) * bays ),
-		2.0 + floor( hash( key + 9.2 ) * max( size.y / 3.7 - 4.0, 1.0 ) ),
+		2.0 + floor( hash( key + 9.2 ) * max( size.y / STOREY - 4.0, 1.0 ) ),
 		mix( before, now, smoothstep( 0.0, 2.6, fract( beat ) * spell ) )
 	);
 }
@@ -82,6 +109,9 @@ void main() {
 	vTower = aTower;
 	vGlass = aGlass;
 	vCrew = crewOf( aTower.w, aTower.xyz, aGlass );
+	vHabit = habitsOf( aTower.w, aGlass );
+	// An office is lit over two windows at the least and all but its dark one at the most: on average, half of what it has and half a window.
+	vUsual = vHabit.z * 0.5 * ( vHabit.w + 1.0 ) / vHabit.w * ( vHabit.y - vHabit.x ) / vHabit.y;
 	gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -93,9 +123,18 @@ varying vec3 vWorld;
 varying vec4 vTower;
 varying float vGlass;
 flat varying vec3 vCrew;
+flat varying vec4 vHabit;
+flat varying float vUsual;
 
-${HASH}
+${WALL}
 ${HAZE}
+
+// Three lots drawn with two numbers, for the price of one (after Dave Hoskins).
+vec3 draws( vec2 p ) {
+	vec3 q = fract( p.xyx * vec3( 0.1031, 0.103, 0.0973 ) );
+	q += dot( q, q.yxz + 33.33 );
+	return fract( ( q.xxy + q.yzz ) * q.zyx );
+}
 
 void main() {
 	float distance = length( cameraPosition - vWorld );
@@ -108,11 +147,9 @@ void main() {
 		float parapet = 1.0 - smoothstep( 0.4, 1.4, min( edge.x, edge.y ) );
 		colour = vec3( 0.012, 0.012, 0.014 ) + vec3( 0.02, 0.017, 0.014 ) * parapet;
 	} else {
-		// A wall: floors every 3.7 m, bays as wide as the kind of building has them.
+		// A wall: floors a storey high, bays as wide as the kind of building has them.
 		float along = abs( vNormal.x ) > 0.5 ? vLocal.z : vLocal.x;
-		float floorHeight = 3.7;
-		float bay = mix( 2.9, 1.55, vGlass );
-		vec2 grid = vec2( along / bay, vLocal.y / floorHeight );
+		vec2 grid = vec2( along / BAY( vGlass ), vLocal.y / STOREY );
 		vec2 cell = floor( grid );
 		vec2 inCell = fract( grid );
 
@@ -121,28 +158,40 @@ void main() {
 		float window = step( margin.x, inCell.x ) * step( inCell.x, 1.0 - margin.x )
 			* step( margin.y, inCell.y ) * step( inCell.y, 1.0 - margin.y * 0.5 );
 
-		// Who is still at work: whole floors stay lit together, and each tower has its habits.
+		// Who is still at work. A floor is dark from end to end, or at work from end to end, or has an
+		// office lit here and there; and an office is two to five windows side by side that are lit as
+		// one. Two draws, the floor's and the office's, say all of it (district.ts, windowLight).
 		float side = dot( abs( vNormal.xz ), vec2( 1.0, 2.0 ) ) + ( vNormal.x + vNormal.z > 0.0 ? 4.0 : 0.0 );
-		float floorLit = hash( vec2( cell.y, seed * 91.7 + side ) );
-		float busy = mix( 0.05, 0.3, hash( vec2( seed * 13.1, 7.0 ) ) ) * mix( 0.85, 1.2, vGlass );
-		float chance = mix( busy * 0.45, 0.8, step( 1.0 - busy * 0.6, floorLit ) );
-		float roll = hash( cell + seed * 57.0 + side * 3.1 );
-		float lit = step( 1.0 - chance, roll );
+		vec3 storey = draws( vec2( cell.y, seed * 91.7 + side ) );
+		float working = step( vHabit.y, storey.x );
+		float chance = step( vHabit.x, storey.x ) * mix( vHabit.z, WORKING, working );
+		// Offices do not stand over one another: each floor begins its own somewhere else.
+		float at = cell.x + floor( storey.y * vHabit.w );
+		float office = floor( ( at + 0.5 ) / vHabit.w );
+		at -= office * vHabit.w;
+		vec3 own = draws( vec2( office + seed * 57.0, cell.y + side * 13.7 ) );
+		float run = mix( 2.0 + floor( own.y * ( vHabit.w - 2.0 ) ), vHabit.w - 1.0, working );
+		float first = floor( fract( own.y * 8.0 ) * ( vHabit.w - run ) );
+		float last = first + run - 1.0;
+		float lit = step( 1.0 - chance, own.x ) * step( first, at ) * step( at, last );
 		// The ground floor is a lobby, and it is lit.
-		lit = max( lit, step( cell.y, 0.5 ) * 0.9 );
+		float lobby = step( cell.y, 0.5 ) * LOBBY;
+		lit = max( lit, lobby );
 
-		// Three offices of this wall may be keeping their own hours (see crewOf).
+		// Three windows of this wall may be keeping their own hours (see crewOf).
 		vec2 theirs = step( abs( vec2( floor( cell.x / 3.0 ), cell.y ) - vCrew.xy ), vec2( 0.25 ) );
 		lit = mix( lit, vCrew.z, theirs.x * theirs.y );
 
-		// Office light in several warm whites; no two windows equally bright.
-		float tint = hash( vec2( cell.y * 3.3 + seed * 17.0, floor( cell.x * 0.25 ) ) );
-		vec3 lamp = mix( vec3( 1.0, 0.62, 0.3 ), vec3( 1.0, 0.79, 0.54 ), smoothstep( 0.35, 0.75, tint ) );
-		lamp = mix( lamp, vec3( 1.0, 0.9, 0.76 ), step( 0.93, tint ) );
-		float level = 0.12 + 0.5 * pow( hash( cell * 1.7 + seed * 5.0 ), 1.6 );
-		// Brighter under the ceiling, and here and there a blind half down.
-		float blind = step( 0.72, hash( cell * 2.3 + seed * 3.0 ) ) * step( inCell.y, 0.55 );
-		level *= ( 0.7 + 0.45 * inCell.y ) * ( 1.0 - 0.7 * blind );
+		// Three lamps, each half of the one before, and no more: an office has one of them, but for the
+		// window at one end of it, which is often a lamp down.
+		float bright = ${float(WINDOWS.lamp)} * ( 1.0 - 0.5 * step( ${float(WINDOWS.half)}, own.z ) - 0.25 * step( ${float(WINDOWS.quarter)}, own.z ) );
+		float end = mix( first, last, step( 0.5, fract( own.z * 8.0 ) ) );
+		bright *= 1.0 - 0.5 * step( abs( at - end ), 0.25 ) * step( fract( own.z * 16.0 ), ${float(WINDOWS.odd)} );
+		// Brighter under the ceiling, and less of it behind whatever stands at the window.
+		bright *= ( 0.7 + 0.45 * inCell.y ) * mix( ${float(WINDOWS.sill.light)}, 1.0, step( ${float(WINDOWS.sill.height)}, inCell.y ) );
+		// Office light in three warm whites, a floor's all alike.
+		vec3 lamp = mix( vec3( 1.0, 0.62, 0.3 ), vec3( 1.0, 0.72, 0.43 ), step( 0.55, storey.z ) );
+		lamp = mix( lamp, vec3( 1.0, 0.84, 0.62 ), step( 0.93, storey.z ) );
 
 		vec3 wall = mix( vec3( 0.014, 0.013, 0.013 ), vec3( 0.0094, 0.0099, 0.0112 ), vGlass );
 		// The street lights the first few floors from below.
@@ -151,13 +200,15 @@ void main() {
 		vec3 view = normalize( cameraPosition - vWorld );
 		float glance = pow( 1.0 - abs( dot( vNormal, view ) ), 3.0 );
 		vec3 pane = wall + vec3( 0.0315, 0.0325, 0.036 ) * ( 0.25 + glance ) * mix( 0.5, 1.0, vGlass );
-		vec3 lighted = lamp * level * mix( 0.75, 1.1, vGlass );
+		vec3 lighted = lamp * bright * mix( 0.75, 1.1, vGlass );
 
-		// Far off a window is smaller than a pixel: the wall becomes its own average.
+		// Far off a window is smaller than a pixel: the wall becomes its own average. A floor at work is a
+		// line there still; the others are what they come to together, or the wall would be striped.
 		float fine = clamp( 1.6 - 1.6 * max( fwidth( grid.x ), fwidth( grid.y ) ), 0.0, 1.0 );
 		vec3 near = mix( wall, mix( pane, lighted, lit ), window );
 		float coverage = ( 1.0 - 2.0 * margin.x ) * ( 1.0 - 1.5 * margin.y );
-		vec3 far = mix( wall, mix( pane, lamp * 0.3, chance * 0.9 ), coverage );
+		float share = max( mix( vUsual, WORKING * ( vHabit.w - 1.0 ) / vHabit.w, working ), lobby );
+		vec3 far = mix( wall, mix( pane, lamp * 0.3, share ), coverage );
 		colour = mix( far, near, fine );
 	}
 

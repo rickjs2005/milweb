@@ -17,11 +17,19 @@ export function CornerMenu({ label, testId, onToggle, children }: CornerMenuProp
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  /** Where the keyboard was in the dialog this was opened over, if it was over one: it goes back there. */
+  const before = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     onToggle?.(open);
     return () => onToggle?.(false);
   }, [open, onToggle]);
+
+  useEffect(() => {
+    if (open || !before.current) return;
+    if (before.current.isConnected) before.current.focus({ preventScroll: true });
+    before.current = null;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +54,10 @@ export function CornerMenu({ label, testId, onToggle, children }: CornerMenuProp
         className="hq-label hq-link inline-flex min-h-11 items-center"
         aria-expanded={open}
         aria-controls={panelId}
+        onPointerDown={() => {
+          const at = document.activeElement;
+          if (!open) before.current = at instanceof HTMLElement && at.closest('[role="dialog"]') ? at : null;
+        }}
         onClick={() => setOpen((value) => !value)}
         data-testid={`${testId}-toggle`}
       >

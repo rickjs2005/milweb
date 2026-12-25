@@ -8,11 +8,12 @@ import type { InteractionKind } from "@/game/interaction/interactables";
 import type { CollectionId, NatureId, RouteId, WayIn } from "@/data/stage";
 import type { QualityPreference, QualityTier } from "@/game/quality/profiles";
 import type { SentenceId } from "@/game/world/lobby/sentences";
-import type { CaptionId, LineId, RequestId } from "@/store/lobby";
+import type { CaptionId, GroupId, LineId, RequestId } from "@/store/lobby";
 import type { BayId, FloorId } from "@/game/world/places";
 import type { FormId } from "@/game/world/floors/lab/neural/plan";
 import type { ZoneId } from "@/game/world/zones";
 import type { ExperienceErrorCode, ExperienceErrorKind } from "@/store/experience";
+import type { BookWords } from "./book/types";
 import type { LightSection } from "@/lib/experience-mode";
 
 /** What the controls guide explains. Zooming and the sound's key exist with a keyboard and a mouse only. */
@@ -66,10 +67,9 @@ export interface Dictionary {
 
   /** Choosing who walks in. */
   select: {
-    /** Which build this is; `stageName` joins it where there is room. */
-    stage: string;
-    stageName: string;
     title: string;
+    /** What Rick does, in a sentence, under the name of the place: whoever has just come should not have to guess. */
+    promise: string;
     start: string;
     tour: string;
     /** Shown while anybody on the roster is a stand-in. */
@@ -108,6 +108,8 @@ export interface Dictionary {
     actions: Record<ControlId, string>;
     keyboard: Record<ControlId, string>;
     touch: Record<TouchControlId, string>;
+    /** The two things said to whoever has just come out on the plaza, one at a time, each until it has been done: how to walk, and how to look. */
+    first: Record<"walk" | "look", { keys: string; touch: string }>;
     /** Accessible name of the on-screen stick. */
     stick: string;
     /** Whose the mouse is: how to give it to the scene, and how to get the cursor back. */
@@ -252,62 +254,87 @@ export interface Dictionary {
    * miniature of the building and its directory; the way to the lifts; the sentences kept by the waiting area.
    * She speaks when she is spoken to, a sentence at a time, and every one of these is a choice somebody made.
    */
+  /** The studio's notebook, on the reading table of the lobby: how the building was drawn (i18n/book). */
+  book: BookWords;
   lobby: {
     /** What she is, said beside her name: a guide of this place, and not a person at a desk. */
     kind: string;
     talk: (first: string) => string;
     /** Her first words. `visitor` is what they asked to be called, or "": it is said once, as they wrote it. */
     open: (first: string, visitor: string) => string;
-    /** Everything else she says, by the turn of the conversation (store/lobby.ts, LINES). */
-    lines: Record<Exclude<LineId, "open">, string>;
-    /** The three ways to begin, and the other answers. */
+    /** With a floor already decided on; `to` is where the way goes, as this language says it (`to`, below). */
+    marked: (to: string) => string;
+    /** With the lift that was called already there: which of the two it is. */
+    ready: Record<"left" | "right", string>;
+    /** Everything else she says, by the turn of the conversation (store/lobby.ts, LINES). One idea to a line, two short sentences at the most. */
+    lines: Record<Exclude<LineId, "open" | "marked" | "ready">, string>;
+    /** Each floor as it is gone to: "to the Lab". */
+    to: Record<FloorId, string>;
+    /** What can be answered. */
     answers: {
+      works: string;
       tour: string;
+      contact: string;
+      more: string;
       floor: string;
       alone: string;
-      request: string;
-      directory: string;
-      walk: string;
       back: string;
-      yes: string;
-      later: string;
-      ready: string;
-      trying: string;
+      /** Goes there now, with no walk; and lights the way to it. */
+      open: (floor: string) => string;
+      trace: string;
+      show: string;
+      walk: string;
+      stop: string;
+      follow: string;
+      change: string;
+      /** Where his experience and studies are published: his professional profile, said so on the button. */
       background: string;
-      projects: string;
-      contact: string;
-      similar: string;
-      done: string;
+      email: string;
+      /** What the light site says about him. */
+      about: string;
+      process: string;
+      door: string;
+      corner: string;
+      light: string;
+      goOn: string;
     };
-    /** What a visitor may be after, in their own words. */
+    /** What a visitor may be after, in their own words, under what it is about. */
+    groups: Record<GroupId, string>;
     requests: Record<RequestId, string>;
     /** Said out in the room, with nothing open. */
     captions: Record<CaptionId, string>;
+    /** While she walks with the visitor: said beside the way to stop. */
+    together: (first: string) => string;
+    /** What is on each floor, in a sentence: the miniature says it of the tray that is out. */
+    floors: Record<FloorId, string>;
     directory: {
       title: string;
       /** While no floor is looked at nor decided on: how to see what is on one. */
       hint: string;
-      /** Under a floor that is only being looked at, and under the one decided on. */
+      /** Of a floor that is only being looked at, and of the one decided on. */
       preview: string;
       destination: string;
-      /** The button that decides on the floor being looked at (a finger looks first, and then decides). */
-      confirm: (stop: string) => string;
-      follow: string;
+      /** The button that decides on the floor being looked at. */
+      trace: string;
       cancel: string;
       /** On a floor that would not open the last time. */
       lost: string;
     };
-    /** The way to the lifts, in words: said only of what is so. */
-    way: {
-      panel: (name: string) => string;
-      enter: (name: string, side: string) => string;
-      left: string;
-      right: string;
-    };
-    /** What the key does at the lifts, with a floor decided on. */
-    lift: { go: (stop: string) => string; other: string; call: (stop: string) => string; change: string };
+    /** What is decided on, for as long as it is: said in the corner, with the way out of it. */
+    way: (name: string) => string;
+    /** The lifts: what the key does at their panel and in a cabin, and what is so once one has been called. */
+    lift: { call: string; callFor: (stop: string) => string; wait: Record<"left" | "right", string>; enter: Record<"left" | "right", string>; choose: string; change: string };
     /** What is written on the things of the room. */
-    signs: { lifts: string; idle: string; floors: (count: number) => string; choose: string; cabins: readonly [string, string]; headline: string; read: string };
+    signs: {
+      lifts: string;
+      idle: string;
+      floors: (count: number) => string;
+      choose: string;
+      wait: readonly [string, string];
+      enter: readonly [string, string];
+      headline: string;
+      read: string;
+    };
     reflections: { label: string; title: string; previous: string; next: string; position: (at: number, of: number) => string };
   };
 

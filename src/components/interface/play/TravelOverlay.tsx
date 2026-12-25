@@ -40,10 +40,12 @@ export function TravelOverlay() {
     const up = levelNumber(travel.to) > levelNumber(travel.from);
     return (
       <div
-        className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center"
+        // While the doors shut there is nothing over the cabin; in the dark, one number and one name.
+        className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center ${travel.dark ? "motion-safe:animate-[hq-rise_0.35s_ease-out]" : "invisible"}`}
         role="status"
         data-testid="travel"
         data-to={travel.to}
+        data-dark={travel.dark}
       >
         <p className="hq-label text-signal">{up ? lift.up : lift.down}</p>
         <p className="hq-wordmark mt-6 text-[clamp(4rem,16vw,9rem)] text-paper tabular-nums">{markOf(travel.to)}</p>

@@ -5,7 +5,8 @@ import { CornerMenu } from "@/components/interface/CornerMenu";
 import { GraphicsOptions } from "@/components/interface/GraphicsOptions";
 import { InteractPrompt } from "@/components/interface/play/InteractPrompt";
 import { CrewCue } from "@/components/interface/play/CrewParts";
-import { WayNote } from "@/components/interface/play/LobbyPanels";
+import { TogetherNote, WayNote } from "@/components/interface/play/LobbyPanels";
+import { FirstSteps } from "@/components/interface/play/FirstSteps";
 import { StudioDock } from "@/components/interface/play/StudioDock";
 import { ShowCue, ShowDock } from "@/components/interface/play/ShowPanels";
 import { MusicToggle } from "@/components/interface/MusicToggle";
@@ -46,7 +47,7 @@ import { useShow } from "@/store/show";
 import { useWorld } from "@/store/world";
 import { nightLink } from "@/game/world/night/night";
 import { callReception } from "@/game/world/lobby/call";
-import { receptionLink } from "@/game/world/lobby/link";
+import { modelLink, receptionLink } from "@/game/world/lobby/link";
 import { tankLink } from "@/game/world/office/aquarium/link";
 import { openTextIndex } from "@/lib/text-index";
 import { ExperienceLink } from "@/components/ui/ExperienceLink";
@@ -65,9 +66,10 @@ export function PlayHud({ surface }: { surface: React.RefObject<HTMLElement | nu
   return active ? <PlayPanel surface={surface} /> : null;
 }
 
-/** With the menu open, looking at the Moon does not count (world/night). */
-const tellNight = (open: boolean) => {
+/** With the menu open, looking at the Moon does not count (world/night), and nothing else hears a key (store/interaction.ts). */
+const tellMenu = (open: boolean) => {
   nightLink.menu = open;
+  useInteraction.getState().setMenu(open);
 };
 
 function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }) {
@@ -85,6 +87,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   // In the atelier a thing looked into takes the finger itself (the macaw, the book, the wave, the city, the notebook): no stick then.
   // Nor in the reception, over the foot of the picture: whoever talks, or reads the miniature, stands still.
   const fingerOnAThing = useInteraction((state) => ["macaw", "book", "wave", "city", "sketchIndex", "reception", "model", "neural"].includes(state.panel?.kind ?? ""));
+  const overTalk = useInteraction((state) => state.panel?.kind === "reception" || state.panel?.kind === "model");
   // Looking into the Lab's core, or at the exercise gone to from it: the visitor is at the core, and what closes it is where the menu was.
   const atCore = useInteraction((state) => state.panel?.kind === "neural");
   const behindCore = useNeural((state) => state.behind);
@@ -112,7 +115,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   // The Neural Core: the form chosen, the shape asked of the cloud, what of it is asked about, and what is open over it. For tests and tools.
   const coreState = useNeural((state) => `${state.form}:${state.shape}:${state.picked ?? ""}:${state.technology ?? ""}:${state.storey ?? ""}:${state.layer ?? ""}:${state.behind ? 1 : 0}:${state.away ?? ""}`);
   // The reception: the floor decided on and the one looked at, what is being said, whether the visitor would rather be left alone, and the lift that answered. For tests and tools.
-  const lobbyState = useLobby((state) => `${state.destination ?? ""}:${state.preview ?? ""}:${state.line}:${state.quiet ? 1 : 0}:${state.call?.cabin ?? ""}:${state.escort ? 1 : 0}`);
+  const lobbyState = useLobby((state) => `${state.destination ?? ""}:${state.preview ?? ""}:${state.line}:${state.quiet ? 1 : 0}:${state.call?.cabin ?? ""}:${state.escort ? 1 : 0}:${state.call?.ready ? 1 : 0}`);
   // The media floor's people: whether the visitor would rather they kept quiet; and, for tests and tools, what is being said and directed.
   const quiet = useCrew((state) => state.quiet);
   const cue = useCrew((state) => state.cue?.id ?? "");
@@ -128,6 +131,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
   const riding = useWorld((state) => state.travel !== null);
   const requestTravel = useWorld((state) => state.requestTravel);
   const openPanel = useInteraction((state) => state.use);
+  /** Somewhere else has been chosen in the menu: what it was opened over is done. */
+  const closePanel = useInteraction((state) => state.close);
   // The index of the Projects floor is a panel that no place of the building is: it opens from here.
   const openIndex = () => openPanel({ id: "projects-index", place, kind: "projects", position: [0, 0, 0], radius: 0, index: 0 });
 
@@ -221,6 +226,8 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
       element.dataset.night = nightLink.report;
       // The reception: what whoever receives is doing, where, how many times she has waved, whether she is looked at; and the way in the floor, how much of it is lit.
       element.dataset.reception = receptionLink.report;
+      // The miniature: how far open it is, the tray that is out and how far, the floor its edge is lit for.
+      element.dataset.model = modelLink.report;
       // The office's aquarium: somebody by it or looking in, and how many fish came to the glass (tests and tools).
       element.dataset.tank = tankLink.report;
       movedFor = speed > 0.5 ? movedFor + 0.2 : movedFor;
@@ -233,6 +240,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
     // Not while a lift is under way: the floor it is bringing would be left on stage behind the selection.
     if (leaving || useWorld.getState().travel) return;
     setLeaving(true);
+    closePanel();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     curtain.dip(() => useExperience.getState().changeCharacter(), dipSeconds(reduced));
   };
@@ -243,10 +251,12 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
 
       <div
         ref={root}
-        className="hq-over-scene pointer-events-none absolute inset-0 z-20 flex flex-col justify-between px-6 py-7 sm:px-10 sm:py-9"
+        // Over a conversation, or over the miniature, the menu can be had, and gives them back when it closes.
+        className={`hq-over-scene pointer-events-none absolute inset-0 flex flex-col justify-between px-6 py-7 sm:px-10 sm:py-9 ${overTalk ? "z-40" : "z-20"}`}
         data-testid="play-hud"
         data-zone={zone ?? undefined}
         data-place={place}
+        data-pointer={mouseHeld ? "held" : "free"}
         data-doors={entranceOpen ? "open" : "closed"}
         data-character={character}
         data-screen={screen}
@@ -280,14 +290,15 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
               <span data-testid="zone-label">{atCore || (behindCore && panelOpen) ? neural.place : zone ? zones[zone] : "—"}</span>
             </p>
             {place === "ground" && !panelOpen && !riding && <WayNote />}
+            {place === "ground" && !panelOpen && !riding && <TogetherNote />}
           </div>
 
           <div className={atCore ? "invisible" : "pointer-events-auto -mt-3"}>
-            <CornerMenu label={menu.open} testId="menu" onToggle={tellNight}>
+            <CornerMenu label={menu.open} testId="menu" onToggle={tellMenu}>
               {(close) => (
                 <>
                   <p className="hq-label text-smoke">{menu.character}</p>
-                  <p className="mt-3 text-paper" data-testid="menu-visitor">
+                  <p className="mt-3 text-paper [overflow-wrap:anywhere]" data-testid="menu-visitor">
                     {visitorName ? menu.visitor(visitorName, definition.name) : definition.name}
                   </p>
                   {provisional && <p className="mt-1 text-xs leading-relaxed text-smoke">{menu.provisional}</p>}
@@ -320,7 +331,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                         className="hq-label hq-link mt-1 inline-flex min-h-11 items-center"
                         onClick={() => {
                           close();
-                          callReception();
+                          callReception("menu");
                         }}
                         data-testid="menu-reception"
                       >
@@ -363,6 +374,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                           className="hq-link flex min-h-10 w-full items-baseline gap-3 text-left text-sm disabled:text-smoke"
                           onClick={() => {
                             close();
+                            closePanel();
                             requestTravel(stop, 0);
                           }}
                           disabled={stop === place || riding}
@@ -417,7 +429,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                     {OPEN_NETWORKS.map((id) => (
                       <li key={id}>
                         <a
-                          href={socialUrl(id, contact.message(visitorName)) ?? undefined}
+                          href={socialUrl(id, contact.message("")) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="hq-link flex min-h-10 w-full items-baseline gap-3 text-left text-sm"
@@ -447,6 +459,7 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
                       className="hq-label hq-link inline-flex min-h-11 items-center"
                       onClick={() => {
                         close();
+                        closePanel();
                         openTextIndex();
                       }}
                       data-testid="menu-index"
@@ -468,33 +481,41 @@ function PlayPanel({ surface }: { surface: React.RefObject<HTMLElement | null> }
           </div>
         </header>
 
-        {/* With a stick on screen the guide stands beside it (the stick owns the bottom-left
-            corner: 8 rem across, plus a gap), as a column when the screen is narrow. */}
-        {/* On the media floor it keeps to the left: the room's own bar has the right corner (StudioDock.tsx). */}
-        <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : `flex flex-col gap-3 ${place === "media" || place === "projects" ? "items-start" : "items-center"}`}>
-          {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
-              (the view and the character then turn with it), Esc gives the cursor back. */}
-          {!touch && !watching && (
-            <p className="hq-label text-ash" aria-live="polite" data-testid="pointer-hint" data-pointer={mouseHeld ? "held" : "free"}>
-              {mouseHeld ? controls.pointer.held : controls.pointer.free}
-            </p>
-          )}
-          <ul
-            className={`flex flex-wrap gap-x-6 gap-y-2 text-xs text-ash transition-opacity duration-700 ${
-              touch ? "justify-start" : "justify-center"
-            } ${guideVisible && !(watching && (place === "media" || place === "projects")) ? "opacity-100" : "opacity-0"}`}
-            aria-hidden={!guideVisible}
-            data-testid="controls-guide"
-            data-visible={guideVisible}
-          >
-            {guide.map(([keys, action]) => (
-              <li key={keys} className="flex items-baseline gap-2">
-                <span className="border border-line-strong px-1.5 py-0.5 font-mono text-[0.6875rem] text-paper">{keys}</span>
-                <span>{action}</span>
-              </li>
-            ))}
-          </ul>
-        </footer>
+        {/* On the ground floor one thing is said at a time, and only until it has been done (FirstSteps.tsx). Upstairs the line
+            of the keys stays as it was: there, whoever comes has walked already, and it goes with their first steps. */}
+        {place === "ground" ? (
+          <footer className={touch ? "flex justify-center pb-36" : "-mb-4 flex justify-center"}>
+            {!panelOpen && !riding && <FirstSteps touch={touch} />}
+          </footer>
+        ) : (
+          // With a stick on screen the guide stands beside it (the stick owns the bottom-left corner: 8 rem across, plus a
+          // gap), as a column when the screen is narrow. On the media floor it keeps to the left: the room's own bar has the
+          // right corner (StudioDock.tsx).
+          <footer className={touch ? "flex justify-start pb-6 pl-36 sm:pb-0" : `flex flex-col gap-3 ${place === "media" || place === "projects" ? "items-start" : "items-center"}`}>
+            {/* Whose the mouse is, said for as long as it is true: a click gives it to the scene
+                (the view and the character then turn with it), Esc gives the cursor back. */}
+            {!touch && !watching && !riding && (
+              <p className="hq-label text-ash" aria-live="polite" data-testid="pointer-hint" data-pointer={mouseHeld ? "held" : "free"}>
+                {mouseHeld ? controls.pointer.held : controls.pointer.free}
+              </p>
+            )}
+            <ul
+              className={`flex flex-wrap gap-x-6 gap-y-2 text-xs text-ash transition-opacity duration-700 ${
+                touch ? "justify-start" : "justify-center"
+              } ${guideVisible && !riding && !(watching && (place === "media" || place === "projects")) ? "opacity-100" : "opacity-0"}`}
+              aria-hidden={!guideVisible}
+              data-testid="controls-guide"
+              data-visible={guideVisible}
+            >
+              {guide.map(([keys, action]) => (
+                <li key={keys} className="flex items-baseline gap-2">
+                  <span className="border border-line-strong px-1.5 py-0.5 font-mono text-[0.6875rem] text-paper">{keys}</span>
+                  <span>{action}</span>
+                </li>
+              ))}
+            </ul>
+          </footer>
+        )}
       </div>
 
       <InteractPrompt touch={touch} />

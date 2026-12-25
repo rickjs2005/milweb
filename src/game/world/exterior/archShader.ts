@@ -209,16 +209,16 @@ void archSurface( out float tone, out float rough ) {
 		rough = ( slab - 0.5 ) * 0.14 + ( vein - 0.5 ) * 0.06 + joint * 0.2;
 
 	#elif ARCH_KIND == 2
-		// Plaza pavers, long side along the approach. Damp patches make some of them mirrors.
+		// Plaza pavers, long side along the approach: honed basalt, a little damp in places.
 		vec2 cell = vec2( 0.9, 1.8 );
 		vec2 q = st / cell;
 		vec2 id = floor( q );
 		float joint = archGrid( fract( q ) * cell, cell, 0.003, px );
 		float slab = archHash( id + 11.3 );
 		float damp = archNoise( st * 0.11 + 5.0 ) * 0.65 + archNoise( st * 0.43 ) * 0.35;
-		tone = 1.0 + ( slab - 0.5 ) * 0.10 - ( damp - 0.5 ) * 0.16;
-		tone *= 1.0 - 0.55 * joint;
-		rough = ( slab - 0.5 ) * 0.025 + ( damp - 0.5 ) * 0.14 + joint * 0.35;
+		tone = 1.0 + ( slab - 0.5 ) * 0.16 - ( damp - 0.5 ) * 0.14 + ( archNoise( st * 5.0 ) - 0.5 ) * 0.05;
+		tone *= 1.0 - 0.5 * joint;
+		rough = ( slab - 0.5 ) * 0.03 + ( damp - 0.5 ) * 0.06 + joint * 0.2;
 
 	#elif ARCH_KIND == 3
 		// Terrace, steps and every floor indoors: large honed slabs laid across the axis. Their
@@ -363,13 +363,19 @@ const FRAGMENT_REFLECTION = /* glsl */ `
 					archNoise( vArchPos.zx * 1.3 - vec2( uArchTime * 0.17, uArchTime * 0.19 ) )
 				) - 0.5;
 				archUv += archWave * vec2( 0.006, 0.014 );
+				// And over them the ripples that make it water and not a black mirror: long across the way one looks and
+				// short along it, so that a lamp in it is a ladder of dashes. Far off they are finer than a pixel, and rest.
+				vec2 archAcross = vArchPos.xz * vec2( 0.75, 4.6 ) + vec2( uArchTime * 0.16, uArchTime * 0.55 );
+				float archNear = clamp( 1.5 - 1.6 * fwidth( archAcross.y ), 0.0, 1.0 );
+				float archRidge = archNoise( archAcross ) + 0.5 * archNoise( archAcross * vec2( 1.9, 2.3 ) - uArchTime * 0.3 ) - 0.75;
+				archUv += vec2( 0.0022, 0.021 ) * archRidge * archNear;
 			#endif
 			float archLod = material.roughness * 5.0;
 			float archSpread = material.roughness * 0.10;
-			#if ARCH_KIND == 3
-				// The floor of a room. Indoors the lamps are lines far brighter than the room and
-				// a few pixels thin, and the smear of one would be a ladder of nine: here each tap
-				// reads a mip at least as coarse as the gap to the next.
+			#if ARCH_KIND == 3 || ARCH_KIND == 2
+				// The floor of a room, and the plaza's honed stone. The lamps are lines far brighter than what
+				// is round them and a few pixels thin, and the smear of one would be a ladder of nine: here each
+				// tap reads a mip at least as coarse as the gap to the next.
 				float archGap = archSpread * 0.25 * float( textureSize( tArchPlanar, 0 ).y );
 				archLod = max( archLod, log2( max( archGap, 1.0 ) ) + 0.5 );
 			#endif

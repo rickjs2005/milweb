@@ -1,7 +1,7 @@
 import { GENESIS, labBoxes } from "@/game/world/floors/lab/plan";
 import { atelierBoxes } from "@/game/world/floors/atelier/plan";
 import { studioBoxes } from "@/game/world/floors/studio/plan";
-import { HQ, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
+import { HQ, lobbySofaFootprint, STAIRS_BOTTOM_Z, type Vec3 } from "@/game/world/layout";
 import { chairFootprint, faceVector, FLOORS, ROOM, sofaFootprint, STATION_FIN } from "@/game/world/places";
 
 /**
@@ -223,19 +223,19 @@ export function exteriorColliders(): BoxCollider[] {
     box("model-building", "solid", model.origin.x + model.cut * small, model.origin.x + arch.frontZ * small, H + model.height, H + model.height + arch.outerApexY * small, model.origin.z - slab.east * small, model.origin.z - wing.west * small),
   );
 
-  // What the lobby is furnished with: each sofa with its back, the low table, the bench, the
-  // floor lamps (a post is thin; its collider is a hand wider), the planters.
+  // What the lobby is furnished with: each sofa with its back, what the reading corner has beside them, the low table, the
+  // bench, the planters.
   const decor = reception.decor;
   for (const sofa of decor.sofas) {
-    const z0 = sofa.back > 0 ? sofa.z0 : sofa.z0 - decor.sofa.backDepth;
-    const z1 = sofa.back > 0 ? sofa.z1 + decor.sofa.backDepth : sofa.z1;
-    colliders.push(box(sofa.id, "solid", sofa.x0, sofa.x1, H, H + decor.sofa.back, z0, z1));
+    const { x0, x1, z0, z1 } = lobbySofaFootprint(sofa);
+    colliders.push(box(sofa.id, "solid", x0, x1, H, H + decor.sofa.back, z0, z1));
   }
+  // The corner to read in: the short bookcase against the wall, and the block its lamp stands on.
+  const { shelf, side } = decor.reading;
+  colliders.push(box("reading-shelf", "solid", shelf.x0, shelf.x1, H, H + shelf.height, shelf.z0, shelf.z1));
+  colliders.push(box("reading-side", "solid", side.x0, side.x1, H, H + decor.reading.lamp.height, side.z0, side.z1));
   colliders.push(box("lounge-table", "solid", decor.table.x0, decor.table.x1, H, H + decor.table.height, decor.table.z0, decor.table.z1));
   colliders.push(box("lobby-bench", "solid", decor.bench.x0, decor.bench.x1, H, H + decor.bench.height, decor.bench.z0, decor.bench.z1));
-  for (const lamp of decor.lamps) {
-    colliders.push(box(lamp.id, "solid", lamp.x - 0.1, lamp.x + 0.1, H, H + decor.lamp.height, lamp.z - 0.1, lamp.z + 0.1));
-  }
   for (const planter of decor.planters) {
     const half = planter.size / 2;
     colliders.push(

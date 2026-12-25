@@ -41,6 +41,11 @@ import { FloorWay } from "./lobby/floorWay";
 import { LOBBY_LAYER } from "./lobby/layer";
 import { LabWave } from "./lobby/labWave";
 import { Miniature } from "./lobby/Miniature";
+import { Furnishings } from "./lobby/Furnishings";
+import { OpenBook } from "./lobby/OpenBook";
+import { Sculpture } from "./lobby/Sculpture";
+import { ArrivalLight } from "./exterior/ArrivalLight";
+import { Grasses } from "./exterior/Grasses";
 import { FLOORS, type CategoryId, type FloorId } from "./places";
 import { PlaceStage } from "./PlaceStage";
 import { fontsReady, siteFonts, type Fonts } from "./text";
@@ -71,6 +76,15 @@ interface Stage {
   way: FloorWay;
   /** The wave of points over the miniature when the Lab is decided on; null without a miniature. */
   wave: LabWave | null;
+  /** What else the lobby has that is not stone: five blades over the desk, the lamps and the small things, the notebook on the reading table. */
+  sculpture: Sculpture;
+  furnishings: Furnishings;
+  book: OpenBook;
+  /** The plaza: the light that goes ahead of the first step, and the grasses. */
+  arrival: ArrivalLight;
+  grasses: Grasses;
+  /** All of these that are on the lobby's layer: the screen draws them, and no other pass. */
+  apart: readonly Object3D[];
 }
 
 interface WorldRootProps {
@@ -136,7 +150,16 @@ function makeMiniature(fonts: Fonts, plain: boolean): Miniature | null {
 /** What the lobby's fittings say, from the dictionary of a language. */
 function fittingWords(locale: Locale): FittingWords {
   const { signs, directory } = DICTIONARIES[locale].lobby;
-  return { lifts: signs.lifts, idle: signs.idle, floors: signs.floors(FLOORS.length), preview: directory.preview, destination: directory.destination, choose: signs.choose, cabins: signs.cabins };
+  return {
+    lifts: signs.lifts,
+    idle: signs.idle,
+    floors: signs.floors(FLOORS.length),
+    preview: directory.preview,
+    destination: directory.destination,
+    choose: signs.choose,
+    wait: signs.wait,
+    enter: signs.enter,
+  };
 }
 
 /** Everything inside the canvas: loads the building and the character, then stages them. */
@@ -150,7 +173,8 @@ function WorldScene({ profile, locale }: WorldRootProps) {
   // Decided once per mount: a later quality change keeps the atlas that is already loaded.
   const [lightmapSize] = useState<LightmapSize>(() => lightmapFor(profile.tier));
   // So is how much of the lobby's miniature is drawn: on a small device, without its thin things.
-  const [plain] = useState(() => profile.tier === "low");
+  const [tier] = useState(() => profile.tier);
+  const plain = tier === "low";
   const lens = useThree((state) => state.camera);
   useEffect(() => {
     lens.layers.enable(LOBBY_LAYER);
@@ -163,7 +187,7 @@ function WorldScene({ profile, locale }: WorldRootProps) {
     const report = useExperience.getState().reportProgress;
     let exteriorAssets: ExteriorAssets | null = null;
     let characterModels: CharacterModel[] = [];
-    let built: Stage | null = null;
+    let built: (Stage & { apart: Object3D[] }) | null = null;
 
     // Downloads take the bar to 86%; the physics engine, decoding and the GPU warm-up share the rest.
     // Everyone on the roster is fetched up front: the selection swaps them on the spot. So is
@@ -194,6 +218,7 @@ function WorldScene({ profile, locale }: WorldRootProps) {
         // Built here, exactly once per loaded scene: binding swaps the scene's materials, so
         // it must never run inside a render (React may call those twice).
         const mirror = new PlanarReflection();
+        const fittings = new Fittings(fittingWords(locale), Object.fromEntries(liftStops(locale).slice(1).map((stop, index) => [FLOORS[index]!.id, stop])), fonts);
         built = {
           mirror,
           exterior: new ExteriorRuntime(exterior, mirror),
@@ -219,12 +244,23 @@ function WorldScene({ profile, locale }: WorldRootProps) {
           memorial: createMemorial(DICTIONARIES[locale].lobby.signs, fonts),
           miniature: makeMiniature(fonts, plain),
           wave: null,
-          fittings: new Fittings(fittingWords(locale), Object.fromEntries(liftStops(locale).slice(1).map((stop, index) => [FLOORS[index]!.id, stop])), fonts),
+          fittings,
           way: new FloorWay(),
+          sculpture: new Sculpture(),
+          furnishings: new Furnishings(fittings.metals, plain),
+          book: new OpenBook(),
+          arrival: new ArrivalLight(),
+          grasses: new Grasses(tier),
+          apart: [],
         };
         if (built.miniature) built.wave = new LabWave(plain);
-        // The lobby's small things are not drawn again in the plaza's mirror: nobody sees them there.
-        for (const root of [built.greeter.root, built.memorial, built.miniature?.root, built.fittings.root, built.way.root, built.wave?.root]) root?.traverse((object) => object.layers.set(LOBBY_LAYER));
+        // The lobby's small things, and what is low on the plaza, are not drawn again in the plaza's mirror: nobody sees them there.
+        const { greeter, memorial, miniature, way, wave, sculpture, furnishings, book, arrival, grasses } = built;
+        for (const root of [greeter.root, memorial, miniature?.root, built.fittings.root, way.root, wave?.root, sculpture.root, furnishings.root, book.root, arrival.root, grasses.root]) {
+          if (!root) continue;
+          root.traverse((object) => object.layers.set(LOBBY_LAYER));
+          built.apart.push(root);
+        }
         setStage(built);
       })
       .catch((error: unknown) => {
@@ -250,6 +286,11 @@ function WorldScene({ profile, locale }: WorldRootProps) {
       built?.fittings.dispose();
       built?.way.dispose();
       built?.wave?.dispose();
+      built?.sculpture.dispose();
+      built?.furnishings.dispose();
+      built?.book.dispose();
+      built?.arrival.dispose();
+      built?.grasses.dispose();
       built?.exterior.dispose();
       built?.mirror.dispose();
       exteriorAssets?.dispose();
@@ -257,7 +298,7 @@ function WorldScene({ profile, locale }: WorldRootProps) {
     };
     // The probe size is read once, like the lightmap's: a floor already in memory keeps its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lightmapSize, locale, plain]);
+  }, [lightmapSize, locale, tier]);
 
   // The floors that shine draw their mirror image at the quality's scale, after the camera has
   // moved for the frame (this runs at the default priority; the camera's is before it).
@@ -295,13 +336,18 @@ function WorldScene({ profile, locale }: WorldRootProps) {
       {/* What is only on the ground. On a floor none of it can be seen, so none of it is drawn. */}
       <group ref={attachGround}>
         <Facade />
-        {stage && <ExteriorEnvironment runtime={stage.exterior} profile={profile} onReady={pictureReady} />}
+        {stage && <ExteriorEnvironment runtime={stage.exterior} profile={profile} apart={stage.apart} onReady={pictureReady} />}
         {stage && <primitive object={stage.greeter.root} />}
         {stage && <primitive object={stage.memorial} />}
         {stage?.miniature && <primitive object={stage.miniature.root} />}
         {stage && <primitive object={stage.fittings.root} />}
         {stage && <primitive object={stage.way.root} />}
         {stage?.wave && <primitive object={stage.wave.root} />}
+        {stage && <primitive object={stage.sculpture.root} />}
+        {stage && <primitive object={stage.furnishings.root} />}
+        {stage && <primitive object={stage.book.root} />}
+        {stage && <primitive object={stage.arrival.root} />}
+        {stage && <primitive object={stage.grasses.root} />}
       </group>
       <CharacterLights />
       <CameraRig />

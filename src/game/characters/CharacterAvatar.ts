@@ -23,8 +23,8 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { CharacterDefinition } from "@/data/characters";
 import type { CharacterModel } from "./assets";
 import { CharacterAnimator } from "./CharacterAnimator";
-import { FIGURE_MATERIAL, type GestureClip, type LocomotionClip } from "./contract";
-import { openHand } from "./hand";
+import { FIGURE_MATERIAL, type CharacterModelId, type GestureClip, type LocomotionClip, type StanceName } from "./contract";
+import { castingStance, easeStance, GESTURES, leanOf, listenStance, OFFERED_AT, offerGesture, SPINE, stepsOnTheSpot, touchGesture, waveGesture, workStance, type Touch } from "./posture";
 import { seatedPose, type SeatFit } from "./seat";
 
 /**
@@ -32,12 +32,38 @@ import { seatedPose, type SeatFit } from "./seat";
  * what a neck does before the shoulders have to follow.
  */
 export const HEAD_REACH = { yaw: 1.2, up: 0.45, down: 0.5 } as const;
+
+/**
+ * How a figure looks at something: how far its head turns on its shoulders, and tips up and down (radians); and how far
+ * its shoulders come round after it, over hips that stay. With none of the last, the head does all of it.
+ */
+export interface Reach {
+  readonly yaw: number;
+  readonly up: number;
+  readonly down: number;
+  readonly shoulders?: number;
+}
+
 /** Of a look, the part the neck takes; the head takes the rest. A head alone turns like a doll's. */
 const NECK_SHARE = 0.4;
 /** How quickly the head gets where it is looking (1 / seconds): a glance, not a snap. */
 const LOOK_RATE = 7;
+/** Of a look to one side, the part the shoulders take when they have come round; and how quickly they come: after the face, always. */
+const SHOULDERS = { share: 0.4, rate: 3.4 } as const;
+/** How far the shoulders come round, in the end, for a look so far to one side: their part of it, or all that the neck cannot do. */
+export function shouldersFor(yaw: number, { yaw: neck, shoulders = 0 }: Reach): number {
+  return Math.sign(yaw) * Math.min(shoulders, Math.max(Math.abs(yaw) * SHOULDERS.share, Math.abs(yaw) - neck));
+}
+/** How far to either side of where an open hand is held out the whole arm is turned, to have it point at the thing itself (radians). */
+const HAND_AIM = 0.5;
 
 const LOOK_BONES = { neck: "Neck", head: "Head" } as const;
+
+/** A bone that is turned a little further than the pose has it, and how the pose has it: it starts each frame from there. */
+interface Turned {
+  readonly bone: Object3D;
+  readonly posed: Quaternion;
+}
 const TURN = new Quaternion();
 const FRAME = new Quaternion();
 const PARENT = new Quaternion();
@@ -80,18 +106,32 @@ export class CharacterAvatar {
   private readonly material: MeshStandardMaterial;
   private readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly animator: CharacterAnimator;
-  /** The two bones a look turns, with the pose each rests in; missing in a file without them. */
-  private readonly neck: { bone: Object3D; rest: Quaternion } | null;
-  private readonly head: { bone: Object3D; rest: Quaternion } | null;
+  /** The two bones a look turns; missing in a file without them. */
+  private readonly neck: Turned | null;
+  private readonly head: Turned | null;
+  /** The bones of the spine, for a figure whose shoulders follow its look; and the arm that holds out a hand, on either side. */
+  private spine: readonly (Turned & { readonly share: number })[] = [];
+  private arms: { readonly left: Turned | null; readonly right: Turned | null } = { left: null, right: null };
+  /** All of those, to be put back where the pose has them before the next one is worked out. */
+  private readonly turnedOn: Turned[] = [];
   private readonly figureHeight: number;
-  private readonly look = { yaw: 0, pitch: 0, wantedYaw: 0, wantedPitch: 0 };
+  private reach: Reach = HEAD_REACH;
+  /** Where the look has got to and where it is going; `shoulders` is the part of it that is theirs by now. */
+  private readonly look = { yaw: 0, pitch: 0, shoulders: 0, wantedYaw: 0, wantedPitch: 0 };
+  /** Where the thing is that an open hand is held out to (radians round from where the body faces), or null; and how far the arm was last turned to one. */
+  private aimed: number | null = null;
+  private aimedBy = 0;
   /** What it wears or holds (`wear`): freed with it. */
   private readonly worn: Object3D[] = [];
   /** The materials of what it wears: they fade with it. */
   private readonly wornMaterials: Material[] = [];
-  /** The model itself and its standing clip: what a seated pose is worked out from. */
+  /** The model itself and its standing clip: what a seated pose, a way of standing and a gesture are worked out from. */
   private readonly figure: Object3D;
   private readonly standing: AnimationClip | null;
+  private readonly model: CharacterModelId;
+  /** The ways of standing it has been taught, as clips (a gesture is worked out over the one it is made in), and those in which it leans. */
+  private readonly stances = new Map<StanceName, AnimationClip>();
+  private readonly leaning: StanceName[] = [];
 
   constructor(model: CharacterModel, definition: CharacterDefinition) {
     this.root.name = `Avatar:${definition.id}`;
@@ -125,6 +165,7 @@ export class CharacterAvatar {
     this.body.add(instance);
     this.figure = instance;
     this.standing = model.clips.find((clip) => clip.name === "idle") ?? null;
+    this.model = model.id;
     this.root.add(this.body);
 
     this.shadow = new Mesh(
@@ -155,17 +196,33 @@ export class CharacterAvatar {
     const footprint = Math.max(0.9, model.asset.radius * scale * 2.6);
     this.shadow.scale.set(footprint, footprint, 1);
 
-    const bone = (name: string) => {
-      const found = instance.getObjectByName(name);
-      return found ? { bone: found, rest: found.quaternion.clone() } : null;
-    };
-    this.neck = bone(LOOK_BONES.neck);
-    this.head = bone(LOOK_BONES.head);
+    this.neck = this.turnable(LOOK_BONES.neck);
+    this.head = this.turnable(LOOK_BONES.head);
+  }
+
+  /** Takes note of a bone that is to be turned further than the pose has it. Null when the file has none by that name. */
+  private turnable(name: string): Turned | null {
+    const known = this.turnedOn.find((part) => part.bone.name === name);
+    if (known) return known;
+    const bone = this.figure.getObjectByName(name);
+    if (!bone) return null;
+    const part = { bone, posed: bone.quaternion.clone() };
+    this.turnedOn.push(part);
+    return part;
   }
 
   /** True when this character's file has a neck and a head to look with. */
   get canLook(): boolean {
     return this.neck !== null && this.head !== null;
+  }
+
+  /** Gives the figure a reach of its own to look with, instead of everybody's (HEAD_REACH). */
+  setReach(reach: Reach): void {
+    this.reach = reach;
+    this.spine = Object.entries(SPINE).flatMap(([name, share]) => {
+      const part = reach.shoulders ? this.turnable(name) : null;
+      return part ? [{ ...part, share }] : [];
+    });
   }
 
   /**
@@ -174,13 +231,31 @@ export class CharacterAvatar {
    * do, and gets there over a moment, not at once.
    */
   setLook(yaw: number, pitch: number): void {
-    this.look.wantedYaw = MathUtils.clamp(yaw, -HEAD_REACH.yaw, HEAD_REACH.yaw);
-    this.look.wantedPitch = MathUtils.clamp(pitch, -HEAD_REACH.up, HEAD_REACH.down);
+    const { reach } = this;
+    const round = reach.yaw + (reach.shoulders ?? 0);
+    this.look.wantedYaw = MathUtils.clamp(yaw, -round, round);
+    // The head tips on the shoulders: over a desk they lean, and take it with them.
+    let lean = 0;
+    for (let i = 0; i < this.leaning.length; i += 1) lean += leanOf(this.leaning[i]!) * this.animator.stanceAmount(this.leaning[i]!);
+    this.look.wantedPitch = MathUtils.clamp(pitch, lean - reach.up, lean + reach.down);
   }
 
-  /** Where the head is looking right now (radians), on its way to what was asked. */
-  get lookNow(): { yaw: number; pitch: number } {
-    return { yaw: this.look.yaw, pitch: this.look.pitch };
+  /** Where the head is turned right now on the shoulders (radians), on its way to what was asked; and how far they have come round themselves. */
+  get lookNow(): { yaw: number; pitch: number; shoulders: number } {
+    return { yaw: this.headYaw, pitch: this.look.pitch, shoulders: this.look.shoulders };
+  }
+
+  /** What is left for the neck of a look the shoulders have come round to: never more than a neck does. */
+  private get headYaw(): number {
+    return MathUtils.clamp(this.look.yaw - this.look.shoulders, -this.reach.yaw, this.reach.yaw);
+  }
+
+  /**
+   * Where the thing is that an open hand is being held out to (radians round from where the body faces, to its left
+   * positive): the arm is turned to it, as far as an arm turns. Null when there is nothing to point at.
+   */
+  aimHand(yaw: number | null): void {
+    this.aimed = yaw;
   }
 
   /** Makes a gesture once (a wave, a reach of the hand). False when the file does not carry it. */
@@ -202,16 +277,30 @@ export class CharacterAvatar {
    * Turns one bone by an angle given in the BODY's frame — round its upright, then about its
    * side-to-side axis — whatever way the bone's own axes point. The turn is a rotation of the
    * world, D = B T B⁻¹ (B the body's orientation); a bone whose parent is at P takes it as
-   * P⁻¹ D P in front of its own.
+   * P⁻¹ D P in front of its own. `round` is how far the shoulders are turned over the hips: a head
+   * nods on its shoulders, about their side-to-side axis and not the hips'.
    */
-  private turn(part: { bone: Object3D } | null, yaw: number, pitch: number): void {
+  private turn(part: Turned | null, yaw: number, pitch: number, round = 0): void {
     const parent = part?.bone.parent;
     if (!part || !parent) return;
     parent.getWorldQuaternion(PARENT);
     this.body.getWorldQuaternion(FRAME);
+    if (round !== 0) FRAME.multiply(TURN.setFromEuler(EULER.set(0, round, 0, "YXZ")));
     TURN.setFromEuler(EULER.set(pitch, yaw, 0, "YXZ"));
     TURN.premultiply(FRAME).multiply(FRAME.invert());
     part.bone.quaternion.premultiply(PARENT).premultiply(TURN).premultiply(PARENT.invert());
+  }
+
+  /** Puts every bone that was turned further than the pose back where the pose had it. */
+  private unturn(): void {
+    for (let i = 0; i < this.turnedOn.length; i += 1) this.turnedOn[i]!.bone.quaternion.copy(this.turnedOn[i]!.posed);
+  }
+
+  /** The figure as its pose alone has it, its matrices right: what a pose is worked out from. */
+  private plain(): Object3D {
+    this.unturn();
+    this.root.updateWorldMatrix(true, true);
+    return this.figure;
   }
 
   /**
@@ -231,18 +320,84 @@ export class CharacterAvatar {
   }
 
   /**
-   * Teaches the figure to hold out an open hand, to its left and to its right (hand.ts): from then on
+   * Teaches the figure a way of standing (posture.ts), worked out from its own skeleton, once: from then on
+   * `setStance` has it stand so. Teach it while it stands in its idle.
+   * @returns false when its skeleton is not one the pose can be worked out for, or it has none of its own by that name
+   */
+  learnStance(name: StanceName): boolean {
+    if (this.stances.has(name)) return true;
+    if (!this.standing) return false;
+    const [figure, idle] = [this.plain(), this.standing];
+    const clip = name === "casting" ? castingStance(figure, idle, this.model) : { ease: easeStance, listen: listenStance, work: workStance }[name](figure, idle);
+    if (!clip) return false;
+    this.stances.set(name, clip);
+    if (leanOf(name) !== 0) this.leaning.push(name);
+    this.animator.teachStance(name, clip);
+    return true;
+  }
+
+  /**
+   * Has the figure stand some way it has been taught, or (null) as its file does. It gets there over half a second, or at
+   * once; it lets go of it to walk, and takes it up again when it stops.
+   */
+  setStance(name: StanceName | null, immediate = false): void {
+    this.animator.setStance(name, immediate);
+  }
+
+  /** The way of standing asked for, or null. */
+  get stance(): StanceName | null {
+    return this.animator.stance;
+  }
+
+  /** Teaches the figure the steps of turning on the spot (posture.ts); `setSteps` then says how much of them to take. */
+  learnToTurn(): boolean {
+    if (!this.standing) return false;
+    const clip = stepsOnTheSpot(this.plain(), this.standing);
+    if (clip) this.animator.teachSteps(clip);
+    return clip !== null;
+  }
+
+  /** How much the feet step where they stand, 0 to 1: whoever turns the body on the spot asks for it. */
+  setSteps(amount: number): void {
+    this.animator.setSteps(amount);
+  }
+
+  /**
+   * Teaches the figure to hold out an open hand, to its left and to its right (posture.ts): from then on
    * `gesture("indicateLeft")` and the other are its own, like those its file carries.
    * @returns false when its skeleton is not one the pose can be worked out for
    */
   learnToIndicate(): boolean {
-    if (!this.standing) return false;
-    this.root.updateWorldMatrix(true, true);
-    const [left, right] = [openHand(this.figure, this.standing, 1), openHand(this.figure, this.standing, -1)];
+    const base = this.stances.get("listen") ?? this.standing;
+    if (!base) return false;
+    const figure = this.plain();
+    const [left, right] = [offerGesture(figure, base, 1), offerGesture(figure, base, -1)];
     if (!left || !right) return false;
-    this.animator.teachGesture("indicateLeft", left);
-    this.animator.teachGesture("indicateRight", right);
+    this.animator.teachGesture("indicateLeft", left, GESTURES.indicate.blend);
+    this.animator.teachGesture("indicateRight", right, GESTURES.indicate.blend);
+    this.arms = { left: this.turnable("UpperArmL"), right: this.turnable("UpperArmR") };
     return true;
+  }
+
+  /** Teaches the figure a small wave with the elbow by its body: `gesture("wave")`. */
+  learnToWave(): boolean {
+    const base = this.stances.get("ease") ?? this.standing;
+    if (!base) return false;
+    const clip = waveGesture(this.plain(), base);
+    if (clip) this.animator.teachGesture("wave", clip, GESTURES.wave.blend);
+    return clip !== null;
+  }
+
+  /**
+   * Teaches the figure to touch a screen within its reach from where it works: `gesture("touch")`.
+   * @returns how far from it the finger stays (metres), or null when it could not be taught
+   */
+  learnToTouch(touch: Touch): number | null {
+    const base = this.stances.get("work") ?? this.standing;
+    if (!base) return null;
+    const made = touchGesture(this.plain(), base, this.root.getWorldPosition(new Vector3()), touch);
+    if (made) this.animator.teachGesture("touch", made.clip, GESTURES.touch.blend);
+    return made?.short ?? null;
   }
 
   /** How far down the figure is: 0 standing, 1 seated. Nothing happens for one that cannot sit. */
@@ -375,30 +530,55 @@ export class CharacterAvatar {
     for (const thing of this.worn) thing.visible = opacity > 0.02;
   }
 
+  /** How much of its shadow there is on the ground (0 to 1): none, for somebody who has stepped out of the picture. */
+  setShadow(amount: number): void {
+    this.shade = amount;
+    this.shadow.visible = amount > 0.01;
+  }
+  private shade = 1;
+
   /**
    * @param speed ground speed in metres per second
    * @param heightAboveGround how far the feet are from the ground; fades the shadow in a fall
    * @param backward the body is stepping backwards: its cycle plays in reverse
    */
   update(delta: number, speed: number, heightAboveGround = 0, backward = false): void {
-    // The look is added to the pose of the frame, never to last frame's: a bone no clip moves
-    // would otherwise keep turning. So the two bones start each frame from rest.
-    if (this.neck) this.neck.bone.quaternion.copy(this.neck.rest);
-    if (this.head) this.head.bone.quaternion.copy(this.head.rest);
+    // The look is added to the pose of the frame, never to last frame's: a bone no clip moves (or one that a
+    // clip holds still, which the mixer writes once and leaves) would otherwise keep turning. So what is
+    // turned starts each frame from where the pose last had it.
+    this.unturn();
     this.animator.update(delta, speed, backward);
+    for (let i = 0; i < this.turnedOn.length; i += 1) this.turnedOn[i]!.posed.copy(this.turnedOn[i]!.bone.quaternion);
 
-    const { look } = this;
+    const { look, reach } = this;
     const closer = 1 - Math.exp(-LOOK_RATE * delta);
     look.yaw += (look.wantedYaw - look.yaw) * closer;
     look.pitch += (look.wantedPitch - look.pitch) * closer;
-    if (Math.abs(look.yaw) > 1e-4 || Math.abs(look.pitch) > 1e-4) {
-      // The neck first: the head hangs on it, and is turned from where the neck has put it.
-      this.turn(this.neck, look.yaw * NECK_SHARE, look.pitch * NECK_SHARE);
-      this.turn(this.head, look.yaw * (1 - NECK_SHARE), look.pitch * (1 - NECK_SHARE));
+    if (reach.shoulders) {
+      // The shoulders follow the face, and not the thing it turns to: they begin when it is already on its way.
+      look.shoulders += (shouldersFor(look.yaw, reach) - look.shoulders) * (1 - Math.exp(-SHOULDERS.rate * delta));
+      for (let i = 0; i < this.spine.length; i += 1) this.turn(this.spine[i]!, look.shoulders * this.spine[i]!.share, 0);
     }
+    const yaw = this.headYaw;
+    if (Math.abs(yaw) > 1e-4 || Math.abs(look.pitch) > 1e-4) {
+      // The neck first: the head hangs on it, and is turned from where the neck has put it.
+      this.turn(this.neck, yaw * NECK_SHARE, look.pitch * NECK_SHARE, look.shoulders);
+      this.turn(this.head, yaw * (1 - NECK_SHARE), look.pitch * (1 - NECK_SHARE), look.shoulders);
+    }
+    this.pointHand();
     const lift = Math.min(1, Math.max(0, heightAboveGround) / 1.5);
     this.shadow.position.y = 0.012 - heightAboveGround;
-    this.shadow.material.opacity = 0.62 * (1 - lift * 0.7);
+    this.shadow.material.opacity = 0.62 * (1 - lift * 0.7) * this.shade;
+  }
+
+  /** The arm of an open hand, round to the thing itself: from where the gesture holds it out, as far as an arm turns. */
+  private pointHand(): void {
+    const { gesture, gestureAmount } = this.animator;
+    if (gestureAmount === 0 || (gesture !== "indicateLeft" && gesture !== "indicateRight")) return;
+    const side = gesture === "indicateLeft" ? 1 : -1;
+    // With nothing to point at any more, the hand comes down from where it was pointing.
+    if (this.aimed !== null) this.aimedBy = MathUtils.clamp(this.aimed - this.look.shoulders - side * OFFERED_AT, -HAND_AIM, HAND_AIM);
+    this.turn(side > 0 ? this.arms.left : this.arms.right, this.aimedBy * gestureAmount, 0);
   }
 
   dispose(): void {

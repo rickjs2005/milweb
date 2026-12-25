@@ -1,6 +1,6 @@
 import type { SeatView } from "@/game/camera/seatView";
 import type { PlanBox, PlanPoint } from "@/game/staff/navigation";
-import { HQ, type Vec3 } from "@/game/world/layout";
+import { HQ, lobbySofaFootprint, type Vec3 } from "@/game/world/layout";
 
 /**
  * The reception on the plan (23 Dec 2026, Rick's brief "Recepção 01"): where whoever receives stands,
@@ -41,16 +41,12 @@ export const LOBBY_OBSTACLES: readonly PlanBox[] = (() => {
     { x0: -lobbyMark.halfWidth, x1: lobbyMark.halfWidth, z0: reception.backZ, z1: reception.backZ + lobbyMark.proud },
     { x0: -desk.halfWidth, x1: desk.halfWidth, z0: desk.backZ, z1: desk.frontZ },
     { x0: model.x0, x1: model.x1, z0: model.z0, z1: model.z1 },
-    ...decor.sofas.map((sofa) => ({
-      x0: sofa.x0,
-      x1: sofa.x1,
-      z0: sofa.back > 0 ? sofa.z0 : sofa.z0 - decor.sofa.backDepth,
-      z1: sofa.back > 0 ? sofa.z1 + decor.sofa.backDepth : sofa.z1,
-    })),
+    ...decor.sofas.map(lobbySofaFootprint),
+    decor.reading.shelf,
+    decor.reading.side,
     decor.table,
     decor.bench,
     memorial.bench,
-    ...decor.lamps.map((lamp) => around(lamp.x, lamp.z, 0.1)),
     ...decor.planters.map((planter) => around(planter.x, planter.z, planter.size / 2)),
   ];
 })();
@@ -82,6 +78,14 @@ export const MODEL = {
   unit: 1 / reception.model.scale,
 } as const;
 
+/**
+ * The five keys set into the chamfer of the pedestal, one a floor, the first floor's first (24 Dec 2026, Rick's brief
+ * "Fachada e térreo"): along the reading strip (fittings.ts, STRIP), to the right of its words. Metres; `from` is how
+ * far from the strip's left end, as one reads it, the first key begins, and `words` how much of the strip the words have;
+ * on a phone held upright they begin at `upright`, since what is before it is out of the picture.
+ */
+export const KEYS = { count: 5, width: 0.17, height: 0.12, gap: 0.055, thick: 0.016, from: 1.17, words: 1.08, upright: 0.48 } as const;
+
 /** A point of the building (metres, as its layout has it) where it stands in the miniature. */
 export function inMiniature([x, y, z]: Vec3): Vec3 {
   return [MODEL.origin.x + z * MODEL.unit, MODEL.ground + y * MODEL.unit, MODEL.origin.z - x * MODEL.unit];
@@ -98,6 +102,27 @@ export const cabinFor = (at: PlanPoint): number => {
   const far = (z: number) => Math.hypot(at.x - lifts.wallX, at.z - z);
   return lifts.centersZ.reduce((best, z, index) => (far(z) < far(lifts.centersZ[best]!) ? index : best), 0);
 };
+
+/** Which side of the panel a cabin is, for somebody who faces the two doors. */
+export const sideOf = (cabin: number): "left" | "right" => (cabin === CABIN_ON_THE_LEFT ? "left" : "right");
+
+/**
+ * At the lifts (24 Dec 2026, Rick's brief "Fachada e térreo", 04): how long the one that was called takes to be there
+ * (seconds: long enough to read which one to wait for, and for the visitor to be on their way to it), how far from the
+ * lifts a call still holds, and how long whoever has stepped into a cabin has been in it before it leaves.
+ */
+export const LIFT_CALL = { wait: 1.2, calm: 0.5, holds: 11, stepped: 0.35 } as const;
+
+/** The cabin somebody is before, near enough for its door to open for them (lifts/LiftDoors.ts, LOBBY_SENSOR), or in; -1 for neither. */
+export function doorBefore(at: PlanPoint, reach: number): number {
+  return lifts.centersZ.findIndex((z) => Math.hypot(at.x - lifts.wallX, at.z - z) < reach || (at.x > lifts.wallX && Math.abs(at.z - z) < lifts.cabinWidth / 2));
+}
+
+/** The cabin somebody is quite in, past its doorway by more than their own half, or -1: whoever stops in the doorway has not decided. */
+export function steppedInto(at: PlanPoint): number {
+  if (at.x < lifts.wallX + lifts.wall + 0.32 || at.x > lifts.wallX + lifts.wall + lifts.cabinDepth) return -1;
+  return lifts.centersZ.findIndex((z) => Math.abs(at.z - z) <= lifts.cabinWidth / 2);
+}
 
 /**
  * The line: a thin bar of pale metal let into the joints of the floor. It runs from the foot of the
@@ -119,6 +144,9 @@ export const LINE = {
   pace: 11,
   /** How long it takes up the miniature's steps, to its door (seconds). */
   steps: 0.5,
+  /** Before the lifts it turns to one of the doors this far from the wall, and goes in as far as the middle of the cabin (metres). */
+  turn: 1.05,
+  into: 1.3,
 } as const;
 
 /** Where a floor was chosen: at the miniature, talking to whoever receives, or at the lifts themselves. */
@@ -156,12 +184,35 @@ const beginning: readonly Turn[] = [
 ];
 const underTheEdge: Turn = { ...floorTurn({ x: LINE.from - reception.model.inset, z: LINE.z }), unseen: true };
 
+/**
+ * The last of the way: from the line before the panel to one of the two doors, and into its cabin. It lies in the floor as
+ * far as the threshold, to either door; the light goes along the one that has answered, and on into it. Both turns are
+ * at forty-five degrees, as the monogram's are.
+ */
+export function intoCabin(cabin: number): readonly Turn[] {
+  const z = lifts.centersZ[cabin] ?? lifts.centersZ[0]!;
+  const x = LINE.to - LINE.turn;
+  const across = Math.abs(z - LINE.z);
+  const back = Math.max(LINE.from, x - across + 0.55);
+  return [
+    { x: back, z: LINE.z },
+    { x: back + across, z },
+    { x: lifts.wallX + LINE.into, z },
+  ].map(floorTurn);
+}
+/** As it lies: up to the doors, and not over their sills. */
+const toTheDoors = (cabin: number): readonly Turn[] => {
+  const way = intoCabin(cabin);
+  return [...way.slice(0, -1), { ...way.at(-1)!, at: [LINE.to, H, way.at(-1)!.at[2]] }];
+};
+
 /** What lies in the floor, always: each stretch by itself. */
 export const LINE_AT_REST: readonly (readonly Turn[])[] = [
   beginning,
   [underTheEdge, ...ending.slice(0, 1)],
   ending.slice(1),
   BRANCHES.desk.map(floorTurn),
+  ...lifts.centersZ.map((_, cabin) => toTheDoors(cabin)),
 ];
 
 /**
@@ -271,6 +322,14 @@ export function cameInside(point: { readonly x: number; readonly z: number }): b
   return Math.abs(point.x) > portal.halfWidth + 0.18 || point.z < -portal.depth;
 }
 
+/**
+ * The same for the camera, which comes in after the visitor: while it is in the open doorway itself there is no glass before
+ * it, and somebody who has come in and turned to her is not left unanswered until it is through.
+ */
+export function looksIn(point: { readonly x: number; readonly z: number }): boolean {
+  return cameInside(point) || (Math.abs(point.x) < doors.leafWidth - 0.08 && point.z < -portal.depth + 0.55 && point.z > reception.backZ);
+}
+
 /* ---------------------------------------------------------------- being seen */
 
 /**
@@ -288,7 +347,7 @@ export const NOTICE = {
   near: 12.5,
   far: 14.5,
   /** For this long (seconds) before she takes it as meant for her; and gone this long before she lets it go. */
-  dwell: 0.5,
+  dwell: 0.34,
   lose: 0.4,
 } as const;
 
@@ -301,7 +360,7 @@ export const NOTICE = {
  *   close    from this near, where one would talk to her, the camera also comes nearer: to `cap` metres
  * So for the miniature, come up to: the visitor goes to the left of the picture, and the building has its middle.
  */
-export const BESIDE_MODEL = { within: 0.4, from: 1.6, to: 5.6, side: 1.25, cap: 4, raise: 0.2 } as const;
+export const BESIDE_MODEL = { within: 0.4, from: 1.6, to: 5.6, side: 1.25, cap: 4, raise: 0.29 } as const;
 export const BESIDE = { within: 0.34, from: 1.1, to: 11.5, most: 1.35, close: [3.2, 5.2], cap: 3.7 } as const;
 
 /**
@@ -329,8 +388,41 @@ export function raisedOver(pitch: number, far: number): number {
   return pitch + BESIDE_MODEL.raise * smooth(pitch, 0, 0.14) * (1 - smooth(far, 4.2, BESIDE_MODEL.to));
 }
 
-/** When the words "talk to Stephany" are offered: near her, and looking at her. Asked to leave somebody be, she offers nothing but to whoever comes right up to her. */
-export const INVITE = { near: 3.3, leave: 4.1, quiet: 2.1 } as const;
+/**
+ * Come in through the doors and looking ahead (24 Dec 2026, Rick's brief "Fachada e térreo", 03): the visitor stands on the
+ * right of the picture and lower in it, the monogram whole over the desk with the five blades over it, whoever receives to
+ * the left of it. The camera goes a step to their left, looks a little higher and opens a little; the way they look, and how
+ * far back they have it, are theirs.
+ *   half    how far from the middle of the room (metres), and how far to a side they look (radians): a wider one to let go
+ *   deep    from the glass to where the desk is what is before them
+ *   her     nearer the middle of the view than this (radians), or nearer to them than `near` (metres), it is her they look at
+ */
+export const ENTRY = { half: 4.2, within: 0.5, deep: [-2.9, -10.6], her: 0.2, near: 4.4, side: -1.15, lift: 0.84, wide: 5, upright: { side: -0.45, lift: 0.6 }, slack: 1.8 } as const;
+
+/**
+ * How much of that picture there is for somebody `z` in from the glass, with the camera so far behind them: none in the
+ * doorway, where a step to the side would put a jamb of the doors between the two, nor until the camera has its distance
+ * back: taken near them, the same step carries their head right across the desk, and the lamp at the end of it stood on it
+ * like a hat. And looking up by as much as the camera is far, so that near them it does not look over their head.
+ */
+export function entered(z: number, distance: number): { readonly aside: number; readonly up: number } {
+  return { aside: 1 - smooth(z, -7.6, -5.6), up: Math.min(1, Math.max(0.35, distance / 5.2)) };
+}
+
+/** Whether somebody there, looking so, has the reception before them; `held` once they have. */
+export function comesIn(at: PlanPoint, yaw: number, held: boolean): boolean {
+  const { half, within, deep } = ENTRY;
+  const more = held ? 0.7 : 0;
+  const turned = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+  return Math.abs(at.x) < half + more && at.z < deep[0] + more && at.z > deep[1] - more && turned < within + (held ? 0.14 : 0);
+}
+
+/**
+ * When the words "talk to Stephany" are offered: near her, and looking at her; further off to stop offering them than to
+ * begin, so that they do not come and go at the edge. Asked to leave somebody be, she offers nothing but to whoever comes
+ * right up to her.
+ */
+export const INVITE = { near: 2.2, leave: 2.8, quiet: 1.5 } as const;
 
 /**
  * Whether she is being looked at: the face in the useful part of the picture, near the middle of it,
@@ -379,10 +471,18 @@ export class Attention {
 /** The vertical field of view (degrees) that holds `width` metres at `distance` in a picture of this shape. */
 const holding = (width: number, distance: number, aspect: number): number => (2 * Math.atan(width / 2 / distance / aspect) * 180) / Math.PI;
 
+/** Where to look from `eye`, so that a point lands at `across` of the width of the picture (0 its left edge, 1 its right). */
+function aimedBeside(eye: Vec3, at: PlanPoint, across: number, fov: number, aspect: number): PlanPoint {
+  const half = Math.tan((fov * Math.PI) / 360) * aspect;
+  const aim = headingTo({ x: eye[0], z: eye[2] }, at) + Math.atan((across - 0.5) * 2 * half);
+  return { x: eye[0] + Math.sin(aim) * 4, z: eye[2] + Math.cos(aim) * 4 };
+}
+
 /**
- * Talking to her: the camera a few steps from where she stands, she on the right of the picture and the
- * miniature behind her on its left, both over the words at the foot of the screen; on a phone held upright, she
- * alone, over the choices. `showing` turns it to the miniature, which is what she then speaks of.
+ * Talking to her (24 Dec 2026, Rick's brief "Stephany Bernardi", 3): the camera a few steps from where she stands, she whole
+ * on the right of the picture, hands and feet in it, and on the left the room, with the words in a small card at its foot.
+ * `showing` is when she speaks of the miniature: from where the camera is it is in the picture beside her, over the card.
+ * On a phone held upright, she alone, over the choices.
  */
 export function talkingView(her: PlanPoint, aspect: number, showing: boolean): SeatView {
   // Round her from the far side of the line to the miniature: it stays in the picture beside her.
@@ -391,7 +491,7 @@ export function talkingView(her: PlanPoint, aspect: number, showing: boolean): S
     // Upright: before her, close, her head high in the picture and the panel with the letters behind her.
     if (!showing) {
       const toward = Math.atan2(0.4 - her.x, -7.4 - her.z);
-      return { position: [her.x + Math.sin(toward) * 2.5, H + 1.5, her.z + Math.cos(toward) * 2.5], target: [her.x, H + 0.86, her.z], fov: 50, exact: true };
+      return { position: [her.x + Math.sin(toward) * 2.7, H + 1.5, her.z + Math.cos(toward) * 2.7], target: [her.x, H + 0.72, her.z], fov: 52, exact: true };
     }
     // Speaking of the miniature: nearly in line with it, so that it and she both fit a narrow picture, she before it.
     const turn = back - 0.3;
@@ -400,44 +500,40 @@ export function talkingView(her: PlanPoint, aspect: number, showing: boolean): S
     const apart = Math.atan2(Math.sin(its - hers), Math.cos(its - hers));
     // The middle of what has to be seen: from her far side to its far side.
     const middle = hers + apart / 2 + Math.sign(apart) * 0.012;
-    return { position: eye, target: [eye[0] + Math.sin(middle) * 4, H + 0.75, eye[2] + Math.cos(middle) * 4], fov: Math.min(62, holding(2 * Math.tan(Math.abs(apart) / 2 + 0.095), 1, aspect)), exact: true };
+    return { position: eye, target: [eye[0] + Math.sin(middle) * 4, H + 0.62, eye[2] + Math.cos(middle) * 4], fov: Math.min(62, holding(2 * Math.tan(Math.abs(apart) / 2 + 0.095), 1, aspect)), exact: true };
   }
   const low = aspect > 1.95;
-  const turn = back - 0.62;
-  const distance = 3.7;
-  const eye: Vec3 = [her.x + Math.sin(turn) * distance, H + 1.52, her.z + Math.cos(turn) * distance];
-  // Between the two of them, a little nearer to whichever is spoken of.
-  const lean = showing ? 0.3 : low ? 0.16 : 0.24;
-  const aim = { x: her.x + (MODEL.origin.x - her.x) * lean, z: her.z + (MODEL.origin.z - her.z) * lean };
-  const far = Math.hypot(aim.x - eye[0], aim.z - eye[2]);
-  // Down a little, and the more the taller the picture is: the two of them are in its upper part, clear of the words at
-  // its foot, and the slab's own line stays out over its top edge, where the name of the place is.
-  const down = low ? 0.14 : 0.22 + Math.max(0, 1.77 - aspect) * 0.16;
-  return { position: eye, target: [aim.x, H + 1.52 - far * down, aim.z], fov: Math.min(46, holding(4.7, distance, aspect)), exact: true };
+  const turn = back - 0.56;
+  const distance = 3.6;
+  const eye: Vec3 = [her.x + Math.sin(turn) * distance, H + 1.46, her.z + Math.cos(turn) * distance];
+  const fov = Math.min(45, holding(4.9, distance, aspect));
+  const aim = aimedBeside(eye, her, showing ? 0.72 : 0.69, fov, aspect);
+  // Down a little: her head clear of the top, her feet of the foot of the screen.
+  return { position: eye, target: [aim.x, H + 1.46 - 4 * (low ? 0.15 : 0.18), aim.z], fov, exact: true };
 }
 
 /** A screen this low (CSS pixels) is a phone held sideways: the words take nearly half of it (the interface's own rule, max-height: 500px). */
 export const LOW_SCREEN = 500;
 
 /**
- * Before the miniature: all of it over the words, a little from one side, so that it has its depth. `accompanied` is with her at
- * its side (MARK): the picture then has both, the building to its left and she whole on its right. `short` is a phone held
- * sideways (LOW_SCREEN): the whole building, and the strip that says its floors, in the upper half that is left.
+ * Before the miniature: the whole building on the side of the picture the words leave free, seen from a little over its middle
+ * and a little from one side, so that one looks into its trays and not down on their ceilings. On a phone held upright it
+ * has the upper half: from the opening's left corner to the end of the slab, with the mark and the five keys whole. `short` is
+ * one held sideways (LOW_SCREEN), where the list takes the right half.
  */
-export function miniatureView(aspect: number, accompanied = false, short = false): SeatView {
+export function miniatureView(aspect: number, short = false): SeatView {
   const upright = aspect < 1;
   const { origin, top } = MODEL;
   if (upright) {
     const distance = 4.7;
-    return { position: [origin.x + distance, top + 1.5, origin.z + 0.8], target: [origin.x + 0.4, top - 0.86, origin.z], fov: Math.min(64, holding(2.7, distance, aspect)), exact: true };
+    return { position: [origin.x + distance, top + 1.1, origin.z + 0.06], target: [origin.x + 0.4, top - 0.52, origin.z - 0.24], fov: Math.min(64, holding(2.2, distance, aspect)), exact: true };
   }
   const distance = 4.1;
-  const across = accompanied ? 0.66 : 0.02;
-  if (short) return { position: [origin.x + distance, top + 1.5, origin.z + 1.15], target: [origin.x + 0.35, top - 0.57, origin.z - across], fov: 50, exact: true };
-  return {
-    position: [origin.x + distance, top + 1.5, origin.z + 1.15],
-    target: [origin.x + 0.35, top - 0.02, origin.z - across],
-    fov: Math.max(accompanied ? 39 : 37, Math.min(48, holding(accompanied ? 5.2 : 4.4, distance, aspect))),
-    exact: true,
-  };
+  const eye: Vec3 = [origin.x + distance, top + 1.02, origin.z + 0.95];
+  // The list has some four hundred pixels at the right: the less of the picture, the wider the screen. The whole strip with its
+  // five keys, which is nearer than the building and wider in the picture, is clear of it.
+  const across = short ? 0.25 : Math.min(0.38, 0.32 + Math.max(0, aspect - 1.78) * 0.12);
+  const fov = short ? 33 : Math.min(38, Math.max(29.5, holding(4.5, distance, aspect)));
+  const aim = aimedBeside(eye, { x: origin.x + 0.2, z: origin.z }, across, fov, aspect);
+  return { position: eye, target: [aim.x, top + 0.42, aim.z], fov, exact: true };
 }

@@ -39,6 +39,11 @@ interface InteractionState {
   /** What is open on screen: the lift's panel, a piece of work, the desk… null when nothing is. */
   panel: Interactable | null;
   /**
+   * Whether the corner's menu is open. It comes before everything: on the ground floor nothing else hears a key or a press
+   * while it is, not the panel it may be over nor the scene (24 Dec 2026, Rick's brief "Fachada e térreo", 4).
+   */
+  menu: boolean;
+  /**
    * The film the big screen of the media floor is playing (its slug), or null. It is on while
    * somebody watches it, or plays the excerpt at the editing desk.
    */
@@ -124,6 +129,7 @@ interface InteractionState {
    * scene sends them, and clears it.
    */
   called: StaffId | null;
+  setMenu: (menu: boolean) => void;
   setTarget: (target: Interactable | null) => void;
   setPointed: (pointed: Interactable | null) => void;
   setHosted: (hosted: boolean) => void;
@@ -191,6 +197,7 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   target: null,
   pointed: null,
   panel: null,
+  menu: false,
   film: null,
   paused: false,
   walk: WALKS[0]?.slug ?? "",
@@ -255,6 +262,9 @@ export const useInteraction = create<InteractionState>()((set, get) => ({
   },
   setCinema: (lights) => {
     if (get().lights !== lights) set({ lights });
+  },
+  setMenu: (menu) => {
+    if (get().menu !== menu) set({ menu });
   },
   setTarget: (target) => {
     if (get().target !== target) set({ target });

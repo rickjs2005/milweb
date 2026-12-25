@@ -1,7 +1,7 @@
 import { Group, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { HQ } from "@/game/world/layout";
-import { LiftDoors } from "@/game/world/lifts/LiftDoors";
+import { LiftDoors, LOBBY_SENSOR } from "@/game/world/lifts/LiftDoors";
 import { cabinSpot, CABINS, doorSpot, floorLevel } from "@/game/world/places";
 import { PlaceStage } from "@/game/world/PlaceStage";
 
@@ -25,17 +25,54 @@ describe("the doors of the lifts", () => {
     doors.dispose();
   });
 
-  it("part for whoever comes to a doorway, and only that one", () => {
+  it("part, on a floor, for whoever comes to a doorway, and only that one", () => {
     const doors = new LiftDoors();
-    run(doors, 2, at(doorSpot("ground", 0), -1.5));
+    doors.moveTo("projects");
+    run(doors, 2, at(doorSpot("projects", 0), -1.5));
     expect(doors.opennessOf(0)).toBe(1);
     expect(doors.opennessOf(1)).toBe(0);
     // Fully apart, the doorway is clear from jamb to jamb.
     const [a, b] = doors.root.children;
     expect(b!.position.z - a!.position.z).toBeGreaterThanOrEqual(HQ.lifts.doorWidth * 1.5 - 1e-6);
     // And meet again behind whoever walks away.
-    run(doors, 2, at(doorSpot("ground", 0), -8));
+    run(doors, 2, at(doorSpot("projects", 0), -8));
     expect(doors.shut).toBe(true);
+    doors.dispose();
+  });
+
+  it("stay shut in the lobby for somebody at the panel between them, until one has answered; and then only that one parts", () => {
+    const doors = new LiftDoors();
+    const panel = new Vector3(HQ.reception.call.stand.x, HQ.podium.height, HQ.reception.call.stand.z);
+    run(doors, 2, panel);
+    expect(doors.shut).toBe(true);
+    doors.serve(1);
+    run(doors, 2, panel);
+    expect([doors.opennessOf(0), doors.opennessOf(1)]).toEqual([0, 1]);
+    // The other one is taken instead: the first gives way to it.
+    doors.serve(0);
+    run(doors, 2, panel);
+    expect([doors.opennessOf(0), doors.opennessOf(1)]).toEqual([1, 0]);
+    doors.serve(null);
+    run(doors, 2, panel);
+    expect(doors.shut).toBe(true);
+    doors.dispose();
+  });
+
+  it("part in the lobby for whoever walks right up to one, and never meet on somebody in the doorway", () => {
+    const doors = new LiftDoors();
+    run(doors, 2, at(doorSpot("ground", 0), -(LOBBY_SENSOR.open - 0.1)));
+    expect(doors.opennessOf(0)).toBe(1);
+    // Backing off a step it waits; further, it shuts.
+    run(doors, 2, at(doorSpot("ground", 0), -(LOBBY_SENSOR.close - 0.1)));
+    expect(doors.opennessOf(0)).toBe(1);
+    run(doors, 2, at(doorSpot("ground", 0), -(LOBBY_SENSOR.close + 0.2)));
+    expect(doors.shut).toBe(true);
+    // Between the leaves, at either edge of the opening, with no call and nobody asking: it is held.
+    for (const aside of [-0.8, 0, 0.8]) {
+      const [x, y, z] = doorSpot("ground", 1);
+      run(doors, 3, new Vector3(x + 0.1, y, z + aside));
+      expect(doors.opennessOf(1), `aside ${aside}`).toBe(1);
+    }
     doors.dispose();
   });
 

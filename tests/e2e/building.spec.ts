@@ -3,6 +3,7 @@ import {
   enterSelection,
   experience,
   hud,
+  lobby,
   player,
   rendersInSoftware,
   startPlaying,
@@ -28,7 +29,7 @@ async function intoTheLobby(page: Page) {
   expect((await walkTo(page, { x: 0, z: -7 }, { run: true })).reached).toBe(true);
 }
 
-/** Walks into a cabin from the room it opens on (the doors part for whoever comes near). */
+/** Walks into a cabin from the room it opens on. Upstairs its doors part for whoever comes near; in the lobby, for whoever walks right up to them. */
 async function intoTheCabin(page: Page, cabin: 0 | 1) {
   expect((await walkTo(page, { x: 12.2, z: LIFT.z[cabin] }, { run: true })).reached).toBe(true);
   expect((await walkTo(page, { x: LIFT.cabinX, z: LIFT.z[cabin] }, { tolerance: 0.35 })).reached).toBe(true);
@@ -42,6 +43,9 @@ async function rideTo(page: Page, stop: Floor | "ground") {
   await expect(page.getByTestId("lift-panel")).toBeVisible();
   await page.getByTestId(`lift-stop-${stop}`).click();
   await expect(page.getByTestId("travel")).toHaveAttribute("data-to", stop);
+  // The number and the name come once the picture is dark, the list of the floors gone (ground.spec.ts watches a ride frame by frame).
+  await page.locator('[data-testid="travel"][data-dark="true"]').waitFor({ state: "visible" });
+  await expect(page.getByTestId("lift-panel")).toHaveCount(0);
   await expect(hud(page)).toHaveAttribute("data-place", stop, { timeout: 60_000 });
   await expect(page.getByTestId("travel")).toHaveCount(0);
   await expect(page.getByTestId("scene-curtain")).toHaveCSS("opacity", "0", { timeout: 15_000 });
@@ -60,6 +64,9 @@ test.describe("inside the building", () => {
     const errors = trackErrors(page);
     await intoTheLobby(page);
     await intoTheCabin(page, 0);
+    // With no floor decided on, a cabin is a place to choose one in: it goes nowhere by itself.
+    await expect(prompt(page)).toContainText("Escolher andar");
+    await expect(page.getByTestId("travel")).toHaveCount(0);
 
     await page.keyboard.press("KeyE");
     const panel = page.getByTestId("lift-panel");
@@ -100,8 +107,13 @@ test.describe("inside the building", () => {
     const back = await player(page);
     expect(back.y).toBeCloseTo(PODIUM, 1);
     expect(back.z).toBeCloseTo(LIFT.z[1], 0);
+    // Come down in it, and out of it: nobody has called a lift, and nothing says to step into one.
+    expect(await lobby(page)).toMatchObject({ destination: "", cabin: "" });
+    expect((await walkTo(page, { x: 12.8, z: LIFT.z[1] }, { tolerance: 0.4 })).reached).toBe(true);
+    await expect(page.getByTestId("lift-says")).toHaveCount(0);
     expect((await walkTo(page, { x: 8, z: LIFT.z[1] })).reached).toBe(true);
     await expect(page.getByTestId("zone-label")).toHaveText("Recepção");
+    expect((await lobby(page)).cabin).toBe("");
     expect(errors).toEqual([]);
   });
 
